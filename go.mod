@@ -8,6 +8,7 @@ require (
 	github.com/yuin/goldmark v1.8.8
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.61.0
+	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
 	pgregory.net/rapid v1.3.0
 )

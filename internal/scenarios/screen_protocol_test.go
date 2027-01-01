@@ -124,12 +124,14 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/prompt-presets/{id}/mode-default", "/prompt-presets/missing/mode-default", nil},
 		{"/prompt-presets/{id}/delete", "/prompt-presets/missing/delete", nil},
 		{"/prompt-presets/{id}/duplicate", "/prompt-presets/missing/duplicate", nil},
-		{"/worlds", "/worlds", url.Values{"key": {"probe_world"}, "name": {"Probe"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
 		{"/worlds/import", "/worlds/import", nil},
 		{"/quick-setup", "/quick-setup", quickSetupForm()},
 		{"/worlds/{key}", "/worlds/probe_world", url.Values{"key": {"probe_world"}, "name": {"Probe2"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
 		{"/worlds/{key}/delete", "/worlds/probe_world/delete", nil},
 		{"/worlds/{world_key}/undo", "/worlds/tower/undo", nil},
+		{"/worlds/{world_key}/redo", "/worlds/tower/redo", nil},
+		{"/worlds/{world_key}/settings", "/worlds/tower/settings", url.Values{"description": {"Probe."}}},
+		{"/worlds/{world_key}/settings/room-image", "/worlds/tower/settings/room-image", nil},
 		{"/worlds/{world_key}/objectives", "/worlds/tower/objectives", nil},
 		{"/worlds/{world_key}/objectives/{objective_key}", "/worlds/tower/objectives/missing", nil},
 		{"/worlds/{world_key}/objectives/{objective_key}/delete", "/worlds/tower/objectives/missing/delete", nil},
@@ -625,8 +627,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 100 {
-		t.Fatalf("expected 100 words-table routes, checked %d", checked)
+	if checked != 102 {
+		t.Fatalf("expected 102 words-table routes, checked %d", checked)
 	}
 }
 

@@ -643,7 +643,7 @@ func TestWorldExportImportRapidRoundTrip(t *testing.T) {
 		if err := storetest.SavePersona(ctx, srcStore, world.Persona{Key: "free_other", CardSheet: world.CardSheet{Name: "Free Other"}}); err != nil {
 			rt.Fatal(err)
 		}
-		if err := srcStore.CreateWorld(ctx, world.WorldMeta{Key: "other_world", Name: "Other"}); err != nil {
+		if err := storetest.CreateWorld(ctx, srcStore, world.WorldMeta{Key: "other_world", Name: "Other"}); err != nil {
 			rt.Fatal(err)
 		}
 

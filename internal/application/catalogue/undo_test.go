@@ -29,8 +29,8 @@ func objectiveNames(t *testing.T, store ports.Store) string {
 
 func canUndo(t *testing.T, worlds *catalogue.Worlds, key ident.WorldKey) bool {
 	t.Helper()
-	can, err := worlds.CanUndo(t.Context(), key)
-	storetest.WantOK(t, "CanUndo", err)
+	can, _, err := worlds.Steps(t.Context(), key)
+	storetest.WantOK(t, "Steps", err)
 	return can
 }
 
@@ -93,7 +93,7 @@ func TestUndoKeepsTheLastTwentyStepsAndForgetsADeletedWorld(t *testing.T) {
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
 	worlds := catalogue.NewWorlds(store)
-	storetest.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Mine"}))
+	storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, store, world.WorldMeta{Key: "mine", Name: "Mine"}))
 	name := func() string {
 		w, err := store.World(ctx, "mine")
 		storetest.WantOK(t, "World", err)
@@ -112,7 +112,7 @@ func TestUndoKeepsTheLastTwentyStepsAndForgetsADeletedWorld(t *testing.T) {
 
 	storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", world.WorldMeta{Name: "Again"}))
 	storetest.WantOK(t, "Delete", worlds.Delete(ctx, "mine"))
-	storetest.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Other"}))
+	storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, store, world.WorldMeta{Key: "mine", Name: "Other"}))
 	if canUndo(t, worlds, "mine") {
 		t.Error("Undo would bring a deleted World back over a new one")
 	}
@@ -132,7 +132,7 @@ func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	}
 	first := withImage(catalogue.PathFor(img.Hash))
 	first.Key = "mine"
-	storetest.WantOK(t, "Create", worlds.Create(ctx, first))
+	storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, store, first))
 	storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", withImage("")))
 	_, err := store.Image(ctx, img.Hash)
 	storetest.WantOK(t, "an image that Undo can show again stays", err)

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"mime"
 	"net/http"
@@ -40,9 +41,9 @@ func (s *server) image(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(img.Data)
 }
 
-func (s *server) pickableImages(r *http.Request) ([]views.PickableImage, error) {
+func (s *server) pickableImages(ctx context.Context) ([]views.PickableImage, error) {
 	images := listStaticImages(s.DataDirs)
-	uploads, err := s.Images.ListUploadPaths(r.Context())
+	uploads, err := s.Images.ListUploadPaths(ctx)
 	if err != nil {
 		return nil, err
 	}

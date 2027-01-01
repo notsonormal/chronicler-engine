@@ -1,12 +1,11 @@
 # Feature Spec: Worlds
 
 Endpoints:
-- `GET /screen?parts=worlds&world_address=<address>&worlds_selection=<selection>&spoilers=1`, each parameter optional
+- `GET /screen?parts=worlds&world_address=<address>&spoilers=1`, each parameter optional
 - `POST /quick-setup`
 - `GET /fragment/worlds/import`
 - `GET /worlds/:key/edit`
 - `GET /worlds/:key/export`
-- `POST /worlds`
 - `POST /worlds/import`
 - `POST /worlds/:key`
 - `POST /worlds/:key/delete`
@@ -22,9 +21,6 @@ Given a seeded World in Interactive Fiction mode with perspective "second" and t
 When the client POST /worlds/{key} with the full form carrying narrator_mode="novel", narrative_perspective="third", and narrative_tense="present"
 Then the response is a 200 with an empty body
 And the stored World carries mode "novel", perspective "third", and tense "present"
-When the client POST /worlds with a new World key and the full form carrying narrator_mode="interactive_fiction", narrative_perspective="second", and narrative_tense="present"
-Then the response is a 200 with an empty body
-And the created World carries mode "interactive_fiction", perspective "second", and tense "present"
 ```
 
 #### Scenario 2: A World save omitting or passing an unknown Narrator Mode, Perspective or Tense answers 400 and writes nothing
@@ -38,13 +34,6 @@ When the client POST /worlds/{key} with the name "Typed Name" and the form carry
 Then the response is a 400
 And the first line of the body starts with `The World "Typed Name" was not saved:` and names "warp_drive"
 And the stored World still carries mode "interactive_fiction", perspective "second", and tense "past"
-When the client POST /worlds with a new key, the name "Typed Name", and the form omitting narrative_tense
-Then the response is a 400
-And the first line of the body starts with `The World "Typed Name" was not created:`
-When the client POST /worlds with a new key, the name "Typed Name", and the form carrying narrator_mode="warp_drive"
-Then the response is a 400
-And the first line of the body starts with `The World "Typed Name" was not created:` and names "warp_drive"
-And no World of that key is stored
 ```
 
 ### Options toggle grammar
@@ -111,27 +100,6 @@ Then each response status is "400 Bad Request"
 And the first line of each body starts with `The World "Typed Name" was not saved: Invalid map JSON` or `The World "Typed Name" was not saved: Invalid scenarios JSON`
 ```
 
-#### Scenario 8: A World create whose map or Scenarios field is not JSON answers 400
-
-```gherkin
-Given an app with no World of the typed key
-When the client POST /worlds with the name "Typed Name" and either a map field or a Scenarios field that is not JSON
-Then each response status is "400 Bad Request"
-And the first line of each body starts with `The World "Typed Name" was not created: Invalid map JSON` or `The World "Typed Name" was not created: Invalid scenarios JSON`
-```
-
-### World creation answers 400 for an existing identifier
-
-#### Scenario 9: Creating a World whose identifier already exists answers 400
-
-```gherkin
-Given a seeded world with identifier "if_world", a description and a room map
-When the client POST /worlds with a second World whose identifier is "if_world"
-Then the response is a 400
-And the body names the identifier and says it already exists
-And the stored World keeps its name, description, and map
-```
-
 ### The list of Worlds and the editor
 
 #### Scenario 10: The list of Worlds pluralises the Game count
@@ -148,18 +116,6 @@ And the client GET /screen?parts=worlds
 Then the row shows "2 Games"
 ```
 
-#### Scenario 11: Group preview rows show shortened descriptions while the selected World preview shows the full description
-
-```gherkin
-Given a seeded World whose description is longer than a shortened preview, and a Character in that World with a long description
-When the client requests the editor of that World
-Then the tree shows the World name without its description
-And the preview pane shows the full World description
-When the client requests the editor with worlds_selection=world:{key}:characters
-Then the Character row shows the start of the Character description, cut at a word, with a cut mark
-And the row does not show the end of the Character description
-```
-
 #### Scenario 12: The list of Worlds is in the order of their names
 
 ```gherkin
@@ -168,64 +124,48 @@ When the client GET /screen?parts=worlds
 Then the list shows the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
 ```
 
-#### Scenario 13: The preview flags Triggers and relationships that name a missing Character or Room
+#### Scenario 13: The editor flags Triggers and relationships that name a missing Character or Room
 
 ```gherkin
 Given a World with a Trigger naming a missing Character, a Trigger naming a missing Room, and a Character whose relationship names a missing Character
-When the client requests the editor for the World's Triggers group, each flagged Trigger, and that Character
-Then the Triggers group and each flagged Trigger show "never fires" with the missing Character or Room
-And the tree marks those Trigger leaves as flagged
-And the Character preview flags the relationship as naming nobody
+When the client requests the editor of that World, the page of each of the two Triggers, and the page of that Character
+Then the list of parts flags both Triggers
+And each Trigger page says that it never fires and names the missing Character or Room
+And the Character page says that the relationship names nobody
 ```
 
-#### Scenario 14: A stale selection or address falls back safely and no Worlds shows an empty-state line
+#### Scenario 14: A stale address falls back safely and no Worlds shows an empty-state line
 
 ```gherkin
-Given a World with no matching Character, World Persona, or Trigger for the requested selection
-When the client requests the editor with worlds_selection naming the missing Character, World Persona, or Trigger
-Then each response status is "200 OK" and the preview shows that World
-When the client requests GET /screen?parts=worlds with worlds_selection naming a missing Free Persona, or the editor of a missing World
-Then the response status is "200 OK" and the screen is the list of Worlds
+Given a World
+When the client requests the editor with an address that names a Character, World Persona, Trigger or kind of part that the World does not hold
+Then each response is the page of the World settings
+When the client requests the screen with the address of a missing World, or an address that names no screen
+Then the response is the list of Worlds
 Given an engine with no Worlds
-When the client requests GET /screen?parts=worlds
+When the client GET /screen?parts=worlds
 Then the list holds "Create New World", the Free Personas and an empty-state line, and no World
 ```
 
-#### Scenario 15: A malformed worlds_selection answers 400 and renders nothing
-
-```gherkin
-Given an engine with a seeded World
-When the client GET /screen?parts=worlds&worlds_selection=<value> for "", "bogus", "world:", "world:test:unknown", and "free:other"
-Then each response status is "400 Bad Request"
-And each body is an error fragment naming worlds_selection
-And no body holds a template
-```
-
-#### Scenario 16: A World, Character, or Trigger whose key holds a colon can be selected
+#### Scenario 16: A part whose key holds a colon can be selected
 
 ```gherkin
 Given a seeded World whose key holds ":" with a Character and a Trigger whose keys also hold ":"
-When the client requests the editor of that World and picks the selection values rendered in the tree
-And the client requests the editor with worlds_selection=<value> for the World, the Character, and the Trigger
-Then each response status is "200 OK" and not "400 Bad Request"
-And each preview pane renders the matching World, Character, or Trigger
+When the client follows the links of that World's editor to the Character and to the Trigger
+Then each page renders that Character or Trigger
 ```
 
 ### World delete
 
-#### Scenario 17: The editor and the list render each tree item kind
+#### Scenario 17: The page of a part and the list of Worlds show what they hold
 
 ```gherkin
-Given a seeded World with Rooms, Characters (with headshot and profile pictures, card text, relationships, inventory, and a Trigger naming one), a World Persona, ordered Triggers, and a Free Persona, plus a second World with a Character
-When the client requests the editor with worlds_selection naming the World, each group (Characters, World Personas and Triggers), the Character, the World Persona, and a Trigger, and GET /screen?parts=worlds
-Then the World preview shows the full description, counts of Characters, World Personas, Triggers, and Rooms, and the Games count
-And each group preview shows its item list (or empty-state line when empty)
-And the Triggers group lists the Triggers in order as condition-to-narration sentences with the note that the first match fires
-And the Character preview shows the portraits, card text, relationships, inventory, and Trigger links targeting each Trigger in the tree
-And the World Persona preview shows its portraits, card text, and inventory
+Given a World with a Character with pictures, card text, a relationship and an inventory, a Trigger that names the Character, a World Persona, and a Free Persona
+When the client requests the page of the Character, of the World Persona and of the Trigger
+Then the Character page shows the pictures, card text, relationship, inventory and a link to the Trigger
+And the World Persona page shows its pictures, card text and inventory
+And the Trigger page shows when it fires, its direction and its key
 And the list of Worlds shows the Free Persona with its headshot, description and the control that opens its dialog
-And the Trigger preview shows the condition sentence, direction, and key
-And the card text of the second World's Character does not appear when another item is selected
 ```
 
 #### Scenario 18: The 400 of a World delete pluralises the game count
@@ -287,12 +227,6 @@ And the stored World holds the default room image "/x.png"
 When the client POST /worlds/{key} with an empty default room image field
 Then the response is a 200 with an empty body
 And the stored World holds no default room image
-When the client POST /worlds with a new key and a default room image field of "/x.png"
-Then the response is a 200 with an empty body
-And the new stored World holds the default room image "/x.png"
-When the client POST /worlds with another new key and an empty default room image field
-Then the response is a 200 with an empty body
-And that stored World holds no default room image
 ```
 
 #### Scenario 24: A World update preserves its stored Triggers and Lorebook
@@ -322,9 +256,6 @@ When the client POST /worlds/{key} with story_frame and writing_style text
 Then the response is a 200 with an empty body
 And the stored World holds both texts
 And GET /worlds/{key}/edit displays both texts in their textareas
-When the client POST /worlds with a new key and story_frame and writing_style text
-Then the response is a 200 with an empty body
-And the created World holds both texts
 ```
 
 #### Scenario 27: A blank Story frame or Writing style leaves no trace in a prompt
@@ -404,16 +335,6 @@ And no World, Character, Persona, or uploaded image is created or modified
 
 ### World key validation and active-Room guard
 
-#### Scenario 34: Creating a World with an unsafe key answers 400 and stores nothing
-
-```gherkin
-Given an app state with no World for the submitted key
-When the client POST /worlds with a key holding "/", "?", "#", "%", whitespace, an uppercase letter, or a leading digit
-Then each response status is "400 Bad Request"
-And the first line of each body starts with `The World "Typed Name" was not created:`
-And no World is stored for that key
-```
-
 #### Scenario 35: A World update removing a map Room where an existing Game stands answers 400 while kept and added Rooms pass
 
 ```gherkin
@@ -465,4 +386,33 @@ When the client POST /quick-setup with every field filled
 Then the response is a 200 and X-Chronicler-World-Address names the editor of the made World
 And the World has one Room and one starting scenario
 And the New Game dialog of that World offers the World Persona
+```
+
+### The World settings and Find
+
+#### Scenario 39: Every field of the World settings posts back unchanged
+
+```gherkin
+Given the shipped Worlds
+When the client saves each field of the World settings as the page holds it, with the line breaks of a browser
+Then each response is a 200 and every World is equal to what it was
+```
+
+#### Scenario 40: Find shows the parts that have the words
+
+```gherkin
+Given the editor of "the_pk_girl"
+When the client asks for it with world_find=katryn
+Then the list shows the Characters that have the word, with the match marked and a link to each
+When the client asks with words that no part has
+Then the list says that nothing in this World has them
+```
+
+#### Scenario 41: A refused setting says why and changes nothing
+
+```gherkin
+Given a World
+When the client saves the name of the World settings as blanks
+Then the response is a 400 that says the World was not saved
+And the World is unchanged
 ```

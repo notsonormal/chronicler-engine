@@ -1,7 +1,6 @@
 const DEFAULT_POLL_MS = 1000;
 const DEFAULT_ASK_TIMEOUT_MS = 10000;
 const GAMES_PAGE_KEY = "chronicle.gamesPage";
-const WORLDS_SELECTION_KEY = "chronicle.worldsSelection";
 const GAME_HEADER = "X-Chronicler-Game";
 const screenRoot = document.documentElement;
 let tabGame = readUrlGame();
@@ -110,23 +109,7 @@ function restoreGamesPage() {
   }
 }
 
-function rememberWorldsSelection(selection) {
-  try {
-    sessionStorage.setItem(WORLDS_SELECTION_KEY, selection);
-  } catch (e) {
-  }
-}
-
-function restoreWorldsSelection() {
-  try {
-    const saved = sessionStorage.getItem(WORLDS_SELECTION_KEY);
-    if (saved) screenRoot.dataset.worldsSelection = saved;
-  } catch (e) {
-  }
-}
-
 restoreGamesPage();
-restoreWorldsSelection();
 
 function fireScreenEvent(name, detail) {
   document.dispatchEvent(new CustomEvent(name, { detail: detail }));
@@ -347,9 +330,9 @@ function visibleScreen() {
     gamesPage: screenRoot.dataset.gamesPage,
     historyPage: screenRoot.dataset.historyPage,
     llmGame: screenRoot.dataset.llmGame,
-    worldsSelection: screenRoot.dataset.worldsSelection,
     worldsAddress: screenRoot.dataset.worldsAddress,
     spoilers: screenRoot.dataset.spoilers,
+    worldFind: screenRoot.dataset.worldFind,
     storyFrom: screenRoot.dataset.storyFrom,
     contextMode: screenRoot.dataset.contextMode,
     parts: parts,
@@ -364,9 +347,9 @@ function sameScreenLook(asked, now) {
     asked.gamesPage === now.gamesPage &&
     asked.historyPage === now.historyPage &&
     asked.llmGame === now.llmGame &&
-    asked.worldsSelection === now.worldsSelection &&
     asked.worldsAddress === now.worldsAddress &&
     asked.spoilers === now.spoilers &&
+    asked.worldFind === now.worldFind &&
     asked.storyFrom === now.storyFrom &&
     asked.contextMode === now.contextMode
   );
@@ -389,11 +372,9 @@ async function loadScreen() {
       ? "&history_page=" + encodeURIComponent(asked.historyPage)
       : "") +
     (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
-    (asked.worldsSelection
-      ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
-      : "") +
     (asked.worldsAddress ? "&world_address=" + encodeURIComponent(asked.worldsAddress) : "") +
     (asked.spoilers ? "&spoilers=" + asked.spoilers : "") +
+    (asked.worldFind ? "&world_find=" + encodeURIComponent(asked.worldFind) : "") +
     (hasStoryLog && asked.storyFrom
       ? "&story_from=" + encodeURIComponent(asked.storyFrom)
       : "") +
@@ -638,16 +619,6 @@ document.addEventListener("click", function (event) {
   if (!control || control.getAttribute("aria-disabled") === "true") return;
   screenRoot.dataset.gamesPage = control.dataset.page;
   rememberGamesPage(control.dataset.page);
-  forgetScreenStamp();
-  askNow();
-});
-
-document.addEventListener("click", function (event) {
-  const control = event.target.closest('[data-part="worlds"] [data-worlds-sel]');
-  if (!control) return;
-  const selection = control.dataset.worldsSel;
-  screenRoot.dataset.worldsSelection = selection;
-  rememberWorldsSelection(selection);
   forgetScreenStamp();
   askNow();
 });

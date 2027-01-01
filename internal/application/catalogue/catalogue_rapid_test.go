@@ -1,6 +1,8 @@
 package catalogue_test
 
 import (
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
+
 	"context"
 	"errors"
 	"fmt"
@@ -374,7 +376,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 					Perspective:  world.PerspectiveThird,
 					Tense:        world.TensePast,
 				}
-				err := worldsSvc.Create(ctx, meta)
+				err := storetest.CreateWorld(ctx, store, meta)
 				switch {
 				case m.worlds[wk].Key != "":
 					if !errors.Is(err, errtext.ErrDuplicateName) {

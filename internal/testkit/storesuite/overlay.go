@@ -210,7 +210,7 @@ func testWorldSections(t *testing.T, design storetest.Design) {
 		}
 
 		gammaMeta := world.WorldMeta{Key: "gamma", Name: "Gamma", StoryFrame: "Gamma frame.", WritingStyle: "Gamma style."}
-		storetest.WantOK(t, "CreateWorld gamma", env.Store.CreateWorld(ctx, gammaMeta))
+		storetest.WantOK(t, "CreateWorld gamma", storetest.CreateWorld(ctx, env.Store, gammaMeta))
 		gamma, err := env.Store.World(ctx, "gamma")
 		storetest.WantOK(t, "World gamma", err)
 		if gamma.Name != "Gamma" || gamma.StoryFrame != gammaMeta.StoryFrame || gamma.WritingStyle != gammaMeta.WritingStyle ||
@@ -225,9 +225,9 @@ func testWorldSections(t *testing.T, design storetest.Design) {
 func testCreateWorldAtomicAndConcurrent(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
-		storetest.WantErr(t, "CreateWorld empty key", env.Store.CreateWorld(ctx, world.WorldMeta{}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "CreateWorld empty key", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{}), errtext.ErrInvalidInput)
 
-		storetest.WantErr(t, "CreateWorld shipped key", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Overwrite"}), errtext.ErrDuplicateName)
+		storetest.WantErr(t, "CreateWorld shipped key", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{Key: "alpha", Name: "Overwrite"}), errtext.ErrDuplicateName)
 		alpha, err := env.Store.World(ctx, "alpha")
 		storetest.WantOK(t, "World alpha intact", err)
 		if alpha.Name != "Alpha Keep" {
@@ -235,11 +235,11 @@ func testCreateWorldAtomicAndConcurrent(t *testing.T, design storetest.Design) {
 		}
 
 		storetest.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
-		storetest.WantErr(t, "CreateWorld reserved", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Revived"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "CreateWorld reserved", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{Key: "alpha", Name: "Revived"}), errtext.ErrKeyReserved)
 
-		storetest.WantOK(t, "CreateWorld user", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "First"}))
+		storetest.WantOK(t, "CreateWorld user", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{Key: "tmp-create", Name: "First"}))
 		storetest.WantOK(t, "DeleteWorld user", env.Store.DeleteWorld(ctx, "tmp-create"))
-		storetest.WantOK(t, "CreateWorld user reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "Second"}))
+		storetest.WantOK(t, "CreateWorld user reused", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{Key: "tmp-create", Name: "Second"}))
 
 		const workers = 16
 		for round := range 10 {
@@ -253,7 +253,7 @@ func testCreateWorldAtomicAndConcurrent(t *testing.T, design storetest.Design) {
 				go func(i int) {
 					defer wg.Done()
 					<-start
-					errs[i] = env.Store.CreateWorld(ctx, world.WorldMeta{
+					errs[i] = storetest.CreateWorld(ctx, env.Store, world.WorldMeta{
 						Key:          key,
 						Name:         fmt.Sprintf("Winner-%d", i),
 						Description:  fmt.Sprintf("Desc-%d", i),
@@ -342,9 +342,9 @@ func testDeleteWorldAndTombstones(t *testing.T, design storetest.Design) {
 			t.Fatalf("beta/aria = %+v", betaAria)
 		}
 
-		storetest.WantOK(t, "CreateWorld tmp", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp"}))
+		storetest.WantOK(t, "CreateWorld tmp", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{Key: "tmp-world", Name: "Tmp"}))
 		storetest.WantOK(t, "DeleteWorld tmp", env.Store.DeleteWorld(ctx, "tmp-world"))
-		storetest.WantOK(t, "CreateWorld tmp reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp 2"}))
+		storetest.WantOK(t, "CreateWorld tmp reused", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{Key: "tmp-world", Name: "Tmp 2"}))
 	})
 }
 

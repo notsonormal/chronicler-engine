@@ -201,30 +201,6 @@ story_frame=excluded.story_frame, writing_style=excluded.writing_style`,
 	return err
 }
 
-func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) error {
-	if meta.Key == "" {
-		return bad("world key is empty")
-	}
-	return c.db.write(ctx, func(q queryer) error {
-		if err := c.notTombed(ctx, q, meta.Key); err != nil {
-			return err
-		}
-		if vis, err := c.worldVisible(ctx, q, meta.Key); err != nil {
-			return err
-		} else if vis {
-			return fmt.Errorf("%w: world %q already exists", errtext.ErrDuplicateName, meta.Key)
-		}
-		old, err := deleteHistory(ctx, q, meta.Key)
-		if err != nil {
-			return err
-		}
-		if err := putWorld(ctx, q, world.World{WorldMeta: meta}); err != nil {
-			return err
-		}
-		return gcImages(ctx, q, old)
-	})
-}
-
 func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
 	return c.updateWorld(ctx, key, false, func(before world.Contents, history world.History) (world.Write, error) {
 		return world.EditWrite(before, history, c.db.now(), edit)

@@ -1,11 +1,11 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { needsLayout, needsRealClicks } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
 import { askNow, bumpRevision, holdScreenLoads, slowTheTimer } from "./support/screen";
-import { openWorldEditor } from "./support/worlds";
+import { openGroup, openWorldEditor, selectPart } from "./support/worlds";
 
 async function openWorldsTab(page: Page): Promise<void> {
   await page.locator('[data-tab="worlds"]').click();
@@ -13,93 +13,8 @@ async function openWorldsTab(page: Page): Promise<void> {
   await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy", "");
 }
 
-function worldDetails(page: Page, key: string): Locator {
-  return page.locator(`#world-${key} details[data-tree-node]`);
-}
-
 // [docs/specs/browser_worlds.md] SCENARIO: 1
-test("updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes", async ({
-  page,
-  launch,
-}) => {
-  const engine = await launch();
-  const seed = await page.request.post(`${engine.url}/worlds`, {
-    form: {
-      key: "test",
-      name: "Test World",
-      description: "Browser test world.",
-      default_room_image: "",
-      narrator_mode: "novel",
-      narrative_perspective: "third",
-      narrative_tense: "past",
-      map_json: '{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}',
-      scenarios_json: "[]",
-    },
-  });
-  expect(seed.ok()).toBe(true);
-
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-  await openWorldEditor(page, "test");
-
-  const editButton = page.locator("#world-edit-open-test");
-  await expect(editButton).toBeVisible();
-  await editButton.click();
-
-  const dialog = page.locator("#edit-dialog");
-  const form = dialog.locator("#world-form-container form");
-  await expect(form).toBeVisible();
-  await expect(form.locator('select[name="narrator_mode"]')).toHaveValue("novel");
-  await expect(form.locator('select[name="narrative_perspective"]')).toHaveValue("third");
-  await expect(form.locator('select[name="narrative_tense"]')).toHaveValue("past");
-
-  await form.locator('select[name="narrator_mode"]').selectOption("interactive_fiction");
-  await form.locator('select[name="narrative_perspective"]').selectOption("second");
-  await form.locator('select[name="narrative_tense"]').selectOption("present");
-
-  let requestsDuringCancel = 0;
-  const countRequest = () => {
-    requestsDuringCancel += 1;
-  };
-  page.on("request", countRequest);
-  await form.locator('button:has-text("Cancel")').click();
-  await expect(dialog).toBeHidden();
-  page.off("request", countRequest);
-  expect(requestsDuringCancel).toBe(0);
-
-  await editButton.click();
-  await expect(form).toBeVisible();
-  await expect(form.locator('select[name="narrator_mode"]')).toHaveValue("novel");
-  await expect(form.locator('select[name="narrative_perspective"]')).toHaveValue("third");
-  await expect(form.locator('select[name="narrative_tense"]')).toHaveValue("past");
-
-  await form.locator('select[name="narrator_mode"]').selectOption("interactive_fiction");
-  await form.locator('select[name="narrative_perspective"]').selectOption("second");
-  await form.locator('select[name="narrative_tense"]').selectOption("present");
-
-  const saveReqPromise = page.waitForRequest(
-    (req) => req.method() === "POST" && new URL(req.url()).pathname === "/worlds/test",
-  );
-  await form.locator('button:has-text("Update World")').click();
-  const saveReq = await saveReqPromise;
-  const posted = new URLSearchParams(saveReq.postData() ?? "");
-  expect(posted.get("narrator_mode")).toBe("interactive_fiction");
-  expect(posted.get("narrative_perspective")).toBe("second");
-  expect(posted.get("narrative_tense")).toBe("present");
-  await expect(dialog).toBeHidden();
-
-  await page.reload();
-  await waitForScreen(page);
-  await expect(editButton).toBeVisible();
-  await editButton.click();
-  await expect(form).toBeVisible();
-  await expect(form.locator('select[name="narrator_mode"]')).toHaveValue("interactive_fiction");
-  await expect(form.locator('select[name="narrative_perspective"]')).toHaveValue("second");
-  await expect(form.locator('select[name="narrative_tense"]')).toHaveValue("present");
-});
-
-// [docs/specs/browser_worlds.md] SCENARIO: 2
-test("the tree selection and open nodes survive a screen load, a tab change and a reload", needsLayout, async ({
+test("Narrator Mode, Perspective and Tense each save on their own, stay after a reload, and Undo takes one back", async ({
   page,
   launch,
 }) => {
@@ -107,38 +22,74 @@ test("the tree selection and open nodes survive a screen load, a tab change and 
   await slowTheTimer(page);
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
-  await expect(worldDetails(page, "redmist_estate")).toHaveAttribute("open", "");
 
-  await page.locator('[data-worlds-sel="world:redmist_estate:character:gabriella"]').click();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Gabriella");
+  const select = (name: string) => page.locator(`#world-settings-redmist_estate select[name="${name}"]`);
+  const names = ["narrator_mode", "narrative_perspective", "narrative_tense"];
+  const before: string[] = [];
+  const chosen: string[] = [];
+  for (const name of names) {
+    const now = await select(name).inputValue();
+    const values = await select(name)
+      .locator("option")
+      .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+    before.push(now);
+    chosen.push(values.find((value) => value !== now) ?? now);
+  }
 
-  const triggerLink = page.locator(".world-links [data-worlds-sel]").first();
-  await expect(triggerLink).toBeVisible();
-  const triggerSel = (await triggerLink.getAttribute("data-worlds-sel")) ?? "";
-  expect(triggerSel).toContain("world:redmist_estate:trigger:");
-  const triggerName = ((await triggerLink.textContent()) ?? "").trim();
-  await triggerLink.click();
+  for (const [at, name] of names.entries()) {
+    expect(chosen[at]).not.toBe(before[at]);
+    const sent = page.waitForResponse(
+      (res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/worlds/redmist_estate/settings",
+    );
+    await select(name).selectOption(chosen[at]);
+    const posted = new URLSearchParams((await sent).request().postData() ?? "");
+    expect([...posted.keys()]).toEqual([name]);
+    await expect(page.locator("#world-saved")).toHaveAttribute("data-saved", "");
+    await waitForScreen(page);
+  }
 
-  const leaf = page.locator(`.world-tree [data-worlds-sel="${triggerSel}"]`);
-  await expect(leaf).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".world-pane-head h2")).toHaveText(triggerName);
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await expect(worldDetails(page, "redmist_estate")).not.toHaveAttribute("open", "");
+  await page.reload();
+  await waitForScreen(page);
+  for (const [at, name] of names.entries()) await expect(select(name)).toHaveValue(chosen[at]);
+
+  await page.locator("#world-undo").click();
+  await expect(select("narrative_tense")).toHaveValue(before[2]);
+  await expect(select("narrative_perspective")).toHaveValue(chosen[1]);
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 2
+test("the selected part and an open group survive a screen load, a tab change and a reload", needsLayout, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", "gabriella");
+
+  const link = page.locator('.frame-links a[href*="/trigger/"]').first();
+  const name = ((await link.textContent()) ?? "").trim();
+  await link.click();
+  await expect(page.locator(".frame-part h2")).toHaveText(name);
+  await openGroup(page, "Objectives");
+  const objectives = page.locator("details.frame-group", { has: page.locator('summary > span:text-is("Objectives")') });
 
   const stillThere = async () => {
-    await expect(leaf).toHaveAttribute("aria-current", "true");
-    await expect(page.locator(".world-pane-head h2")).toHaveText(triggerName);
-    await expect(worldDetails(page, "redmist_estate")).not.toHaveAttribute("open", "");
+    await expect(page.locator('.frame-list a[aria-current="true"]')).toHaveText(name);
+    await expect(page.locator(".frame-part h2")).toHaveText(name);
   };
 
   await bumpRevision(page, engine);
   await askNow(page);
   await stillThere();
+  await expect(objectives).toHaveAttribute("open", "");
 
   await page.locator('[data-tab="games"]').click();
   await expect(page.locator("#game-new-open")).toBeVisible();
   await page.locator('[data-tab="worlds"]').click();
   await stillThere();
+  await expect(objectives).toHaveAttribute("open", "");
 
   await page.reload();
   await waitForScreen(page);
@@ -151,7 +102,6 @@ test("a selection click during a screen load drops the stale answer", async ({ p
   await slowTheTimer(page);
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Redmist Estate");
 
   const held = holdScreenLoads(page, { times: 1 });
   await held.start();
@@ -160,11 +110,13 @@ test("a selection click during a screen load drops the stale answer", async ({ p
   const initialAsk = page.evaluate(() => (window as unknown as { askNow(): Promise<void> }).askNow());
   await held.waitForHeld(1);
 
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
+  await page.evaluate(() => {
+    window.location.hash = "world/redmist_estate/edit/character/gabriella";
+  });
   await held.release();
   await initialAsk;
 
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Characters of Redmist Estate");
+  await expect(page.locator(".frame-part h2")).toHaveText("Gabriella");
 });
 
 // [docs/specs/browser_worlds.md] SCENARIO: 4
@@ -194,7 +146,7 @@ test("a World made with the Quick setup opens its editor, plays a Game and can b
   await form.locator('button[type="submit"]').dblclick();
 
   await expect(page).toHaveURL(/#world\/the_quiet_harbour[^/]*\/edit$/);
-  await expect(page.locator(".world-pane-head h2")).toHaveText("The Quiet Harbour");
+  await expect(page.locator("#world-field-name")).toHaveValue("The Quiet Harbour");
   expect(posts).toBe(1);
 
   await page.goBack();
@@ -259,7 +211,7 @@ test("exporting a World downloads a World file and importing adds it and imports
 });
 
 // [docs/specs/browser_worlds.md] SCENARIO: 6
-test("importing an invalid World file shows an inline error and leaves the tree unchanged", needsRealClicks, async ({
+test("importing an invalid World file shows an inline error and leaves the list unchanged", needsRealClicks, async ({
   page,
   launch,
 }) => {
@@ -311,7 +263,7 @@ test("the page of a World shows spoilers on request, and Back and a reload keep 
 
   await page.locator("#world-edit-the_pk_girl").click();
   await expect(page).toHaveURL(/#world\/the_pk_girl\/edit$/);
-  await expect(page.locator("#world-the_pk_girl")).toBeVisible();
+  await expect(page.locator("#world-settings-the_pk_girl")).toBeVisible();
 
   await page.goBack();
   await expect(screen.locator("h2")).toHaveText("The PK Girl");
@@ -323,4 +275,43 @@ test("the page of a World shows spoilers on request, and Back and a reload keep 
 
   await page.goBack();
   await expect(page.locator("#world-new-open")).toBeVisible();
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 8
+test("a refused save keeps what was typed and says why", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+
+  const name = page.locator("#world-field-name");
+  await name.fill("   ");
+  await name.blur();
+
+  const reason = page.locator('[data-error-slot="world-name"]');
+  await expect(reason).toContainText("World name cannot be empty.");
+  await bumpRevision(page, engine);
+  await askNow(page);
+  await waitForScreen(page);
+  await expect(name).toHaveValue("   ");
+  await expect(reason).toBeVisible();
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 9
+test("a part that another tab deleted gives a note and the World settings", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", "gabriella");
+
+  const deleted = await page.request.post(`${engine.url}/worlds/redmist_estate/characters/gabriella/delete`, {
+    form: { name: "Gabriella" },
+  });
+  expect(deleted.ok()).toBe(true);
+  await askNow(page);
+
+  await expect(page.locator(".frame-note")).toHaveAttribute("data-note", "That part is no longer in this World.");
+  await expect(page.locator("#world-settings-redmist_estate")).toBeVisible();
+  await expect(page).toHaveURL(/#world\/redmist_estate\/edit$/);
 });

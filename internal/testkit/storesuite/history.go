@@ -263,10 +263,10 @@ func testUndoAndRedo(t *testing.T, design storetest.Design) {
 		e.reopen(b)
 		wantUndo := func(want bool) {
 			t.Helper()
-			has, err := e.env.Store.HasUndo(t.Context(), key)
-			storetest.WantOK(t, "HasUndo", err)
+			has, _, err := e.env.Store.HistorySteps(t.Context(), key)
+			storetest.WantOK(t, "HistorySteps", err)
 			if has != want {
-				t.Fatalf("HasUndo = %v, want %v", has, want)
+				t.Fatalf("HistorySteps = %v, want %v", has, want)
 			}
 		}
 		wantUndo(true)
@@ -373,7 +373,7 @@ func testHistoryHoldsImages(t *testing.T, design storetest.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		ctx := t.Context()
 		e := newEditing(t, env)
-		storetest.WantOK(t, "Create", e.worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Mine"}))
+		storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, e.env.Store, world.WorldMeta{Key: "mine", Name: "Mine"}))
 		ref := e.uploaded("cora")
 		_, err := e.characters.Create(ctx, "mine",
 			world.Character{ID: "cora", CardSheet: world.CardSheet{Name: "Cora", ProfileImage: ref}}, catalogue.PortraitUploads{})
@@ -447,7 +447,7 @@ func testDeletedWorldHasNoHistory(t *testing.T, design storetest.Design) {
 		ctx := t.Context()
 		e := newEditing(t, env)
 		for range 2 {
-			storetest.WantOK(t, "Create", e.worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Mine"}))
+			storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, e.env.Store, world.WorldMeta{Key: "mine", Name: "Mine"}))
 			e.wantVersions("a new World", "mine")
 			storetest.WantErr(t, "Undo in a new World", e.undo("mine"), errtext.ErrInvalidInput)
 			e.describe("mine", "Changed")
@@ -462,7 +462,7 @@ func testDeletedWorldHasNoHistory(t *testing.T, design storetest.Design) {
 func testOrphanHistory(t *testing.T, design storetest.Design) {
 	create := map[string]func(*editing) error{
 		"create": func(e *editing) error {
-			return e.worlds.Create(e.t.Context(), world.WorldMeta{Key: "alpha", Name: "New"})
+			return storetest.CreateWorld(e.t.Context(), e.env.Store, world.WorldMeta{Key: "alpha", Name: "New"})
 		},
 		"import": func(e *editing) error {
 			return e.env.Store.ImportWorld(e.t.Context(), ports.WorldImport{
@@ -547,10 +547,10 @@ func testDamagedHistoryRow(t *testing.T, design storetest.Design) {
 		if got.Description != held.World.Description {
 			t.Fatalf("the World changed: %q", got.Description)
 		}
-		has, err := env.Store.HasUndo(ctx, key)
-		storetest.WantOK(t, "HasUndo reads no row", err)
-		if !has {
-			t.Fatal("HasUndo = false")
+		has, redo, err := env.Store.HistorySteps(ctx, key)
+		storetest.WantOK(t, "HistorySteps reads no row", err)
+		if !has || redo {
+			t.Fatalf("HistorySteps = %v, %v, want an Undo step and no Redo step", has, redo)
 		}
 		storetest.WantOK(t, "Delete", e.worlds.Delete(ctx, key))
 	})

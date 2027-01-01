@@ -130,8 +130,7 @@ type Store interface {
 	Worlds(ctx context.Context) ([]world.World, error)
 	World(ctx context.Context, key ident.WorldKey) (world.World, error)
 	// Returns ErrKeyReserved if tombstoned, or ErrDuplicateName if already visible.
-	// CreateWorld and ImportWorld delete the history that a World with the same key left behind.
-	CreateWorld(ctx context.Context, w world.WorldMeta) error
+	// ImportWorld deletes the history that a World with the same key left behind.
 	// UpdateWorld runs edit on the World with its Characters and World Personas, and saves what the
 	// edit changed in one atomic transaction: the records, the images of Contents.NewImages that they
 	// name, and the history of the World, which takes the change at the time of the Store's clock
@@ -155,8 +154,9 @@ type Store interface {
 	// WorldHistory reads the World with its cards and its history at one moment. A World that is not
 	// there is ErrNotFound.
 	WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error)
-	// HasUndo reports whether the history of the World has an Undo step, without reading the history.
-	HasUndo(ctx context.Context, key ident.WorldKey) (bool, error)
+	// HistorySteps reports whether the history of the World has an Undo step and a Redo step,
+	// without reading the history.
+	HistorySteps(ctx context.Context, key ident.WorldKey) (undo, redo bool, err error)
 	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
 

@@ -1,6 +1,7 @@
 package worldeditor
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -63,4 +64,23 @@ func count(n int, singular, plural string) string {
 		return strconv.Itoa(n) + " " + singular
 	}
 	return strconv.Itoa(n) + " " + plural
+}
+
+// TriggerFlag is a name of a Trigger that is not in the World, so that it never fires.
+type TriggerFlag struct {
+	KindLabel  string
+	MissingKey string
+	PlaceLabel string
+}
+
+// TriggerFlags says which names of a Trigger are not in the World.
+func TriggerFlags(w world.World, characters []world.Character, t world.Trigger) []TriggerFlag {
+	var flags []TriggerFlag
+	if t.CharacterID != "" && !slices.ContainsFunc(characters, func(c world.Character) bool { return c.ID == t.CharacterID }) {
+		flags = append(flags, TriggerFlag{KindLabel: "Character", MissingKey: string(t.CharacterID), PlaceLabel: "is not in this World"})
+	}
+	if _, ok := w.Map.Room(t.RoomID); !ok && t.RoomID != "" {
+		flags = append(flags, TriggerFlag{KindLabel: "Room", MissingKey: string(t.RoomID), PlaceLabel: "is not on this World’s map"})
+	}
+	return flags
 }

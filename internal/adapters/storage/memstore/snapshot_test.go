@@ -48,7 +48,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	customWorld.Key = "custom_world"
 	customWorld.Name = "Custom World"
 	customWorld.DefaultRoomImage = world.UploadedImagePrefix + img1.Hash
-	storetest.WantOK(t, "CreateWorld", orig.CreateWorld(ctx, customWorld.WorldMeta))
+	storetest.WantOK(t, "CreateWorld", storetest.CreateWorld(ctx, orig, customWorld.WorldMeta))
 	storetest.WantOK(t, "UpdateWorld", orig.UpdateWorld(ctx, customWorld.Key, storetest.OnWorld(func(w *world.World) error {
 		w.Triggers = customWorld.Triggers
 		return nil
@@ -224,7 +224,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	if _, err := restored.World(ctx, "beta"); !errors.Is(err, errtext.ErrNotFound) {
 		t.Fatalf("deleted shipped world beta visible after restore: %v", err)
 	}
-	if err := restored.CreateWorld(ctx, world.WorldMeta{Key: "beta", Name: "Beta"}); !errors.Is(err, errtext.ErrKeyReserved) {
+	if err := storetest.CreateWorld(ctx, restored, world.WorldMeta{Key: "beta", Name: "Beta"}); !errors.Is(err, errtext.ErrKeyReserved) {
 		t.Fatalf("expected ErrKeyReserved for tombstoned world beta, got %v", err)
 	}
 
@@ -941,8 +941,8 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 			w1.Key, w1.Name, w1.Description = "w1", "W1", big
 			w2 := storetest.ShippedWorldAlpha().WorldMeta
 			w2.Key, w2.Name, w2.Description = "w2", "W2", big
-			storetest.WantOK(t, "CreateWorld 1", st.CreateWorld(ctx, w1))
-			storetest.WantOK(t, "CreateWorld 2", st.CreateWorld(ctx, w2))
+			storetest.WantOK(t, "CreateWorld 1", storetest.CreateWorld(ctx, st, w1))
+			storetest.WantOK(t, "CreateWorld 2", storetest.CreateWorld(ctx, st, w2))
 		})
 
 		checkCap("characters", func(st *memstore.Store) {
@@ -1008,7 +1008,7 @@ func TestSnapshotEmptyOrderingIsolationAndClock(t *testing.T) {
 		w := storetest.ShippedWorldAlpha()
 		w.Key = wk
 		w.Name = "World " + string(wk)
-		storetest.WantOK(t, "CreateWorld", orig.CreateWorld(ctx, w.WorldMeta))
+		storetest.WantOK(t, "CreateWorld", storetest.CreateWorld(ctx, orig, w.WorldMeta))
 	}
 	for _, ch := range []struct {
 		wk ident.WorldKey

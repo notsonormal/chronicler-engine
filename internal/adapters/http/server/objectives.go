@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -41,8 +42,7 @@ func (s *server) createObjective(w http.ResponseWriter, r *http.Request) {
 		s.writeHTTPError(w, r.Method, createObjectiveWords, name, err, true)
 		return
 	}
-	selection := views.WorldsSelection{Kind: views.SelectObjective, WorldKey: worldKey, Objective: key}
-	setSelection(w, worldSelectionHeader, selection)
+	setAddress(w, render.StoryAddress(worldKey, key))
 	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.AddedNote(now, key, changes) })
 }
 
@@ -70,16 +70,6 @@ func (s *server) deleteObjective(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.DeletedNote(now, gone, changes) })
-}
-
-func (s *server) undoWorld(w http.ResponseWriter, r *http.Request) {
-	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	edited, restored, err := s.Worlds.Undo(r.Context(), worldKey)
-	if err != nil {
-		s.writeHTTPError(w, r.Method, undoWorldWords, "", err, true)
-		return
-	}
-	s.writeStoryNote(w, r, worldKey, func(world.World) string { return views.UndoneNote(edited, restored) })
 }
 
 func (s *server) writeStoryNote(w http.ResponseWriter, r *http.Request, worldKey ident.WorldKey, note func(world.World) string) {

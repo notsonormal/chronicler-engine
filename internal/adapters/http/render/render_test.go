@@ -1210,27 +1210,23 @@ func TestReadyEventsMarkup(t *testing.T) {
 func TestStoryEditorGeometryRoutesAndSVGWires(t *testing.T) {
 	t.Parallel()
 	r := newRenderer(t)
-	html, err := r.WorldEdit(render.WorldAddress{Screen: render.ScreenEdit, World: "tower"}, views.WorldsPanel{
-		Story: &views.StoryEditor{
-			WorldKey:          "tower",
-			WorldName:         "The Tower",
-			WorldSelection:    "world:tower",
-			StorySelection:    "world:tower:story",
-			SelectedObjective: "first",
-			Picture: views.StoryPicture{
-				Columns: 2,
-				Rows:    2,
-				Boxes: []views.StoryBox{
-					{Key: "first", Column: 0, Row: 0, Name: "First", Selection: "world:tower:objective:first", Selected: true},
-					{Key: "second", Column: 0, Row: 1, Name: "Second", Selection: "world:tower:objective:second"},
-				},
-				Links: []views.StoryWire{
-					{From: "first", To: "second", Near: true},
-				},
+	html, err := r.WorldStory(&views.StoryEditor{
+		WorldKey:          "tower",
+		WorldName:         "The Tower",
+		SelectedObjective: "first",
+		Picture: views.StoryPicture{
+			Columns: 2,
+			Rows:    2,
+			Boxes: []views.StoryBox{
+				{Key: "first", Column: 0, Row: 0, Name: "First", Selected: true},
+				{Key: "second", Column: 0, Row: 1, Name: "Second"},
 			},
-			Form: &views.ObjectiveForm{Key: "first", Name: "First"},
+			Links: []views.StoryWire{
+				{From: "first", To: "second", Near: true},
+			},
 		},
-	})
+		Form: &views.ObjectiveForm{Key: "first", Name: "First"},
+	}, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -738,8 +738,7 @@ test("checkboxes keep their checked fill in dialogs and World forms", needsLayou
   await expect(page.locator("#edit-dialog")).not.toHaveAttribute("open", "");
 
   await openWorldEditor(page, "redmist_estate");
-  await page.locator("#world-edit-open-redmist_estate").click();
-  const worldBox = '.world-form-container input[name="options_always_on"]';
+  const worldBox = '#world-settings-redmist_estate input[type="checkbox"][name="options_always_on"]';
   await expect(page.locator(worldBox)).toBeVisible();
   expect(await look(worldBox)).toEqual({ checked: false, filled: true });
   await page.locator(worldBox).click();

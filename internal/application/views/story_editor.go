@@ -1,10 +1,11 @@
 package views
 
 import (
-	"reflect"
+	"context"
 	"slices"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -15,19 +16,18 @@ import (
 type StoryEditor struct {
 	WorldKey          string
 	WorldName         string
-	WorldSelection    string
-	StorySelection    string
 	SelectedObjective string
-	CanUndo           bool
 	Lines             []StoryLine
 	Picture           StoryPicture
 	Starts            []StoryStart
 	Form              *ObjectiveForm
 }
 
+// StoryLink names another Objective.
 type StoryLink struct {
-	Name      string
-	Selection string
+	WorldKey string
+	Name     string
+	Key      string
 }
 
 type StoryLine struct {
@@ -48,11 +48,11 @@ type StoryBranch struct {
 }
 
 type StoryObjective struct {
+	WorldKey   string
 	Key        string
 	Name       string
 	Facts      string
 	Unfinished string
-	Selection  string
 	Selected   bool
 	// FindText is what the find box searches, in lower case.
 	FindText string
@@ -74,7 +74,6 @@ type StoryBox struct {
 	Events     int
 	Nudges     int
 	Unfinished string
-	Selection  string
 	Selected   bool
 }
 
@@ -90,22 +89,21 @@ type StoryStart struct {
 }
 
 type ObjectiveForm struct {
-	Key               string
-	Name              string
-	Direction         string
-	Endings           []ChoiceOption
-	EndsByStory       bool
-	DoneWhen          string
-	HasMap            bool
-	Places            []PlaceOptionGroup
-	NoPlace           bool
-	Needs             []ChoiceOption
-	NeedOptions       []ChoiceOption
-	WaitedForBy       []StoryLink
-	Material          []ChoiceOption
-	MaterialOptions   []ChoiceOption
-	Triggers          []StoryTrigger
-	TriggersSelection string
+	Key             string
+	Name            string
+	Direction       string
+	Endings         []ChoiceOption
+	EndsByStory     bool
+	DoneWhen        string
+	HasMap          bool
+	Places          []PlaceOptionGroup
+	NoPlace         bool
+	Needs           []ChoiceOption
+	NeedOptions     []ChoiceOption
+	WaitedForBy     []StoryLink
+	Material        []ChoiceOption
+	MaterialOptions []ChoiceOption
+	Triggers        []StoryTrigger
 }
 
 type PlaceOptionGroup struct {
@@ -135,8 +133,31 @@ const (
 	SpotStart  = "start"
 )
 
-func objectiveSelection(worldKey ident.WorldKey, key ident.ObjectiveKey) string {
-	return (WorldsSelection{Kind: SelectObjective, WorldKey: worldKey, Objective: key}).Encode()
+// StoryEditor gives the story editor of a World with selected open. found is false when there is no
+// such World.
+func (r *Reader) StoryEditor(ctx context.Context, key ident.WorldKey, selected ident.ObjectiveKey) (editor *StoryEditor, found bool, err error) {
+	all, err := r.worlds.ListDetails(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	i := slices.IndexFunc(all, func(d catalogue.WorldDetails) bool { return d.World.Key == key })
+	if i < 0 {
+		return nil, false, nil
+	}
+	personas, err := r.store.Personas(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	return BuildStoryEditor(all[i], personas, selected), true, nil
+}
+
+// BuildStoryEditor leaves no Objective open when the World has no Objective selected.
+func BuildStoryEditor(details catalogue.WorldDetails, personas []world.Persona, selected ident.ObjectiveKey) *StoryEditor {
+	entry := prepareWorld(details, personas)
+	if _, ok := entry.world.Objective(selected); !ok {
+		selected = ""
+	}
+	return buildStoryEditor(entry, selected)
 }
 
 func buildStoryEditor(entry preparedWorld, selected ident.ObjectiveKey) *StoryEditor {
@@ -144,8 +165,6 @@ func buildStoryEditor(entry preparedWorld, selected ident.ObjectiveKey) *StoryEd
 	editor := &StoryEditor{
 		WorldKey:          string(w.Key),
 		WorldName:         w.Name,
-		WorldSelection:    (WorldsSelection{Kind: SelectWorld, WorldKey: w.Key}).Encode(),
-		StorySelection:    (WorldsSelection{Kind: SelectStory, WorldKey: w.Key}).Encode(),
 		SelectedObjective: string(selected),
 		Lines:             storyLines(w, selected),
 		Picture:           storyPicture(w, selected),
@@ -156,7 +175,7 @@ func buildStoryEditor(entry preparedWorld, selected ident.ObjectiveKey) *StoryEd
 	for _, sc := range w.Scenarios {
 		start := StoryStart{Scenario: sc.Name}
 		for _, o := range startingObjectives(w, sc) {
-			start.Objectives = append(start.Objectives, StoryLink{Name: o.DisplayName(), Selection: objectiveSelection(w.Key, o.Key)})
+			start.Objectives = append(start.Objectives, StoryLink{WorldKey: string(w.Key), Name: o.DisplayName(), Key: string(o.Key)})
 		}
 		editor.Starts = append(editor.Starts, start)
 	}
@@ -252,8 +271,8 @@ func storyObjective(w world.World, o world.Objective, selected, unneeded bool) *
 		}
 	}
 	return &StoryObjective{
-		Key: string(o.Key), Name: o.DisplayName(), Facts: strings.Join(facts, " · "), Unfinished: unfinished(w, o),
-		Selection: objectiveSelection(w.Key, o.Key), Selected: selected,
+		WorldKey: string(w.Key), Key: string(o.Key), Name: o.DisplayName(), Facts: strings.Join(facts, " · "), Unfinished: unfinished(w, o),
+		Selected: selected,
 		FindText: strings.ToLower(strings.Join(find, "\n")),
 	}
 }
@@ -309,7 +328,7 @@ func storyPicture(w world.World, selected ident.ObjectiveKey) StoryPicture {
 		p.Boxes = append(p.Boxes, StoryBox{
 			Key: string(o.Key), Column: box.Column, Row: box.Row,
 			Name: o.DisplayName(), Place: w.PlaceName(o.Place), Events: events, Nudges: nudges, Unfinished: unfinished(w, o),
-			Selection: objectiveSelection(w.Key, o.Key), Selected: isSelected,
+			Selected: isSelected,
 		})
 	}
 	for _, link := range drawn.Links {
@@ -329,7 +348,6 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 		Key: string(o.Key), Name: o.DisplayName(),
 		Direction: o.Direction, EndsByStory: doneBy == "", DoneWhen: o.DoneWhen,
 		HasMap: len(w.Map.Rooms()) > 0, NoPlace: o.Place == "",
-		TriggersSelection: groupSelectionsFor(w.Key).Triggers,
 	}
 	form.Endings = []ChoiceOption{{Label: "When something has happened", Selected: doneBy == ""}}
 	for _, tr := range w.Triggers {
@@ -359,7 +377,7 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 			form.NeedOptions = append(form.NeedOptions, choice)
 		}
 		if slices.Contains(other.Needs, o.Key) {
-			form.WaitedForBy = append(form.WaitedForBy, StoryLink{Name: other.DisplayName(), Selection: objectiveSelection(w.Key, other.Key)})
+			form.WaitedForBy = append(form.WaitedForBy, StoryLink{WorldKey: string(w.Key), Name: other.DisplayName(), Key: string(other.Key)})
 		}
 	}
 	for _, lore := range w.Lorebook.Entries {
@@ -435,33 +453,6 @@ func EditedNote(w world.World, changes world.AlsoChanged) string {
 		gone += " “" + tr.DisplayName() + "” is deleted, because it did nothing any more."
 	}
 	return strings.TrimSpace(gone + needsNote(w, changes) + startsNote(w, changes))
-}
-
-func UndoneNote(edited, restored world.World) string {
-	var back, gone, changed []string
-	for _, o := range restored.Objectives {
-		name := "“" + o.DisplayName() + "”"
-		if was, ok := edited.Objective(o.Key); !ok {
-			back = append(back, name)
-		} else if !reflect.DeepEqual(was, o) {
-			changed = append(changed, name)
-		}
-	}
-	for _, o := range edited.Objectives {
-		if _, ok := restored.Objective(o.Key); !ok {
-			gone = append(gone, "“"+o.DisplayName()+"”")
-		}
-	}
-	switch {
-	case len(back) > 0:
-		return "Undone: " + andList(back) + pluralWord(len(back), " is back.", " are back.")
-	case len(gone) > 0:
-		return "Undone: " + andList(gone) + pluralWord(len(gone), " is gone again.", " are gone again.")
-	case len(changed) > 0:
-		return "Undone: " + andList(changed) + pluralWord(len(changed), " is as it was.", " are as they were.")
-	default:
-		return "Undone: the last change outside the Objectives."
-	}
 }
 
 func DeletedNote(w world.World, gone world.Objective, changes world.AlsoChanged) string {

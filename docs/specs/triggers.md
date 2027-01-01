@@ -35,30 +35,30 @@ Then the response status is "404 Not Found" and renders no form
 Given a seeded World with a Character and a Room
 When the client POST /worlds/{key}/triggers with key "hall_welcome", name "Hall Welcome", the Character, "at least" 1, that Room, repeat enabled, and a direction
 Then the response is a 200 with an empty body
-And GET /screen?parts=worlds&worlds_selection=world:{key}:triggers shows "Hall Welcome"
-And GET /screen?parts=worlds&worlds_selection=world:{key}:trigger:hall_welcome shows the condition, direction, and key "hall_welcome"
+And the editor of the World lists "Hall Welcome"
+And the page of "hall_welcome" in the editor shows when it fires, its direction, and its key
 When the client POST /worlds/{key}/triggers/hall_welcome with a changed name, condition, direction, repeat disabled, and another key in the body
 Then the response is a 200 with an empty body
 And the Trigger keeps its key "hall_welcome" and its position in the World
-And its preview shows the updated name, condition, and direction
+And its page shows the updated name, when it fires, and direction
 When the client POST /worlds/{key}/triggers/hall_welcome/delete
 Then the response is a 200 with an empty body
-And the Trigger no longer appears in the World's Triggers list
+And the editor of the World no longer lists the Trigger
 ```
 
-#### Scenario 3: Moving a Trigger reorders the World's list and updates the Triggers preview
+#### Scenario 3: Moving a Trigger reorders the World's list and the editor
 
 ```gherkin
 Given a seeded World with two Triggers, "first_trigger" then "second_trigger"
-When the client requests GET /screen?parts=worlds&worlds_selection=world:{key}:triggers
+When the client requests the editor of the World
 Then "first_trigger" renders before "second_trigger"
-And the Move up control on "first_trigger" and the Move down control on "second_trigger" are disabled
+And the Move up control on the page of "first_trigger" and the Move down control on the page of "second_trigger" are disabled
 When the client POST /worlds/{key}/triggers/second_trigger/move with direction "up"
 Then the response is a 200 with an empty body
-And GET /screen?parts=worlds&worlds_selection=world:{key}:triggers shows "second_trigger" before "first_trigger"
+And the editor shows "second_trigger" before "first_trigger"
 When the client POST /worlds/{key}/triggers/second_trigger/move with direction "down"
 Then the response is a 200 with an empty body
-And GET /screen?parts=worlds&worlds_selection=world:{key}:triggers shows "first_trigger" before "second_trigger"
+And the editor shows "first_trigger" before "second_trigger"
 ```
 
 #### Scenario 4: Trigger validation refuses bad keys, blank fields, duplicate keys, bad operators or thresholds, and fewer than 0 times
@@ -93,7 +93,7 @@ When the client requests GET /fragment/worlds/{key}/triggers/{trigger_key}/edit
 Then the form shows the missing Character and Room selected and shows a "never fires" flag banner
 When the client POST /worlds/{key}/triggers/{trigger_key} keeping that missing Character and Room with an updated direction
 Then the response is a 200 with an empty body
-And GET /screen?parts=worlds&worlds_selection=world:{key}:trigger:{trigger_key} keeps the missing Character and Room and flags them as never firing
+And the page of the Trigger in the editor keeps the missing Character and Room and flags them as never firing
 ```
 
 #### Scenario 7: An edited one-time Trigger that a Game already fired does not fire again there
@@ -278,7 +278,7 @@ Then the Game keeps its prior state and GET /screen?parts=ready-events still ren
 ```gherkin
 Given a World with the Events "arrive_first", "free_first", "arrive_second", and "free_second", and the Nudges "arrive_note" and "arrive_hint", where the "arrive" ones name the Objective "arrive"
 And "arrive_note" stands between "arrive_first" and "arrive_second", and "arrive_hint" is last
-When the client requests GET /screen?parts=worlds&worlds_selection=world:{key}:triggers
+When the client requests the page of each Trigger in the editor
 Then the Move up control is disabled on "arrive_first", "free_first", and "arrive_note"
 And the Move down control is disabled on "arrive_second", "free_second", and "arrive_hint"
 When the client POST /worlds/{key}/triggers/arrive_second/move with direction "up"

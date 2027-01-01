@@ -4,46 +4,40 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 1: Updating a World saves Narrator Mode, Perspective and Tense together, and Cancel discards changes
+#### Scenario 1: Narrator Mode, Perspective and Tense each save on their own, stay after a reload, and Undo takes one back
 
 ```gherkin
-Given the World edit form is open in the edit dialog for "test" in Novel mode (Third person, Past)
-When the client changes Narrator Mode to "interactive_fiction", Perspective to "second", and Tense to "present"
-And the client activates Cancel
-Then the browser sent no request
-And the edit dialog is closed
-When the client opens the World edit form for "test" again
-Then the Narrator Mode, Perspective and Tense selects still show "novel", "third", and "past"
-When the client changes Narrator Mode to "interactive_fiction", Perspective to "second", and Tense to "present"
-And the client presses "Update World"
-Then the browser POSTs /worlds/test with narrator_mode="interactive_fiction", narrative_perspective="second", and narrative_tense="present"
-And the edit dialog is closed
-When the page reloads and the client opens the World edit form for "test"
-Then the Narrator Mode, Perspective and Tense selects show "interactive_fiction", "second", and "present"
+Given the World settings of "redmist_estate" are open
+When the client changes Narrator Mode, then Perspective, then Tense
+Then each change POSTs /worlds/redmist_estate/settings with only that field, and the head says that it is saved
+When the page reloads
+Then the three selects show the chosen values
+When the client activates Undo
+Then Tense shows its value from before and Perspective keeps the chosen one
 ```
 
-#### Scenario 2: The tree selection and open nodes survive a screen load, a tab change and a reload
+#### Scenario 2: The selected part and an open group survive a screen load, a tab change and a reload
 
 ```gherkin
 Given the editor of a World is open
 When the client selects a Character
-And the client clicks a Trigger link in that Character's preview
-And the client collapses the World's node
+And the client clicks a Trigger link under "Connected to this"
+And the client opens the group of the Objectives
 And the revision moves and the screen loads
 And the client switches to the Games tab and back to the Worlds tab
-And the client reloads the page
-Then the selected Trigger stays selected in the tree and preview pane
-And the collapsed World stays collapsed
+Then the Trigger stays selected and the group stays open
+When the client reloads the page
+Then the Trigger stays selected
 ```
 
 #### Scenario 3: A selection click during a screen load drops the stale answer
 
 ```gherkin
 Given the editor of a World is open and quiet
-And a load of the Worlds part is held in flight for the initial selection
-When the client clicks Characters in the tree while the load is in flight
+And a load of the Worlds part is held in flight for the World settings
+When the address moves to a Character while the load is in flight
 And the held load answer arrives
-Then the preview pane shows the Characters and not the stale selection
+Then the page shows the Character and not the stale selection
 ```
 
 #### Scenario 4: A World made with the Quick setup opens its editor, plays a Game and can be deleted
@@ -100,4 +94,23 @@ When the client reloads
 Then the page of the World shows
 When the client goes back again
 Then the list of Worlds shows
+```
+
+#### Scenario 8: A refused save keeps what was typed and says why
+
+```gherkin
+Given the World settings are open
+When the client leaves the Name as blanks
+Then the field shows that a World name cannot be empty
+When the screen loads
+Then the field still holds what was typed, with the reason
+```
+
+#### Scenario 9: A part that another tab deleted gives a note and the World settings
+
+```gherkin
+Given a Character is open in the editor of a World
+When another client deletes that Character and the screen loads
+Then the head says that the part is no longer in this World
+And the World settings show and the address names the editor of the World
 ```

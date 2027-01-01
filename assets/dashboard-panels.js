@@ -85,24 +85,19 @@ document.addEventListener(
   true,
 );
 
-// Skip the first load so nodes folded before a reload are not re-opened.
-let shownWorldsSelection = null;
+// The group of the part that is shown opens once, even if the person had folded it.
+let revealedWorldPart = "";
 
-function revealWorldsSelection(panel, saved) {
-  const selected = panel.querySelector('.world-tree [aria-current="true"]');
-  const selection = selected ? selected.dataset.worldsSel : "";
-  const changed = shownWorldsSelection !== null && selection !== shownWorldsSelection;
-  shownWorldsSelection = selection;
-  if (!changed) return;
-  let node = selected ? selected.closest("details[data-tree-node]") : null;
-  while (node) {
-    saved[node.dataset.treeNode] = true;
-    node.open = true;
-    node = node.parentElement.closest("details[data-tree-node]");
-  }
+function revealWorldPart(panel, saved) {
+  const selected = panel.querySelector('.frame-list [aria-current="true"]');
+  const id = selected ? selected.id : "";
+  if (id === revealedWorldPart) return;
+  revealedWorldPart = id;
+  const group = selected && selected.closest("details[data-tree-node]");
+  if (!group) return;
+  group.open = true;
+  saved[group.dataset.treeNode] = true;
   writeWorldsOpenNodes(saved);
-  const pane = panel.querySelector(".world-pane");
-  if (pane) pane.scrollTop = 0;
 }
 
 document.addEventListener("screen:loaded", function (evt) {
@@ -116,7 +111,7 @@ document.addEventListener("screen:loaded", function (evt) {
       details.open = Boolean(saved[key]);
     }
   });
-  revealWorldsSelection(panel, saved);
+  revealWorldPart(panel, saved);
 });
 
 function rememberActiveTab(tab) {

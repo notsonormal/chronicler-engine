@@ -24,6 +24,8 @@ var thirdParty = map[string][]string{
 	"github.com/yuin/goldmark": {"internal/adapters/http/markdown"},
 	// The image check decodes WebP and scales pictures with the Go team's image package.
 	"golang.org/x/image": {"internal/application/catalogue"},
+	// Find in a World takes accents off its letters with the Go team's Unicode forms.
+	"golang.org/x/text": {"internal/application/worldeditor"},
 }
 
 var testFixtureAdapters = []string{"internal/adapters/datafiles", "internal/adapters/llm/mock", "internal/adapters/storage/memstore"}

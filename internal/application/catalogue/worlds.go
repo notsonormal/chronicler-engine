@@ -72,23 +72,6 @@ func (s *Worlds) Details(ctx context.Context, key ident.WorldKey) (WorldDetails,
 	return WorldDetails{World: w, Characters: chars}, nil
 }
 
-func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
-	if _, err := world.ValidateCardKey(string(meta.Key), "World"); err != nil {
-		return invalid(err.Error())
-	}
-	meta.DefaultScenarioID = ""
-	if err := s.store.CreateWorld(ctx, meta); err != nil {
-		if errors.Is(err, errtext.ErrDuplicateName) {
-			return fmt.Errorf("%w: A world with key '%s' already exists", errtext.ErrDuplicateName, meta.Key)
-		}
-		if errors.Is(err, errtext.ErrKeyReserved) {
-			return fmt.Errorf("%w: World key '%s' was deleted and cannot be reused", errtext.ErrKeyReserved, meta.Key)
-		}
-		return err
-	}
-	return nil
-}
-
 func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
 	return s.edit(ctx, key, func(w *world.World) error {
 		meta.Key = key
@@ -98,6 +81,26 @@ func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.Worl
 		}
 		w.WorldMeta = meta
 		return nil
+	})
+}
+
+// EditSettings saves the fields of the World settings that edit holds. roomImage is a picture
+// chosen from the person's files for the Default Room Image, and nil when there is none.
+func (s *Worlds) EditSettings(ctx context.Context, key ident.WorldKey, edit world.SettingsEdit, roomImage *PortraitUpload) error {
+	var image *world.Image
+	if roomImage != nil {
+		img, err := IntakeImage(roomImage.Data, "Default Room Image")
+		if err != nil {
+			return err
+		}
+		path := PathFor(img.Hash)
+		image, edit.DefaultRoomImage = &img, &path
+	}
+	return s.editContents(ctx, key, func(c *world.Contents) error {
+		if image != nil {
+			c.NewImages = append(c.NewImages, *image)
+		}
+		return refused(c.World.EditSettings(edit))
 	})
 }
 

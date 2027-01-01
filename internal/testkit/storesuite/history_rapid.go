@@ -124,7 +124,7 @@ func undoRandomEdits(rt *rapid.T, design storetest.Design, shipped ports.Shipped
 
 	for _, s := range stores {
 		worlds := func() *catalogue.Worlds { return catalogue.NewWorlds(s.store) }
-		takeAll := func(move func(context.Context, ident.WorldKey) (world.World, world.World, error)) {
+		takeAll := func(move func(context.Context, ident.WorldKey) (world.Contents, world.Contents, error)) {
 			for {
 				if _, _, err := move(ctx, key); errors.Is(err, errtext.ErrInvalidInput) {
 					return

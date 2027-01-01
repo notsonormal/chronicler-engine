@@ -59,7 +59,7 @@ Then every response is 400 and the stored Character is unchanged
 Given an app configured with an extra data folder and a World containing Character "gabriella", Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and a missing-Character relationship
 When the client GET /fragment/worlds/redmist_estate/characters/gabriella/edit
 Then the response is 200
-And the form includes a readonly key input, the missing-Character row flag, plain-text "Gabriella Introduction" and the key of a Trigger without narration, "Edit them in the World's Triggers group", no "data-worlds-sel" Trigger links, and seed images from "images/" (including subfolders) across all configured data folders
+And the form includes a readonly key input, the missing-Character row flag, plain-text "Gabriella Introduction" and the key of a Trigger without narration, "Edit them among the World's Events and Nudges", no "data-worlds-sel" Trigger links, and seed images from "images/" (including subfolders) across all configured data folders
 When the client GET /fragment/worlds/redmist_estate/characters/new
 Then the response is 200 and includes an editable autokey input and the save-first Triggers hint
 ```
@@ -190,7 +190,7 @@ And a running Game in "source_keep"
 When the client GET /fragment/worlds/source_keep/characters/gabriella/copy
 Then the response is 200 and offers only "Crowded World", "Empty World", and "Tombstone World" as targets, never "Source Keep"
 When the client POST /worlds/source_keep/characters/gabriella/copy with target "world:empty_world", "world:tombstone_world", and "world:crowded_world"
-Then each response is 200 with an empty body, and its X-Chronicler-Copy-Selection and X-Chronicler-Copy-Edit headers name the copies "gabriella", "gabriella_2", and "gabriella_3" respectively
+Then each response is 200 with an empty body, and its X-Chronicler-World-Address and X-Chronicler-Copy-Edit headers name the copies "gabriella", "gabriella_2", and "gabriella_3" respectively
 And each copy request names its source in the path and its target World in the form field "target", as "world:<key>"
 And each copy's editor dialog opens with its readonly key, the same sheet, images, inventory, and relationship text as the source, and the missing Character relationship flagged
 And the target Worlds receive no Trigger, the source Character stays unchanged, and the running Game row and story stay unchanged

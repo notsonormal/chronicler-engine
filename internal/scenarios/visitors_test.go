@@ -303,7 +303,6 @@ func TestTwoConcurrentVisitorsAreCompletelyIsolated(t *testing.T) {
 
 	const (
 		secretStoryA   = "VISITOR_A_SECRET_STORY_PHRASE"
-		secretWorldA   = "visitor_a_custom_world"
 		secretWorldNmA = "Visitor A Secret Realm"
 		secretCharA    = "Visitor A Secret Ally"
 	)
@@ -313,18 +312,14 @@ func TestTwoConcurrentVisitorsAreCompletelyIsolated(t *testing.T) {
 	}
 	clientA.waitIdle(rig.obs)
 
-	worldForm := url.Values{
-		"key":                   {secretWorldA},
-		"name":                  {secretWorldNmA},
-		"description":           {"Private realm of Visitor A."},
-		"narrator_mode":         {"novel"},
-		"narrative_perspective": {"third"},
-		"narrative_tense":       {"past"},
-		"map_json":              {`{"overworld":{"id":"m1","name":"M1","regions":[{"id":"r1","name":"R1","rooms":[{"id":"start","name":"Start"}]}]}}`},
-		"scenarios_json":        {`[{"id":"s1","name":"S1","starting_room_id":"start","text":"Secret opening."}]`},
-	}
-	if rec := clientA.postForm("/worlds", worldForm); rec.Code != http.StatusOK {
-		t.Fatalf("A POST /worlds = %d: %s", rec.Code, rec.Body)
+	worldForm := quickSetupForm()
+	worldForm.Set("name", secretWorldNmA)
+	worldForm.Set("opening", "Secret opening.")
+	made := clientA.postForm("/quick-setup", worldForm)
+	secretWorldA, _ := strings.CutPrefix(made.Header().Get("X-Chronicler-World-Address"), "world/")
+	secretWorldA, _ = strings.CutSuffix(secretWorldA, "/edit")
+	if made.Code != http.StatusOK || !strings.HasPrefix(secretWorldA, "visitor_a_secret_realm") {
+		t.Fatalf("A POST /quick-setup = %d %s %v", made.Code, made.Body, made.Header())
 	}
 
 	pngBytes := makePNGBytes("visitor-a-only-portrait")

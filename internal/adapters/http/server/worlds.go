@@ -13,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -21,7 +22,6 @@ import (
 
 const (
 	worldFileUploadField = "world_file"
-	worldSelectionHeader = "X-Chronicler-World-Selection"
 	// worldAddressHeader says which screen of the Worlds tab the dashboard shows next.
 	worldAddressHeader = "X-Chronicler-World-Address"
 )
@@ -40,23 +40,6 @@ func (s *server) editWorldForm(w http.ResponseWriter, r *http.Request) {
 	}
 	html, err := s.Renderer.WorldForm(form)
 	writeDialog(w, html, err)
-}
-
-func (s *server) createWorld(w http.ResponseWriter, r *http.Request) {
-	if !s.parseForm(w, r, createWorldWords) {
-		return
-	}
-	name := r.PostForm.Get("name")
-	meta, err := parseWorldMetaForm(r.PostForm, ident.WorldKey(r.PostForm.Get("key")))
-	if err != nil {
-		s.writeHTTPError(w, r.Method, createWorldWords, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), false)
-		return
-	}
-	if err := s.Worlds.Create(r.Context(), meta); err != nil {
-		s.writeHTTPError(w, r.Method, createWorldWords, name, err, false)
-		return
-	}
-	w.WriteHeader(http.StatusOK)
 }
 
 func (s *server) updateWorld(w http.ResponseWriter, r *http.Request) {
@@ -140,6 +123,10 @@ func (s *server) quickSetup(w http.ResponseWriter, r *http.Request) {
 	form := parseQuickSetupForm(r.PostForm)
 	key, err := s.Worlds.QuickSetup(r.Context(), form)
 	if err != nil {
+		var field *world.FieldError
+		if errors.As(err, &field) {
+			w.Header().Set(errorFieldHeader, quickSetupInputs[field.Field])
+		}
 		s.writeHTTPError(w, r.Method, createWorldWords, form.Name, err, false)
 		return
 	}
@@ -147,14 +134,17 @@ func (s *server) quickSetup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// setSelection sends the dashboard to what sel names.
-func setSelection(w http.ResponseWriter, header string, sel views.WorldsSelection) {
-	address := render.WorldAddress{Screen: render.ScreenWorlds}
-	if !sel.IsFree() {
-		address = render.WorldAddress{Screen: render.ScreenEdit, World: sel.WorldKey}
-	}
-	w.Header().Set(header, sel.Encode())
+// setAddress sends the dashboard to a screen of the Worlds tab.
+func setAddress(w http.ResponseWriter, address render.WorldAddress) {
 	w.Header().Set(worldAddressHeader, address.String())
+}
+
+// errorFieldHeader names the field of the sent form that a refusal is about.
+const errorFieldHeader = "X-Chronicler-Error-Field"
+
+var quickSetupInputs = map[world.QuickSetupField]string{
+	world.QuickSetupName: "name", world.QuickSetupRoom: "room",
+	world.QuickSetupCharacter: "character", world.QuickSetupPersona: "persona",
 }
 
 func parseQuickSetupForm(form url.Values) world.QuickSetup {
@@ -186,12 +176,24 @@ func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts scre
 			return s.Renderer.WorldPage(page)
 		}
 	case render.ScreenEdit:
-		panel, found, err := reader.WorldsPanel(ctx, address.World, opts.worldsSel)
+		frame, found, err := s.Editor.Edit(ctx, address.World, address.SelectedPart(), opts.worldFind)
 		if err != nil {
 			return "", err
 		}
 		if found {
-			return s.Renderer.WorldEdit(address, panel)
+			return s.worldFrame(ctx, reader, frame)
+		}
+	case render.ScreenStory:
+		editor, found, err := reader.StoryEditor(ctx, address.World, ident.ObjectiveKey(address.SelectedPart().Key))
+		if err != nil {
+			return "", err
+		}
+		if found {
+			undo, redo, err := s.Worlds.Steps(ctx, address.World)
+			if err != nil {
+				return "", err
+			}
+			return s.Renderer.WorldStory(editor, undo, redo)
 		}
 	case render.ScreenWorlds:
 	}
@@ -200,6 +202,18 @@ func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts scre
 		return "", err
 	}
 	return s.Renderer.WorldList(list)
+}
+
+// worldFrame draws the editor. Only the World settings need the pictures to pick from.
+func (s *server) worldFrame(ctx context.Context, reader *views.Reader, frame worldeditor.Frame) (string, error) {
+	var images []views.PickableImage
+	if frame.Settings != nil {
+		var err error
+		if images, err = s.pickableImages(ctx); err != nil {
+			return "", err
+		}
+	}
+	return s.Renderer.WorldFrame(frame, images)
 }
 
 func (s *server) readUploadedZip(

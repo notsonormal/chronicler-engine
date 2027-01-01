@@ -2048,7 +2048,11 @@ button.image-container.character-portrait:hover img {
 #edit-dialog select,
 #edit-dialog textarea,
 .world-quick input,
-.world-quick textarea {
+.world-quick textarea,
+.frame-fields input:not([type="checkbox"]),
+.frame-fields select,
+.frame-fields textarea,
+.frame-list input[type="search"] {
     background: var(--color-bg-primary);
     border: 1px solid var(--color-border);
     border-radius: 4px;
@@ -2066,7 +2070,11 @@ button.image-container.character-portrait:hover img {
 #edit-dialog select:focus,
 #edit-dialog textarea:focus,
 .world-quick input:focus,
-.world-quick textarea:focus {
+.world-quick textarea:focus,
+.frame-fields input:focus,
+.frame-fields select:focus,
+.frame-fields textarea:focus,
+.frame-list input[type="search"]:focus {
     outline: none;
     border-color: var(--color-accent-ok);
     box-shadow: var(--shadow-focus-ring);

@@ -16,7 +16,6 @@ type ScenarioStoreCap struct {
 var scenarioStoreAllowedWrites = map[string]bool{
 	"Close":            true,
 	"Update":           true,
-	"CreateWorld":      true,
 	"UpdateWorld":      true,
 	"RevertWorld":      true,
 	"ImportWorld":      true,
@@ -171,7 +170,6 @@ var scenarioStoreBaselineCaps = []ScenarioStoreCap{
 	{File: "internal/scenarios/worlds_export_import_test.go", Func: "TestWorldImportHostileFilesAnswer400Or413AndChangeNothing", Count: 6},
 	{File: "internal/scenarios/worlds_export_import_test.go", Func: "TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically", Count: 2},
 	{File: "internal/scenarios/worlds_test.go", Func: "TestWorldDeleteRemovesUnusedAndIgnoresUnknown", Count: 1},
-	{File: "internal/scenarios/worlds_test.go", Func: "TestWorldSaveInvalidModePerspectiveOrTenseAnswers400", Count: 1},
 	{File: "internal/scenarios/worlds_test.go", Func: "storedWorld", Count: 1},
 }
 

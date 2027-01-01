@@ -24,6 +24,15 @@ func crumbs(pageHref, name string) worldCrumbs {
 	return worldCrumbs{ListHref: worldHref(ScreenWorlds, ""), PageHref: pageHref, Name: name}
 }
 
+// worldsData is the one screen of the Worlds tab that is shown.
+type worldsData struct {
+	List  *worldListData
+	Page  *worldPageData
+	Quick *quickSetupData
+	Frame *frameData
+	Story *storyScreenData
+}
+
 type worldListData struct {
 	Address        string
 	QuickSetupHref string
@@ -61,7 +70,7 @@ func (r *Renderer) WorldList(v worldeditor.List) (string, error) {
 			DeleteConfirm: "Delete Persona " + strconv.Quote(p.Name) + "? This cannot be undone.",
 		})
 	}
-	return r.run("world-list", data)
+	return r.run("worlds", worldsData{List: &data})
 }
 
 type worldPageData struct {
@@ -126,7 +135,7 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 	}
 	if v.Spoilers == nil {
 		data.SpoilerNote, data.SpoilerButton, data.SpoilerValue = hiddenNote(v.Hidden), "Show spoilers", "1"
-		return r.run("world-page", data)
+		return r.run("worlds", worldsData{Page: &data})
 	}
 	data.SpoilerNote, data.SpoilerButton = "Everything in this World is shown, with secrets and the whole story.", "Hide spoilers"
 	s := v.Spoilers
@@ -153,7 +162,7 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 		shown.Regions = append(shown.Regions, one)
 	}
 	data.Spoilers = shown
-	return r.run("world-page", data)
+	return r.run("worlds", worldsData{Page: &data})
 }
 
 func pageCounts(v worldeditor.Page) string {
@@ -225,38 +234,13 @@ func eventFolds(events []worldeditor.PageEvent) []fold {
 }
 
 func (r *Renderer) QuickSetup() (string, error) {
-	return r.run("quick-setup", quickSetupData{
+	return r.run("worlds", worldsData{Quick: &quickSetupData{
 		Address: WorldAddress{Screen: ScreenQuickSetup}.String(),
 		Crumbs:  crumbs("", "Create New World"),
-	})
+	}})
 }
 
 type quickSetupData struct {
 	Address string
 	Crumbs  worldCrumbs
-}
-
-type worldEditData struct {
-	Address string
-	Crumbs  worldCrumbs
-	Panel   worldsPanelData
-}
-
-// WorldEdit is today's tree, preview and story editor of one World, under its breadcrumb.
-func (r *Renderer) WorldEdit(address WorldAddress, v views.WorldsPanel) (string, error) {
-	name := ""
-	if len(v.Worlds) > 0 {
-		name = v.Worlds[0].Name
-	} else if v.Story != nil {
-		name = v.Story.WorldName
-	}
-	data := worldEditData{
-		Address: address.String(),
-		Crumbs:  crumbs(worldHref(ScreenWorld, address.World), name),
-		Panel:   worldsPanelData{WorldsPanel: v},
-	}
-	if v.Story != nil {
-		data.Panel.Story = buildStoryEditorData(v.Story)
-	}
-	return r.run("world-edit", data)
 }

@@ -175,7 +175,7 @@ Then the response is 200 and offers "Target World", "Third World", and "Free Per
 When the client GET /fragment/personas/wanderer/copy
 Then the response is 200 and offers only the Worlds as targets, never "Free Personas"
 When the client POST /worlds/source_world/personas/julian/copy sends "julian" to "target_world" and to Free Personas, and POST /personas/wanderer/copy sends the Free Persona "wanderer" to "target_world" and "third_world"
-Then each response is 200 with an empty body, and its X-Chronicler-Copy-Selection and X-Chronicler-Copy-Edit headers name the copies "julian_4", "julian_5", "wanderer_2", and "wanderer_3"
+Then each response is 200 with an empty body, and its X-Chronicler-World-Address and X-Chronicler-Copy-Edit headers name the copies "julian_4", "julian_5", "wanderer_2", and "wanderer_3"
 And each copy request names its source in the path and its target in the form field "target", as "world:<key>" or "free"
 And each stored copy belongs to its target and has the source's sheet text, images, and inventory
 And each copy's editor dialog opens with its readonly key and the same fields, while both source Personas stay unchanged

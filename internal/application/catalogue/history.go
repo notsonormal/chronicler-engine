@@ -42,14 +42,14 @@ func (s *Worlds) history(ctx context.Context, key ident.WorldKey) (world.Content
 	return contents, history, err
 }
 
-// CanUndo reports whether Undo has an edit to take back.
-func (s *Worlds) CanUndo(ctx context.Context, key ident.WorldKey) (bool, error) {
-	return s.store.HasUndo(ctx, key)
+// Steps reports whether Undo has an edit to take back, and whether Redo has one to make again.
+func (s *Worlds) Steps(ctx context.Context, key ident.WorldKey) (undo, redo bool, err error) {
+	return s.store.HistorySteps(ctx, key)
 }
 
 // Undo takes back the last edit of the World or of its cards, from whichever form it came. It
-// returns the World with that edit and the World without it. A refused Undo changes nothing.
-func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) (edited, restored world.World, err error) {
+// returns the World with its cards, with that edit and without it. A refused Undo changes nothing.
+func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) (edited, restored world.Contents, err error) {
 	return s.revert(ctx, key, "Undo", func(c *world.Contents, h *world.History, at time.Time) error {
 		if !h.UndoStep(c, at) {
 			return errtext.Wrap(errtext.ErrInvalidInput, "There is nothing to undo.")
@@ -59,7 +59,7 @@ func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) (edited, restored
 }
 
 // Redo makes the last edit that Undo took back again, and returns as Undo does.
-func (s *Worlds) Redo(ctx context.Context, key ident.WorldKey) (before, after world.World, err error) {
+func (s *Worlds) Redo(ctx context.Context, key ident.WorldKey) (before, after world.Contents, err error) {
 	return s.revert(ctx, key, "Redo", func(c *world.Contents, h *world.History, at time.Time) error {
 		if !h.RedoStep(c, at) {
 			return errtext.Wrap(errtext.ErrInvalidInput, "There is nothing to redo.")
@@ -104,8 +104,7 @@ func (s *Worlds) Version(ctx context.Context, key ident.WorldKey, number int) (w
 // that a refusal gives to the request.
 func (s *Worlds) revert(
 	ctx context.Context, key ident.WorldKey, action string, change func(*world.Contents, *world.History, time.Time) error,
-) (before, after world.World, err error) {
-	var was, now world.Contents
+) (was, now world.Contents, err error) {
 	found := false
 	err = s.store.RevertWorld(ctx, key, func(c *world.Contents, h *world.History, at time.Time) error {
 		found = true
@@ -117,9 +116,9 @@ func (s *Worlds) revert(
 		return nil
 	})
 	if err = editError(key, found, err); err != nil {
-		return world.World{}, world.World{}, s.refusal(ctx, action, was, now, err)
+		return world.Contents{}, world.Contents{}, s.refusal(ctx, action, was, now, err)
 	}
-	return was.World, now.World, nil
+	return was, now, nil
 }
 
 // refusal says why the store did not take the earlier state.

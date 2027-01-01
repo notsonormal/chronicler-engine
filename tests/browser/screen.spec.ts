@@ -1186,13 +1186,9 @@ test("Settings and Worlds stay shared across tabs", async ({ page, context, laun
 
   await page.locator('[data-tab="worlds"]').click();
   await openWorldEditor(page, "redmist_estate");
-  const editWorld = page.locator("#world-edit-open-redmist_estate");
-  await expect(editWorld).toBeVisible();
-  await editWorld.click();
-  await expect(page.locator("#edit-dialog form")).toBeVisible();
-  await page.locator('#edit-dialog input[name="name"]').fill("Shared Renamed World");
-  await page.locator('#edit-dialog button[type="submit"]').click();
-  await expect(page.locator("#edit-dialog")).toBeHidden();
+  await page.locator("#world-field-name").fill("Shared Renamed World");
+  await page.locator("#world-field-name").blur();
+  await expect(page.locator("#world-saved")).toHaveAttribute("data-saved", "");
 
   await tab2.locator('[data-tab="worlds"]').click();
   await pollUntilContainText(tab2, tab2.locator("#worlds-tab"), "Shared Renamed World");

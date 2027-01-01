@@ -235,10 +235,6 @@ func (s faultyStore) World(ctx context.Context, key ident.WorldKey) (world.World
 	return orFault(ctx, s.f, fault{name: "World", record: failure.RecordWorld}, func() (world.World, error) { return s.Store.World(ctx, key) })
 }
 
-func (s faultyStore) CreateWorld(ctx context.Context, w world.WorldMeta) error {
-	return errOrFault(ctx, s.f, fault{name: "CreateWorld"}, func() error { return s.Store.CreateWorld(ctx, w) })
-}
-
 func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
 	return errOrFault(ctx, s.f, fault{name: "UpdateWorld"}, func() error { return s.Store.UpdateWorld(ctx, key, edit) })
 }
@@ -249,11 +245,11 @@ func (s faultyStore) RevertWorld(
 	return errOrFault(ctx, s.f, fault{name: "RevertWorld"}, func() error { return s.Store.RevertWorld(ctx, key, edit) })
 }
 
-func (s faultyStore) HasUndo(ctx context.Context, key ident.WorldKey) (bool, error) {
-	if err := s.f.check(ctx, fault{name: "HasUndo", record: failure.RecordWorld}); err != nil {
-		return false, err
+func (s faultyStore) HistorySteps(ctx context.Context, key ident.WorldKey) (undo, redo bool, err error) {
+	if err := s.f.check(ctx, fault{name: "HistorySteps", record: failure.RecordWorld}); err != nil {
+		return false, false, err
 	}
-	return s.Store.HasUndo(ctx, key)
+	return s.Store.HistorySteps(ctx, key)
 }
 
 func (s faultyStore) WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error) {

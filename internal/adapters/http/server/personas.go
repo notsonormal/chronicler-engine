@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -42,7 +43,7 @@ func (s *server) renderPersonaForm(w http.ResponseWriter, r *http.Request, formC
 		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
-	pickable, err := s.pickableImages(r)
+	pickable, err := s.pickableImages(r.Context())
 	if err != nil {
 		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
@@ -54,7 +55,11 @@ func (s *server) renderPersonaForm(w http.ResponseWriter, r *http.Request, formC
 func (s *server) createWorldPersona(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
 	s.savePersonaForm(w, r, createPersonaWords, func(ctx context.Context, card world.Persona, uploads catalogue.PortraitUploads) (world.Persona, error) {
-		return s.Personas.Create(ctx, worldKey, card, uploads)
+		made, err := s.Personas.Create(ctx, worldKey, card, uploads)
+		if err == nil {
+			setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: world.PartPersona, Key: string(made.Key)}))
+		}
+		return made, err
 	})
 }
 
@@ -163,23 +168,13 @@ func (s *server) copyPersona(w http.ResponseWriter, r *http.Request, sourceWorld
 		s.writeHTTPError(w, r.Method, copyPersonaWords, "", err, true)
 		return
 	}
-	var sel views.WorldsSelection
-	var editURL string
+	address := render.WorldAddress{Screen: render.ScreenWorlds}
+	editURL := "/fragment/personas/" + url.PathEscape(string(card.Key)) + "/edit"
 	if card.WorldKey != "" {
-		sel = views.WorldsSelection{
-			Kind:       views.SelectWorldPersona,
-			WorldKey:   card.WorldKey,
-			PersonaKey: card.Key,
-		}
+		address = render.PartAddress(card.WorldKey, world.PartRef{Kind: world.PartPersona, Key: string(card.Key)})
 		editURL = "/fragment/worlds/" + url.PathEscape(string(card.WorldKey)) + "/personas/" + url.PathEscape(string(card.Key)) + "/edit"
-	} else {
-		sel = views.WorldsSelection{
-			Kind:       views.SelectFreePersona,
-			PersonaKey: card.Key,
-		}
-		editURL = "/fragment/personas/" + url.PathEscape(string(card.Key)) + "/edit"
 	}
-	setSelection(w, copySelectionHeader, sel)
+	setAddress(w, address)
 	w.Header().Set(copyEditHeader, editURL)
 	w.WriteHeader(http.StatusOK)
 }

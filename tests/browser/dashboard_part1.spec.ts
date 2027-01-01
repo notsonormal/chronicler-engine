@@ -2,7 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import { acceptDialogs } from "./support/dialogs";
 import type { Engine } from "./support/engine";
 import { expect, gameOf, openDashboard, sendAction, submitCommand, test, waitForScreen } from "./support/fixtures";
-import { openWorldEditor } from "./support/worlds";
+import { openWorldPage } from "./support/worlds";
 import {
   askNow,
   bumpRevision,
@@ -439,11 +439,11 @@ test("an invalid or failed row button keeps its row untouched and reports in the
     { times: 1 },
   );
 
-  await openWorldEditor(page, "redmist_estate");
+  await openWorldPage(page, "redmist_estate");
   const worldDel = page.locator("#world-delete-redmist_estate");
   await expect(worldDel).toBeVisible();
   await page.evaluate(() => {
-    (window as unknown as { __rowBefore: Element | null }).__rowBefore = document.getElementById("world-redmist_estate");
+    (window as unknown as { __rowBefore: Element | null }).__rowBefore = document.getElementById("world-delete-redmist_estate");
   });
   await worldDel.focus();
   await worldDel.click();
@@ -455,10 +455,10 @@ test("an invalid or failed row button keeps its row untouched and reports in the
   await expect(notice.locator(".error-details-toggle")).toHaveCount(0);
   expect(
     await page.evaluate(
-      () => document.getElementById("world-redmist_estate") === (window as unknown as { __rowBefore: Element | null }).__rowBefore,
+      () => document.getElementById("world-delete-redmist_estate") === (window as unknown as { __rowBefore: Element | null }).__rowBefore,
     ),
   ).toBe(true);
-  await expect(page.locator("#world-redmist_estate [data-error-slot]")).toHaveCount(0);
+  await expect(page.locator(".world-sheet [data-error-slot]")).toHaveCount(0);
   await expect(worldDel).toBeFocused();
 
   await page.route(
@@ -472,10 +472,10 @@ test("an invalid or failed row button keeps its row untouched and reports in the
   await expect(notice.locator(".error-detail-raw")).toHaveText("Stub world delete failure");
   expect(
     await page.evaluate(
-      () => document.getElementById("world-redmist_estate") === (window as unknown as { __rowBefore: Element | null }).__rowBefore,
+      () => document.getElementById("world-delete-redmist_estate") === (window as unknown as { __rowBefore: Element | null }).__rowBefore,
     ),
   ).toBe(true);
-  await expect(page.locator("#world-redmist_estate [data-error-slot]")).toHaveCount(0);
+  await expect(page.locator(".world-sheet [data-error-slot]")).toHaveCount(0);
   await expect(worldDel).toBeFocused();
 
   await page.route(

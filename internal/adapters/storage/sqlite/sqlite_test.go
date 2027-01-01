@@ -176,7 +176,7 @@ VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.0000
 		storetest.WantOK(t, "OpenSQLite", err)
 		t.Cleanup(func() { _ = st.Close() })
 
-		storetest.WantOK(t, "CreateWorld empty", st.CreateWorld(ctx, world.WorldMeta{Key: "empty", Name: "Empty"}))
+		storetest.WantOK(t, "CreateWorld empty", storetest.CreateWorld(ctx, st, world.WorldMeta{Key: "empty", Name: "Empty"}))
 		w, err := st.World(ctx, "empty")
 		storetest.WantOK(t, "World empty", err)
 		if w.Scenarios == nil || w.Map.Regions == nil ||
@@ -408,7 +408,7 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 			StartPremise: "{{user}} arrived alone.", Characters: []ident.CharacterID{},
 		}},
 	}
-	storetest.WantOK(t, "CreateWorld", st.CreateWorld(ctx, wMeta))
+	storetest.WantOK(t, "CreateWorld", storetest.CreateWorld(ctx, st, wMeta))
 	storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, st, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 	gid, err := st.CreateGame(ctx, story.NewGame{

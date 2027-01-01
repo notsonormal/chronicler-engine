@@ -127,7 +127,7 @@ function takePendingCopiedEditor() {
   if (!pendingCopiedEditor) return;
   const pending = pendingCopiedEditor;
   pendingCopiedEditor = null;
-  if (screenRoot.dataset.worldsSelection !== pending.selection) return;
+  if (screenRoot.dataset.worldsAddress !== pending.address) return;
   readyCopiedEditor = copiedEditControl(pending.editUrl);
 }
 
@@ -155,7 +155,7 @@ editDialog.addEventListener("close", function () {
 document.addEventListener("click", function (evt) {
   const target = evt.target;
   if (!(target instanceof Element)) return;
-  if (target.closest("[data-worlds-sel]")) clearCopiedEditor();
+  if (target.closest('[data-world-go], [data-part="worlds"] a[href^="#"]')) clearCopiedEditor();
   const cancel = target.closest("[data-close-dialog]");
   if (cancel && editDialog.contains(cancel)) editDialog.close();
 });
@@ -174,29 +174,13 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   const answer = requestAnswer(evt);
   if (answer.outcome !== "done") return;
   const xhr = evt.detail && evt.detail.xhr;
-  const copySelection = xhr && xhr.getResponseHeader("X-Chronicler-Copy-Selection");
-  const worldSelection = xhr && xhr.getResponseHeader("X-Chronicler-World-Selection");
   const worldAddress = xhr && xhr.getResponseHeader("X-Chronicler-World-Address");
   if (worldAddress) {
+    const editUrl = xhr.getResponseHeader("X-Chronicler-Copy-Edit") || "";
+    pendingCopiedEditor = editUrl ? { address: worldAddress, editUrl } : null;
+    readyCopiedEditor = null;
     adoptWorldsAddress(worldAddress);
     writeWorldsHash(worldAddress);
-    forgetScreenStamp();
-    askNow();
-  }
-  if (copySelection) {
-    pendingCopiedEditor = {
-      selection: copySelection,
-      editUrl: xhr.getResponseHeader("X-Chronicler-Copy-Edit") || "",
-    };
-    readyCopiedEditor = null;
-    screenRoot.dataset.worldsSelection = copySelection;
-    rememberWorldsSelection(copySelection);
-    forgetScreenStamp();
-    askNow();
-  } else if (worldSelection) {
-    clearCopiedEditor();
-    screenRoot.dataset.worldsSelection = worldSelection;
-    rememberWorldsSelection(worldSelection);
     forgetScreenStamp();
     askNow();
   }

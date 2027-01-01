@@ -5,11 +5,11 @@ import { needsLayout } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
 import { slowTheTimer } from "./support/screen";
-import { openWorldEditor } from "./support/worlds";
+import { openGroup, openWorldEditor, partLink, selectPart } from "./support/worlds";
 
 async function selectJulian(page: Page): Promise<void> {
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:persona:julian"]').click();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Julian");
+  await selectPart(page, "persona", "julian");
+  await expect(page.locator(".frame-part h2")).toHaveText("Julian");
 }
 
 function headshotSlot(page: Page): Locator {
@@ -90,7 +90,7 @@ test("Persona key auto-fills from Name on create until manually edited and stays
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
 
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:personas"]').click();
+  await openGroup(page, "World Personas");
   await page.locator("#world-persona-new-open-redmist_estate").click();
 
   const dialog = page.locator("#edit-dialog");
@@ -121,7 +121,7 @@ test("Persona key auto-fills from Name on create until manually edited and stays
   await expect(dialog).toBeHidden();
 
   await openWorldEditor(page, "redmist_estate");
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:persona:julian"]').click();
+  await selectPart(page, "persona", "julian");
   await page.locator("#world-persona-edit-open-redmist_estate-julian").click();
   await expect(keyInput).toHaveJSProperty("readOnly", true);
   await nameInput.fill("Julian Renamed");
@@ -207,29 +207,28 @@ test("creating, editing, and deleting a World Persona and a Free Persona from th
   await expect(freeRow).toHaveCount(0);
 
   await openWorldEditor(page, "redmist_estate");
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:personas"]').click();
+  await openGroup(page, "World Personas");
   await page.locator("#world-persona-new-open-redmist_estate").click();
   await dialog.locator("#persona-name").fill("Clara Redmist");
   await dialog.locator("#persona-description").fill("Initial Clara description.");
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  const worldLeaf = page.locator('.world-tree [data-worlds-sel="world:redmist_estate:persona:clara_redmist"]');
-  await expect(worldLeaf).toBeVisible();
-  await worldLeaf.click();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Clara Redmist");
+  const worldLeaf = partLink(page, "persona", "clara_redmist");
+  await expect(worldLeaf).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".frame-part h2")).toHaveText("Clara Redmist");
 
   await page.locator("#world-persona-edit-open-redmist_estate-clara_redmist").click();
   await dialog.locator("#persona-description").fill("Updated Clara description.");
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator(".world-pane")).toContainText("Updated Clara description.");
+  await expect(page.locator(".frame-sheet")).toContainText("Updated Clara description.");
 
   await acceptDialogs(page, { once: true });
   await page.locator("#world-persona-delete-redmist_estate-clara_redmist").click();
   await waitForScreen(page);
   await expect(worldLeaf).toHaveCount(0);
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Redmist Estate");
+  await expect(page.locator("#world-settings-redmist_estate")).toBeVisible();
 });
 
 // [docs/specs/browser_personas.md] SCENARIO: 4
@@ -259,14 +258,8 @@ test("copying a Persona selects the copy and opens its editor", needsLayout, asy
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
 
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:persona:test_resident"]').click();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Test Resident");
-
-  const paneScrollBefore = await page.locator(".world-pane").evaluate((el) => {
-    el.scrollTop = 120;
-    return el.scrollTop;
-  });
-  expect(paneScrollBefore).toBeGreaterThan(0);
+  await selectPart(page, "persona", "test_resident");
+  await expect(page.locator(".frame-part h2")).toHaveText("Test Resident");
 
   await page.locator("#world-persona-copy-open-redmist_estate-test_resident").click();
   const dialog = page.locator("#edit-dialog");

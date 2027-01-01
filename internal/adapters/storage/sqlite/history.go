@@ -301,9 +301,14 @@ func (c *catalogStore) WorldHistory(ctx context.Context, key ident.WorldKey) (wo
 	return out.contents, out.history, err
 }
 
-func (c *catalogStore) HasUndo(ctx context.Context, key ident.WorldKey) (bool, error) {
-	return view(ctx, c.db, func(q queryer) (has bool, err error) {
-		err = q.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM world_history WHERE world_key=? AND list=?)", key, listUndo).Scan(&has)
+func (c *catalogStore) HistorySteps(ctx context.Context, key ident.WorldKey) (undo, redo bool, err error) {
+	type steps struct{ undo, redo bool }
+	has, err := view(ctx, c.db, func(q queryer) (has steps, err error) {
+		err = q.QueryRowContext(ctx, `SELECT
+			EXISTS(SELECT 1 FROM world_history WHERE world_key=? AND list=?),
+			EXISTS(SELECT 1 FROM world_history WHERE world_key=? AND list=?)`,
+			key, listUndo, key, listRedo).Scan(&has.undo, &has.redo)
 		return has, wrapRead(failure.RecordWorld, err)
 	})
+	return has.undo, has.redo, err
 }

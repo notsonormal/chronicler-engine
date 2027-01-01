@@ -142,8 +142,8 @@ func (d *diffRunner) step(idx int) {
 		name := fmt.Sprintf("World-%d", d.nextSeq())
 		if rapid.Bool().Draw(d.rt, fmt.Sprintf("wnew-%d", idx)) {
 			meta := world.WorldMeta{Key: wk, Name: name}
-			errS = d.sq.CreateWorld(d.ctx, meta)
-			errM = d.mem.CreateWorld(d.ctx, meta)
+			errS = storetest.CreateWorld(d.ctx, d.sq, meta)
+			errM = storetest.CreateWorld(d.ctx, d.mem, meta)
 			break
 		}
 		refuse := rapid.IntRange(0, 3).Draw(d.rt, fmt.Sprintf("wref-%d", idx)) == 0

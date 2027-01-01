@@ -182,9 +182,9 @@ func TestARestoreLeavesOutTheHistoryOfAWorldThatIsGone(t *testing.T) {
 	}}
 	restored, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: shipped}, snap)
 	storetest.WantOK(t, "OpenFromSnapshot", err)
-	storetest.WantOK(t, "CreateWorld", restored.CreateWorld(t.Context(), world.WorldMeta{Key: "gone", Name: "New"}))
-	has, err := restored.HasUndo(t.Context(), "gone")
-	storetest.WantOK(t, "HasUndo", err)
+	storetest.WantOK(t, "CreateWorld", storetest.CreateWorld(t.Context(), restored, world.WorldMeta{Key: "gone", Name: "New"}))
+	has, _, err := restored.HistorySteps(t.Context(), "gone")
+	storetest.WantOK(t, "HistorySteps", err)
 	if has {
 		t.Fatal("the new World has the Undo of the old one")
 	}

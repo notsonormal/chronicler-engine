@@ -35,7 +35,7 @@ A store keeps the history of a World and decides nothing about it: `world.Histor
 - Version 1 is the World before its first edit. Version numbers only grow, so a number never names two Versions of one World.
 - Undo and Redo are edits: they change the newest Version, or start a new one when the last edit is an hour old or more. A restore always starts a Version, and Undo takes it back. The list can then hold two Versions with the same content, because Undo of a restore brings the newest one back to the one before the restore.
 - A restore of a Version that holds what the World holds now changes nothing.
-- `DeleteWorld` deletes the history. `CreateWorld`, `ImportWorld` and a Game import that creates a World delete what a World with the same key left behind, as a shipped World can go away with an update. World files and Game files hold no history.
+- `DeleteWorld` deletes the history. `ImportWorld` and a Game import that creates a World delete what a World with the same key left behind, as a shipped World can go away with an update. World files and Game files hold no history.
 - A history row that does not decode fails an edit, Undo, Redo and a read of the history with a read error of the World, which changes nothing. `HasUndo` and `DeleteWorld` decode no row.
 
 ## Ids without foreign keys

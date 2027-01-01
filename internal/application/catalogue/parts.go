@@ -110,6 +110,10 @@ func (s *Worlds) QuickSetup(ctx context.Context, form world.QuickSetup) (ident.W
 	for {
 		c, err := form.NewContents(newKeyTag)
 		if err != nil {
+			var field *world.FieldError
+			if errors.As(err, &field) {
+				return "", &world.FieldError{Field: field.Field, Err: refused(field.Err)}
+			}
 			return "", refused(err)
 		}
 		err = s.store.ImportWorld(ctx, ports.WorldImport{World: c.World, Characters: c.CharacterList(), Personas: c.PersonaList()})

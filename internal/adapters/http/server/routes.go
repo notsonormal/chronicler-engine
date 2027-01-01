@@ -103,6 +103,7 @@ var (
 	createObjectiveWords   = httpkit.Words{Noun: "Objective", Predicate: "was not added"}
 	saveObjectiveWords     = httpkit.Words{Noun: "Objective", Predicate: "was not saved"}
 	deleteObjectiveWords   = httpkit.Words{Noun: "Objective", Predicate: "was not deleted"}
+	redoWorldWords         = httpkit.Words{Noun: "last change", Predicate: "was not made again"}
 	undoWorldWords         = httpkit.Words{Noun: "last change", Predicate: "was not undone"}
 	createCharacterWords   = httpkit.Words{Noun: "Character", Predicate: "was not created"}
 	saveCharacterWords     = httpkit.Words{Noun: "Character", Predicate: "was not saved"}
@@ -202,7 +203,6 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("GET", "/fragment/worlds/import", "opens the Import World dialog without an active Game", s.importWorldForm, formWords),
 		globalFunc("GET", "/worlds/{key}/edit", "opens the Edit World dialog without an active Game", s.editWorldForm, formWords),
 		globalFunc("GET", "/worlds/{key}/export", "exports a World, its Characters, its World Personas, and its images as a zip World file", s.exportWorld, exportWorldWords),
-		globalFunc("POST", "/worlds", "creates a World template independent of the active Game", s.createWorld, createWorldWords),
 		globalFunc("POST", "/worlds/import", "imports a World file zip independent of the active Game", s.importWorld, importWorldWords),
 		globalFunc("POST", "/worlds/{key}", "updates a World template independent of the active Game", s.updateWorld, saveWorldWords),
 		globalFunc("POST", "/worlds/{key}/delete", "deletes an unused World template independent of the active Game", s.deleteWorld, deleteWorldWords),
@@ -213,6 +213,9 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/worlds/{world_key}/triggers/{trigger_key}/delete", "deletes a Trigger from a World independent of the active Game", s.deleteTrigger, deleteTriggerWords),
 		globalFunc("POST", "/worlds/{world_key}/triggers/{trigger_key}/move", "moves a Trigger up or down in its World's ordered list", s.moveTrigger, moveTriggerWords),
 		globalFunc("POST", "/worlds/{world_key}/undo", "takes back the last edit of a World independent of the active Game", s.undoWorld, undoWorldWords),
+		globalFunc("POST", "/worlds/{world_key}/redo", "makes the last undone edit of a World again independent of the active Game", s.redoWorld, redoWorldWords),
+		globalFunc("POST", "/worlds/{world_key}/settings", "saves the posted fields of the World settings independent of the active Game", s.saveWorldSettings, saveWorldWords),
+		globalFunc("POST", "/worlds/{world_key}/settings/room-image", "saves the Default Room Image of a World independent of the active Game", s.saveRoomImage, saveWorldWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/objectives/new", "opens the New Objective dialog independent of the active Game", s.newObjectiveForm, formWords),
 		globalFunc("POST", "/worlds/{world_key}/objectives", "adds an Objective to a World independent of the active Game", s.createObjective, createObjectiveWords),
 		globalFunc("POST", "/worlds/{world_key}/objectives/{objective_key}", "changes the posted fields of an Objective independent of the active Game", s.updateObjective, saveObjectiveWords),

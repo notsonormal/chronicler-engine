@@ -1,3 +1,4 @@
+{{define "worlds"}}{{with .List}}{{template "world-list" .}}{{end}}{{with .Page}}{{template "world-page" .}}{{end}}{{with .Quick}}{{template "quick-setup" .}}{{end}}{{with .Frame}}{{template "world-frame" .}}{{end}}{{with .Story}}{{template "world-story" .}}{{end}}{{end}}
 {{define "world-list"}}
 <div class="world-screen world-sheet" data-world-address="{{.Address}}">
 <div class="world-column">
@@ -126,6 +127,7 @@
 </label>
 </fieldset>
 <fieldset><legend>World Persona</legend>
+<p class="form-field-hint">The protagonist that the player plays in a Game.</p>
 <label class="world-field">Name
 <input type="text" name="persona" autocomplete="off" required />
 </label>
@@ -147,9 +149,120 @@
 </div>
 </div>
 {{end}}
-{{define "world-edit"}}
-<div class="world-screen world-edit" data-world-address="{{.Address}}">
+{{define "worlds-thumb"}}{{if .Src}}<span class="world-thumb world-thumb-s"><img src="{{.Src}}" alt="" loading="lazy" /></span>{{else}}<span class="world-thumb world-thumb-s world-thumb-none" aria-hidden="true">{{.Initials}}</span>{{end}}{{end}}
+{{define "world-action"}}{{if .Href}}<a class="{{.Class}}" id="{{.ID}}" href="{{.Href}}">{{.Label}}</a>{{else if .Dialog}}<button type="button" class="{{.Class}}" id="{{.ID}}" hx-get="{{.Dialog}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">{{.Label}}</button>{{else}}<button type="button" class="{{.Class}}" id="{{.ID}}" hx-post="{{.Post}}"{{if .Move}} hx-vals='{"direction":"{{.Move}}"}'{{end}}{{if .Confirm}} hx-confirm="{{.Confirm}}"{{end}} hx-swap="none"{{if .Off}} disabled{{end}}>{{.Label}}</button>{{end}}{{end}}
+{{define "world-frame-head"}}<header class="frame-head">
 {{template "world-crumbs" .Crumbs}}
-{{template "worlds" .Panel}}
+<p class="frame-note" id="world-note-{{.Key}}" role="status" data-keep="data-note"></p>
+<span class="saved-flag frame-saved" id="world-saved" data-keep="data-saved"></span>
+<div class="frame-steps">
+<button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
+<button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
+</div>
+<nav class="frame-screens" aria-label="Screens">{{range .Screens}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+</header>{{end}}
+{{define "world-nav-item"}}<li><a class="frame-item" id="{{.ID}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{with .Thumb}}{{template "worlds-thumb" .}}{{end}}<span class="frame-item-name">{{.Name}}</span>{{if .Flagged}}<span class="frame-flag" title="Never fires"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span class="visually-hidden">never fires</span></span>{{end}}</a>{{if .Children}}<ul>{{range .Children}}{{template "world-nav-item" .}}{{end}}</ul>{{end}}</li>{{end}}
+{{define "world-frame"}}
+<div class="world-screen world-frame" data-world-address="{{.Address}}">
+{{template "world-frame-head" .Head}}
+<button type="button" class="btn-cyan frame-list-button" id="world-list-button" aria-expanded="false" aria-controls="world-parts" data-keep="aria-expanded" data-world-parts>List of parts</button>
+<nav class="frame-list" id="world-parts" aria-label="Parts of the World">
+<input type="search" id="world-find" class="frame-find" data-screen-filter value="{{.Find}}" placeholder="Find in this World" aria-label="Find in this World" autocomplete="off" data-keep="value" />
+<div class="frame-list-body" id="world-list-body">
+{{if .Find}}{{range .Hits}}<section class="frame-hits"><h3>{{.Title}}</h3><ul>{{range .Hits}}<li><a class="frame-item frame-hit" href="{{.Href}}"><span class="frame-item-name">{{.Name}}</span>{{if .Match}}<q>{{.Before}}<mark>{{.Match}}</mark>{{.After}}</q>{{end}}</a></li>{{end}}</ul></section>{{else}}<p class="frame-empty">Nothing in this World has “{{.Find}}” in its name or text.</p>{{end}}
+{{else}}<a class="frame-item" id="world-part-settings" href="{{.SettingsHref}}"{{if .SettingsCurrent}} aria-current="true"{{end}}><span class="frame-item-name">World settings</span></a>
+{{range .Groups}}<details class="frame-group" data-tree-node="{{.Node}}" data-keep="open"{{if .Open}} open{{end}}>
+<summary><svg class="icon frame-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg><span>{{.Title}}</span><span class="frame-count">{{.Count}}</span></summary>
+{{if .Items}}<ul>{{range .Items}}{{template "world-nav-item" .}}{{end}}</ul>{{else}}<p class="frame-empty">None.</p>{{end}}
+{{if .Actions}}<div class="frame-group-actions">{{range .Actions}}{{template "world-action" .}}{{end}}</div>{{end}}
+</details>{{end}}{{end}}
+</div>
+</nav>
+<div class="frame-sheet" id="world-sheet-of-{{.Address}}">
+<section class="frame-page">
+{{if .Settings}}{{template "world-settings" .Settings}}{{else}}{{with .Part}}{{template "world-part" .}}{{end}}{{end}}
+</section>
+{{if .Part}}<aside class="frame-links" aria-label="Connected to this"><h3>Connected to this</h3>{{range .Links}}<section><h4>{{.Title}}</h4><ul>{{range .Links}}<li><a href="{{.Href}}">{{.Name}}</a>{{if .Note}}<span>{{.Note}}</span>{{end}}</li>{{end}}</ul></section>{{else}}<p class="frame-empty">Nothing is connected to this yet.</p>{{end}}</aside>{{end}}
+</div>
+</div>
+{{end}}
+{{define "world-options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
+{{define "world-settings"}}
+<div class="frame-fields" id="world-settings-{{.Key}}">
+<h2 tabindex="-1">World settings</h2>
+<form class="form-group" id="world-name-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change, submit" data-keeps-typing>
+<label for="world-field-name">Name</label>
+<input type="text" id="world-field-name" name="name" value="{{.Name}}" autocomplete="off" />
+<div class="inline-error-slot" data-error-slot="world-name" hidden></div>
+</form>
+<form class="form-group" id="world-description-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change, submit" data-keeps-typing>
+<label for="world-field-description">Description</label>
+<textarea id="world-field-description" name="description" rows="4">
+{{.Description}}</textarea>
+<div class="inline-error-slot" data-error-slot="world-description" hidden></div>
+</form>
+<form class="form-group" id="world-story-frame-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change, submit" data-keeps-typing>
+<label for="world-field-story-frame">Story frame</label>
+<textarea id="world-field-story-frame" name="story_frame" rows="8">
+{{.StoryFrame}}</textarea>
+<div class="inline-error-slot" data-error-slot="world-story-frame" hidden></div>
+</form>
+<form class="form-group" id="world-writing-style-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change, submit" data-keeps-typing>
+<label for="world-field-writing-style">Writing style</label>
+<textarea id="world-field-writing-style" name="writing_style" rows="4">
+{{.WritingStyle}}</textarea>
+<div class="inline-error-slot" data-error-slot="world-writing-style" hidden></div>
+</form>
+<div class="frame-row">
+<form class="form-group" id="world-mode-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change" data-autosave>
+<label for="world-field-mode">Narrator Mode</label>
+<select id="world-field-mode" name="narrator_mode" aria-describedby="world-mode-hint">{{template "world-options" .NarratorModes}}</select>
+<div class="inline-error-slot" data-error-slot="world-mode" hidden></div>
+</form>
+<form class="form-group" id="world-perspective-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change" data-autosave>
+<label for="world-field-perspective">Perspective</label>
+<select id="world-field-perspective" name="narrative_perspective" aria-describedby="world-mode-hint">{{template "world-options" .Perspectives}}</select>
+<div class="inline-error-slot" data-error-slot="world-perspective" hidden></div>
+</form>
+<form class="form-group" id="world-tense-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change" data-autosave>
+<label for="world-field-tense">Tense</label>
+<select id="world-field-tense" name="narrative_tense" aria-describedby="world-mode-hint">{{template "world-options" .Tenses}}</select>
+<div class="inline-error-slot" data-error-slot="world-tense" hidden></div>
+</form>
+</div>
+<p class="form-field-hint" id="world-mode-hint">New Games in this World start with this Narrator Mode, Perspective and Tense.</p>
+<form class="form-group" id="world-options-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change" data-autosave>
+<input type="hidden" name="options_always_on" value="false" />
+<label class="checkbox-label"><input type="checkbox" name="options_always_on" value="true"{{if .OptionsAlwaysOn}} checked{{end}} /> Generate options after each narration</label>
+<div class="inline-error-slot" data-error-slot="world-options" hidden></div>
+</form>
+<form class="frame-image" id="world-image-{{.Key}}" hx-post="{{.ImageURL}}" hx-encoding="multipart/form-data" hx-trigger="change" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved">
+{{template "card-portrait-tab" .RoomImage}}
+<div class="inline-error-slot" data-error-slot="world-image" hidden></div>
+</form>
+</div>
+{{end}}
+{{define "world-part"}}
+<div class="frame-part">
+<header class="frame-part-head">
+<div><h2 tabindex="-1">{{.Name}}</h2><p class="world-meta">{{.Noun}}</p></div>
+<div class="world-actions">{{range .Actions}}{{template "world-action" .}}{{end}}</div>
+</header>
+{{if .Note}}<p class="form-field-hint">{{.Note}}</p>{{end}}
+{{range .Flags}}<p class="world-flag-banner"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span>Kept, but never fires: {{.KindLabel}} <code>{{.MissingKey}}</code> {{.PlaceLabel}}.</span></p>{{end}}
+{{range .Facts}}<p class="world-meta">{{.}}</p>{{end}}
+{{if .Pictures}}<div class="frame-portraits">
+<figure class="world-fig world-fig-prof">{{if .ProfileImage}}<img src="{{.ProfileImage}}" alt="" />{{else}}<span class="world-noimg"><svg class="icon" aria-hidden="true"><use href="#i-user-round"/></svg>No profile picture</span>{{end}}<figcaption>Profile picture</figcaption></figure>
+<figure class="world-fig world-fig-head">{{if .HeadshotImage}}<img src="{{.HeadshotImage}}" alt="" />{{else}}<span class="world-noimg"><svg class="icon" aria-hidden="true"><use href="#i-user-round"/></svg>No headshot</span>{{end}}<figcaption>Headshot</figcaption></figure>
+</div>{{end}}
+{{range .Texts}}<section class="frame-block"><h3>{{.Label}}</h3>{{if .Text}}<p class="world-text">{{.Text}}</p>{{else}}<p class="frame-empty">Empty.</p>{{end}}</section>{{end}}
+{{if .Relationships}}<section class="frame-block"><h3>Relationships</h3><ul class="world-rels">{{range .Relationships}}<li{{if .Missing}} class="is-flagged"{{end}}><b>→ {{.With}}</b>{{if .Missing}} <span class="world-flag-chip"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> names nobody: not in this World</span>{{end}} <span class="world-rel-text">{{.Text}}</span></li>{{end}}</ul></section>{{end}}
+{{range .Lists}}<section class="frame-block"><h3>{{.Label}}</h3>{{if .Items}}<div class="world-chips">{{range .Items}}<span class="world-chip">{{.}}</span>{{end}}</div>{{else}}<p class="frame-empty">None.</p>{{end}}</section>{{end}}
+</div>
+{{end}}
+{{define "world-story"}}
+<div class="world-screen world-story" data-world-address="{{.Address}}">
+{{template "world-frame-head" .Head}}
+{{template "story-editor" .Story}}
 </div>
 {{end}}

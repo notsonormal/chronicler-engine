@@ -2,6 +2,7 @@ package views
 
 import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -47,7 +48,7 @@ type TriggerForm struct {
 	MissingRoom        string
 	RoomGroups         []RoomOptionGroup
 	Repeat             bool
-	Flags              []TriggerFlag
+	Flags              []worldeditor.TriggerFlag
 }
 
 func BuildTriggerForm(formCtx catalogue.TriggerFormContext) TriggerForm {
@@ -77,9 +78,9 @@ func BuildTriggerForm(formCtx catalogue.TriggerFormContext) TriggerForm {
 		selectedRoom = tr.RoomID
 	}
 
-	var flags []TriggerFlag
+	var flags []worldeditor.TriggerFlag
 	if tr != nil {
-		flags = triggerFlags(preparedWorld{world: w, characters: chars}, *tr)
+		flags = worldeditor.TriggerFlags(w, chars, *tr)
 	}
 
 	charOpts := make([]ChoiceOption, 0, len(chars)+1)

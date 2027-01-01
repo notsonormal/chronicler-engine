@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { needsBrowserStorage } from "./support/chromium";
 import type { Engine } from "./support/engine";
 import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
-import { openWorldEditor } from "./support/worlds";
+import { openGroup, openWorldEditor } from "./support/worlds";
 import { askNow, holdRoutes, POLL, pollUntilReady } from "./support/screen";
 
 const TINY_PNG = Buffer.from([
@@ -403,7 +403,7 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
   expect(game2).not.toBe(game1);
 
   await openWorldEditor(page, "redmist_estate");
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
+  await openGroup(page, "Characters");
   await page.locator("#character-new-open-redmist_estate").click();
   const dialog = page.locator("#edit-dialog");
   await dialog.locator("#character-name").fill("Portrait Keeper");
@@ -782,7 +782,7 @@ test("encrypted browser storage hides plaintext in IndexedDB, rotates keys inclu
 
     const openRedmistCharacters = async () => {
       await openWorldEditor(page, "redmist_estate");
-      await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
+      await openGroup(page, "Characters");
     };
     await openRedmistCharacters();
     await page.locator("#character-new-open-redmist_estate").click();

@@ -84,6 +84,13 @@ func renameTheLake(a fullApp) {
 	}
 }
 
+func renameAndUndo(a fullApp) {
+	renameTheLake(a)
+	if rec := a.Post("/worlds/spare/undo", nil); rec.Code != 200 {
+		a.T.Fatalf("undo = %d %s", rec.Code, rec.Body)
+	}
+}
+
 func turnTextCheckOn(a fullApp) {
 	if rec := a.Post("/settings/text-check", url.Values{"check_mode": {"spell"}}); rec.Code != 200 {
 		a.T.Fatalf("text check = %d %s", rec.Code, rec.Body)
@@ -153,7 +160,6 @@ var postRequests = map[string]struct {
 	"/prompt-presets/{id}/mode-default": {send: postPreset("/mode-default?mode=novel", nil)},
 	"/prompt-presets/{id}/delete":       {send: postPreset("/delete", nil)},
 	"/prompt-presets/{id}/duplicate":    {send: postPreset("/duplicate", nil)},
-	"/worlds":                           {send: post("/worlds", worldFormValues("third", "Third"))},
 	"/quick-setup":                      {send: post("/quick-setup", quickSetupForm())},
 	"/games/import": {send: func(a fullApp) *httptest.ResponseRecorder {
 		other := newFullApp(a.T)
@@ -167,6 +173,9 @@ var postRequests = map[string]struct {
 	"/worlds/{key}":                                         {send: post("/worlds/spare", worldFormValues("spare", "Renamed"))},
 	"/worlds/{key}/delete":                                  {send: post("/worlds/spare/delete", nil)},
 	"/worlds/{world_key}/undo":                              {prepare: renameTheLake, send: post("/worlds/spare/undo", nil)},
+	"/worlds/{world_key}/redo":                              {prepare: renameAndUndo, send: post("/worlds/spare/redo", nil)},
+	"/worlds/{world_key}/settings":                          {send: post("/worlds/spare/settings", url.Values{"description": {"Probe."}})},
+	"/worlds/{world_key}/settings/room-image":               {send: postCard("/worlds/spare/settings/room-image", map[string]string{"default_room_image": ""})},
 	"/worlds/{world_key}/objectives":                        {send: post("/worlds/spare/objectives", url.Values{"name": {"Sea"}, "where": {"start"}})},
 	"/worlds/{world_key}/objectives/{objective_key}":        {send: post("/worlds/spare/objectives/lake", url.Values{"name": {"Sea"}})},
 	"/worlds/{world_key}/objectives/{objective_key}/delete": {send: post("/worlds/spare/objectives/lake/delete", nil)},
@@ -501,8 +510,8 @@ func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 	for _, name := range render.KnownParts {
 		requests = append(requests, screenRequest{http.MethodGet, a.partURI(name)})
 	}
-	for selection := range a.eachWorldsSelection() {
-		requests = append(requests, screenRequest{http.MethodGet, selectionURI(selection)})
+	for address := range a.eachWorldScreen() {
+		requests = append(requests, screenRequest{http.MethodGet, worldScreenURI(address)})
 	}
 	for dialog := range a.eachDialog() {
 		requests = append(requests, dialog)

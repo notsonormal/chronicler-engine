@@ -5,11 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
@@ -122,16 +120,11 @@ func TestChooseCopyKeyRulesAndTruncation(t *testing.T) {
 	}
 }
 
-func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
+func TestWorldsCatalogueUpdateDeleteAndPreserveSections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := openTestStore(t, baseShipped())
 	worlds := catalogue.NewWorlds(store)
-
-	err := worlds.Create(ctx, world.WorldMeta{Key: "keep", Name: "Dup"})
-	if !errors.Is(err, errtext.ErrDuplicateName) || !strings.Contains(err.Error(), "keep") || !strings.Contains(err.Error(), "already exists") {
-		t.Fatalf("duplicate Create err = %v", err)
-	}
 
 	meta := world.WorldMeta{
 		Key:              "keep",
@@ -183,9 +176,6 @@ func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
 
 	if err := worlds.Delete(ctx, "harbor"); err != nil {
 		t.Fatal(err)
-	}
-	if err := worlds.Create(ctx, world.WorldMeta{Key: "harbor", Name: "Reborn"}); !errors.Is(err, errtext.ErrKeyReserved) {
-		t.Fatalf("recreate tombstoned world err = %v", err)
 	}
 }
 
@@ -284,23 +274,12 @@ func (f failingIDsStore) ListAllGameIDs(context.Context) ([]ident.GameID, error)
 	return nil, f.err
 }
 
-func TestWorldCreateAndUpdateErrorsUseDomainSentinels(t *testing.T) {
+func TestWorldReadAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := openTestStore(t, baseShipped())
 	worlds := catalogue.NewWorlds(store)
 
-	if err := worlds.Create(ctx, world.WorldMeta{Key: ""}); !errors.Is(err, errtext.ErrInvalidInput) {
-		t.Fatalf("empty key err = %v", err)
-	}
-	for _, badKey := range []ident.WorldKey{
-		"bad/key", "bad?key", "bad#key", "bad%key", "bad key", "BadKey", "1abc", "bad-key",
-		ident.WorldKey(strings.Repeat("a", world.MaxCardKeyLen+1)),
-	} {
-		if err := worlds.Create(ctx, world.WorldMeta{Key: badKey, Name: "Bad"}); !errors.Is(err, errtext.ErrInvalidInput) {
-			t.Fatalf("unsafe key %q err = %v, want ErrInvalidInput", badKey, err)
-		}
-	}
 	if err := worlds.Update(ctx, "missing", world.WorldMeta{Name: "X"}); !errors.Is(err, errtext.ErrNotFound) || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("update missing err = %v", err)
 	}
@@ -310,9 +289,6 @@ func TestWorldCreateAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 	details, err := worlds.ListDetails(ctx)
 	if err != nil || len(details) != 2 {
 		t.Fatalf("ListDetails = (%d, %v)", len(details), err)
-	}
-	if err := worlds.Create(ctx, world.WorldMeta{Key: "valid_key_1", Name: "Valid"}); err != nil {
-		t.Fatalf("valid key Create err = %v", err)
 	}
 	if string(details[0].World.Key) == "" {
 		t.Fatal("missing world key in details")
@@ -409,63 +385,6 @@ func TestAFailedCardSaveLeavesImageHashesUnchanged(t *testing.T) {
 	}
 	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
 		t.Fatalf("ListImageHashes after failed persona Create/Update = (%v, %v), want %v", got, err, wantHashes)
-	}
-}
-
-func TestWorldsCreateIsAtomicUnderConcurrency(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	store := openTestStore(t, baseShipped())
-	svc := catalogue.NewWorlds(store)
-
-	if err := svc.Create(ctx, world.WorldMeta{Key: "keep", Name: "Overwrite"}); !errors.Is(err, errtext.ErrDuplicateName) {
-		t.Fatalf("Create shipped key err = %v, want ErrDuplicateName", err)
-	}
-	if err := svc.Delete(ctx, "harbor"); err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.Create(ctx, world.WorldMeta{Key: "harbor", Name: "Revive"}); !errors.Is(err, errtext.ErrKeyReserved) {
-		t.Fatalf("Create reserved key err = %v, want ErrKeyReserved", err)
-	}
-
-	const workers = 16
-	errs := make([]error, workers)
-	start := make(chan struct{})
-	var wg sync.WaitGroup
-	wg.Add(workers)
-	for i := range workers {
-		go func(i int) {
-			defer wg.Done()
-			<-start
-			errs[i] = svc.Create(ctx, world.WorldMeta{
-				Key:  "new_world",
-				Name: fmt.Sprintf("World %d", i),
-			})
-		}(i)
-	}
-	close(start)
-	wg.Wait()
-
-	winner := -1
-	for i, err := range errs {
-		if err == nil {
-			if winner != -1 {
-				t.Fatalf("multiple Create winners: %d and %d", winner, i)
-			}
-			winner = i
-		} else if !errors.Is(err, errtext.ErrDuplicateName) {
-			t.Fatalf("worker %d unexpected err: %v", i, err)
-		}
-	}
-	if winner < 0 {
-		t.Fatal("expected one winner")
-	}
-	got, err := svc.Get(ctx, "new_world")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := fmt.Sprintf("World %d", winner); got.Name != want {
-		t.Fatalf("stored Name = %q, want %q", got.Name, want)
 	}
 }
 

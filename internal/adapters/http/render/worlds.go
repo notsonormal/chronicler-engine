@@ -2,11 +2,6 @@ package render
 
 import "github.com/notsonormal/chronicler-engine/internal/application/views"
 
-type worldsPanelData struct {
-	views.WorldsPanel
-	Story *storyEditorData
-}
-
 func (r *Renderer) WorldForm(v views.WorldForm) (string, error) {
 	return r.run("world-form", v)
 }

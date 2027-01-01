@@ -39,17 +39,23 @@ type AlsoChanged struct {
 // setText puts v, without the space around it, in field. A nil v and the value that the field
 // holds change nothing.
 func setText(field, v *string) {
-	if v != nil && *v != *field {
-		*field = strings.TrimSpace(*v)
+	if v == nil {
+		return
+	}
+	if text := withLF(*v); text != *field {
+		*field = strings.TrimSpace(text)
 	}
 }
+
+// withLF gives the line breaks of a text as a World holds them. A browser posts a text box with CRLF.
+func withLF(text string) string { return strings.ReplaceAll(text, "\r\n", "\n") }
 
 // setName is setText for a name, which cannot be emptied. part is what has the name.
 func setName(field, v *string, part string) error {
 	if v == nil || *v == *field {
 		return nil
 	}
-	name := strings.TrimSpace(*v)
+	name := strings.TrimSpace(withLF(*v))
 	if name == "" {
 		return errtext.Errorf("%s name cannot be empty.", part)
 	}

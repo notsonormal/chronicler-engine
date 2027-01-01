@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type WorldScreen string
@@ -15,14 +16,60 @@ const (
 	ScreenWorld      WorldScreen = "world"
 	// ScreenEdit is a screen of one World, after its key.
 	ScreenEdit WorldScreen = "edit"
+	// ScreenStory is the story editor of one World, until the screen "Story lines" replaces it.
+	ScreenStory WorldScreen = "story"
 )
+
+// partWords is the word of the address for each kind of part, after the term of the glossary. The
+// World settings have none: they are the edit screen itself.
+var partWords = map[world.PartKind]string{
+	world.PartScenario:  "scenario",
+	world.PartObjective: "objective",
+	world.PartTrigger:   "trigger",
+	world.PartRegion:    "region",
+	world.PartRoom:      "room",
+	world.PartCharacter: "character",
+	world.PartPersona:   "persona",
+	world.PartLoreEntry: "lore",
+}
+
+// PartAddress is the one address of a part of a World.
+func PartAddress(key ident.WorldKey, part world.PartRef) WorldAddress {
+	address := WorldAddress{Screen: ScreenEdit, World: key}
+	if word, ok := partWords[part.Kind]; ok {
+		address.Part = []string{word, part.Key}
+	}
+	return address
+}
+
+// StoryAddress is the story editor, with an Objective open if key is not empty.
+func StoryAddress(key ident.WorldKey, objective ident.ObjectiveKey) WorldAddress {
+	address := WorldAddress{Screen: ScreenStory, World: key}
+	if objective != "" {
+		address.Part = []string{partWords[world.PartObjective], string(objective)}
+	}
+	return address
+}
+
+// SelectedPart is the part that the address names, and the World settings when it names none.
+func (a WorldAddress) SelectedPart() world.PartRef {
+	if len(a.Part) == 2 && a.Part[1] != "" {
+		for kind, word := range partWords {
+			if word == a.Part[0] {
+				return world.PartRef{Kind: kind, Key: a.Part[1]}
+			}
+		}
+	}
+	return world.PartRef{Kind: world.PartSettings}
+}
 
 // WorldAddress is a place in the Worlds tab, as the fragment of the dashboard's URL holds it:
 //
 //	worlds
 //	quick-setup
 //	world/<key>
-//	world/<key>/edit[/<part>...]
+//	world/<key>/edit[/<kind>/<part>]
+//	world/<key>/story[/objective/<part>]
 //
 // Each part of a path is escaped, so a key can hold any character.
 type WorldAddress struct {
@@ -49,8 +96,8 @@ func ParseWorldAddress(raw string) WorldAddress {
 		return WorldAddress{Screen: ScreenWorlds}
 	}
 	address := WorldAddress{Screen: ScreenWorld, World: ident.WorldKey(segments[1])}
-	if len(segments) > 2 && segments[2] == string(ScreenEdit) {
-		address.Screen = ScreenEdit
+	if len(segments) > 2 && (segments[2] == string(ScreenEdit) || segments[2] == string(ScreenStory)) {
+		address.Screen = WorldScreen(segments[2])
 		if len(segments) > 3 {
 			address.Part = segments[3:]
 		}
@@ -63,8 +110,8 @@ func (a WorldAddress) String() string {
 	switch a.Screen {
 	case ScreenWorld:
 		segments = []string{string(ScreenWorld), string(a.World)}
-	case ScreenEdit:
-		segments = append([]string{string(ScreenWorld), string(a.World), string(ScreenEdit)}, a.Part...)
+	case ScreenEdit, ScreenStory:
+		segments = append([]string{string(ScreenWorld), string(a.World), string(a.Screen)}, a.Part...)
 	case ScreenQuickSetup, ScreenWorlds:
 		segments = []string{string(a.Screen)}
 	default:

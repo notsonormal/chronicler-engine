@@ -1,7 +1,7 @@
 # Feature Spec: Story editor
 
 Endpoints:
-- `GET /screen?parts=worlds&worlds_selection=world:<key>:story` and `...=world:<key>:objective:<objective>`
+- `GET /screen?parts=worlds&world_address=world/<key>/story` and `...=world/<key>/story/objective/<objective>`
 - `GET /fragment/worlds/:world_key/objectives/new`
 - `POST /worlds/:world_key/objectives`
 - `POST /worlds/:world_key/objectives/:objective_key`
@@ -14,7 +14,7 @@ Endpoints:
 
 ```gherkin
 Given a World whose Objective "Dinner" needs "The park" and "The plaza", which both need "The mall"
-When the client requests GET /screen?parts=worlds with the World's story selected
+When the client requests GET /screen?parts=worlds with the World's story address
 Then the list shows "The mall", then "Then, in any order" with "The park" and "The plaza", then "Once “The park” and “The plaza” are over" with "Dinner"
 And the picture holds one box for each Objective and one line for each need
 And the pane shows where each Scenario starts

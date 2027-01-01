@@ -88,34 +88,6 @@ func (s *memStore) World(_ context.Context, key ident.WorldKey) (world.World, er
 	return s.worldLocked(key)
 }
 
-func (s *memStore) CreateWorld(_ context.Context, meta world.WorldMeta) error {
-	if meta.Key == "" {
-		return bad("world key is empty")
-	}
-	cp := meta.Clone()
-	return s.write(func() (bool, error) {
-		if s.tombstones[tombKey{"world", "", string(cp.Key)}] {
-			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, cp.Key)
-		}
-		if s.worldVisibleLocked(cp.Key) {
-			return false, fmt.Errorf("%w: world %q already exists", errtext.ErrDuplicateName, cp.Key)
-		}
-		newW := world.World{
-			WorldMeta:  cp,
-			Triggers:   []world.Trigger{},
-			Lorebook:   world.Lorebook{CharacterModes: []world.CharacterLoadRule{}, Entries: []world.LoreEntry{}},
-			Objectives: []world.Objective{},
-		}
-		add := newW.Bytes()
-		if err := s.forgetHistoryLocked(cp.Key, add); err != nil {
-			return false, err
-		}
-		s.worlds[cp.Key] = newW
-		s.worldsBytes += add
-		return true, nil
-	})
-}
-
 func (s *memStore) checkRoomsLocked(before, after world.Contents) error {
 	if len(story.RemovedMapRooms(before.World.Map, after.World.Map)) == 0 {
 		return nil

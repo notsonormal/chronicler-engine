@@ -291,8 +291,8 @@ func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 			t.Errorf("the part %s holds the error slots %v", part, slots)
 		}
 	}
-	for selection, html := range a.eachWorldsSelection() {
-		checkErrorSlots(t, "the Worlds selection "+selection, html, func(string) bool { return true })
+	for address, html := range a.eachWorldScreen() {
+		checkErrorSlots(t, "the Worlds screen "+address, html, func(string) bool { return true })
 	}
 
 	dialogSlots := 0
@@ -358,9 +358,9 @@ func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 			t.Errorf("the part %s opens no dialog", part)
 		}
 	}
-	for selection, html := range a.eachWorldsSelection() {
+	for address, html := range a.eachWorldScreen() {
 		parts["worlds"] = html
-		t.Run(selection, func(t *testing.T) { checkOpenerIDs(t, parts) })
+		t.Run(address, func(t *testing.T) { checkOpenerIDs(t, parts) })
 	}
 }
 

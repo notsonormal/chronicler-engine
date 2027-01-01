@@ -806,7 +806,7 @@ func testStartPremiseStorage(t *testing.T, design storetest.Design) {
 				{ID: "s2", Name: "Two", StartingRoomID: "start", Text: "Second opening.", StartPremise: "Premise two for {{user}}.", Characters: []ident.CharacterID{}},
 			},
 		}
-		storetest.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, w))
+		storetest.WantOK(t, "CreateWorld", storetest.CreateWorld(ctx, env.Store, w))
 		storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "p-prem", WorldKey: "prem-store", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{

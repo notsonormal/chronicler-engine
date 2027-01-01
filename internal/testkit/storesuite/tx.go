@@ -348,7 +348,7 @@ func testOnStoryCommitContract(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "UpdateWorld", env.Store.UpdateWorld(ctx, "alpha", dropTriggers))
 		assertBoth("UpdateWorld", 1, 1)
 
-		storetest.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, world.WorldMeta{
+		storetest.WantOK(t, "CreateWorld", storetest.CreateWorld(ctx, env.Store, world.WorldMeta{
 			Key: "beta-created", Name: "Beta Created",
 			NarratorMode: world.ModeNovel, Perspective: world.PerspectiveSecond, Tense: world.TensePast,
 		}))

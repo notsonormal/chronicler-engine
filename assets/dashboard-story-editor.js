@@ -2,53 +2,12 @@ document.addEventListener("input", function (evt) {
   if (evt.target.id === "story-find") findObjectives();
 });
 
-// What the head says is about the last edit, so it goes when the person moves on.
 document.addEventListener("click", function (evt) {
-  const link = evt.target.closest(".story-editor [data-worlds-sel]");
-  if (!link) return;
-  const editor = link.closest(".story-editor");
-  writeStoryNote(editor, "");
-  editor.querySelector(".story-saved").removeAttribute("data-saved");
   // A click without a pointer comes from the keyboard, which goes on to the form.
-  openedByKeyboard = evt.detail === 0;
+  if (evt.target.closest(".story-editor [data-world-go]")) openedByKeyboard = evt.detail === 0;
 });
 
 let openedByKeyboard = false;
-let storyHadFocus = false;
-
-document.body.addEventListener("htmx:beforeRequest", function (evt) {
-  const element = evt.detail.elt;
-  const editor = element.closest(".story-editor");
-  if (!editor) return;
-  if (evt.detail.requestConfig.verb === "get") return;
-  writeStoryNote(editor, "");
-  // Before the request, because it disables the pressed button.
-  storyHadFocus = editor.contains(document.activeElement);
-});
-
-document.body.addEventListener("htmx:afterRequest", function (evt) {
-  const { elt: element, xhr, requestConfig: request } = evt.detail;
-  if (!xhr || request.verb === "get") return;
-  if (requestAnswer(evt).outcome !== "done") {
-    storyHadFocus = false;
-    return;
-  }
-  const editor = document.querySelector(".story-editor");
-  if (!editor) return;
-  if (element.matches("[data-story-undo]")) {
-    editor.querySelectorAll("[data-editing]").forEach((form) => form.removeAttribute("data-editing"));
-  }
-  if (editor.contains(element) || request.path.endsWith("/objectives")) {
-    writeStoryNote(editor, plainResponseText(xhr.responseText));
-  }
-});
-
-// The note is an attribute that the element lists in `data-keep`, so a screen load leaves it.
-function writeStoryNote(editor, text) {
-  const note = editor.querySelector(".story-note");
-  if (text) note.setAttribute("data-note", text);
-  else note.removeAttribute("data-note");
-}
 
 function findObjectives() {
   const find = document.getElementById("story-find");
@@ -122,9 +81,6 @@ document.addEventListener("screen:loaded", function (evt) {
   findObjectives();
   fitStoryPicture();
   showSelectedObjective();
-  // A pressed button may go with what it removed, so the keyboard goes to the button that brings it back.
-  if (storyHadFocus && !document.activeElement.closest(".story-editor")) document.getElementById("story-undo")?.focus();
-  storyHadFocus = false;
 });
 
 window.addEventListener("resize", fitStoryPicture);

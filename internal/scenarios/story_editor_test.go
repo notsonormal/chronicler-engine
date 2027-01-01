@@ -20,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-const storyScreen = "/screen?parts=worlds&world_address=world/keep/edit&worlds_selection=world:keep:"
+const storyScreen = "/screen?parts=worlds&world_address=world/keep/story"
 
 func needs(keys ...ident.ObjectiveKey) []ident.ObjectiveKey { return keys }
 
@@ -113,7 +113,7 @@ func TestTheStoryEditorListsAndDrawsTheObjectives(t *testing.T) {
 		written("park", "The park", "mall"),
 		{Key: "plaza", Name: "The plaza", Needs: needs("mall")},
 	})
-	body := getHTML(t, a, storyScreen+"story")
+	body := getHTML(t, a, storyScreen)
 	list, rest, _ := strings.Cut(body, `class="story-picture"`)
 	inOrder(t, list, "<b>The mall</b>", "Then, in any order", "<b>The park</b>", "<b>The plaza</b>", "needs its text and its ending",
 		"Once “The park” and “The plaza” are over", "<b>Dinner</b>")
@@ -133,7 +133,7 @@ func TestTheStoryEditorListsAndDrawsTheObjectives(t *testing.T) {
 		}
 	}
 	inOrder(t, pane, "Where a Game starts", "Intro", "The mall")
-	contains(t, body, `data-story-undo disabled`)
+	contains(t, body, `data-world-step disabled`)
 }
 
 // [docs/specs/story_editor.md] SCENARIO: 2
@@ -147,7 +147,7 @@ func TestTheFormOfAnObjectiveShowsItsFields(t *testing.T) {
 	song.RegionID = "inner"
 	a := appWithStory(t, []world.Objective{written("mall", "The mall"), park, written("dinner", "Dinner", "park"), written("storm", "The storm")}, song, nudge)
 
-	_, pane, _ := strings.Cut(getHTML(t, a, storyScreen+"objective:park"), `class="story-pane"`)
+	_, pane, _ := strings.Cut(getHTML(t, a, storyScreen+"/objective/park"), `class="story-pane"`)
 	contains(t, pane, `value="The park"`, "The park goes on.</textarea>", "The park has happened.</textarea>",
 		`<option value="hall" selected>Great Hall</option>`, "Anywhere in Inner Keep",
 		`name="remove_need" value="mall"`, `<option value="storm">The storm</option>`,
@@ -160,7 +160,7 @@ func TestTheFormOfAnObjectiveShowsItsFields(t *testing.T) {
 			t.Errorf("the form offers %s", wrong)
 		}
 	}
-	contains(t, getHTML(t, a, storyScreen+"objective:gone"), "Where a Game starts")
+	contains(t, getHTML(t, a, storyScreen+"/objective/gone"), "Where a Game starts")
 }
 
 // [docs/specs/story_editor.md] SCENARIO: 3
@@ -172,7 +172,7 @@ func TestANewObjectiveGoesWhereThePersonPutsIt(t *testing.T) {
 
 	note, header := mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The arcade"}, "where": {"after"}, "objective": {"mall"}})
 	arcade := added(t, a, "The arcade")
-	if note != "“The arcade” is added. “Dinner” now waits for it." || header.Get("X-Chronicler-World-Selection") != "world:keep:objective:"+string(arcade) {
+	if note != "“The arcade” is added. “Dinner” now waits for it." || header.Get("X-Chronicler-World-Address") != "world/keep/story/objective/"+string(arcade) {
 		t.Errorf("note %q, header %v", note, header)
 	}
 	mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The rooftop"}, "where": {"beside"}, "objective": {string(arcade)}})
@@ -268,7 +268,7 @@ func TestUndoTakesBackTheLastEditOfTheWorld(t *testing.T) {
 	before := keepWorld(t, a)
 	mustPost(t, a, "/worlds/keep/objectives/park", url.Values{"name": {"The lake"}})
 	mustPost(t, a, "/worlds/keep/objectives/mall/delete", nil)
-	for _, want := range []string{"Undone: “The mall” is back.", "Undone: “The park” is as it was."} {
+	for _, want := range []string{"Undone: The Objective “The mall” is back.", "Undone: The Objective “The park” is as it was."} {
 		if note, _ := mustPost(t, a, "/worlds/keep/undo", nil); note != want {
 			t.Errorf("note %q, want %q", note, want)
 		}
@@ -286,7 +286,7 @@ func TestUndoTakesBackAnEditThatWasMadeBeforeARestart(t *testing.T) {
 	before := keepWorld(t, a)
 	mustPost(t, a, "/worlds/keep/objectives/mall", url.Values{"name": {"The lake"}})
 	a.Restart()
-	if note, _ := mustPost(t, a, "/worlds/keep/undo", nil); note != "Undone: “The mall” is as it was." {
+	if note, _ := mustPost(t, a, "/worlds/keep/undo", nil); note != "Undone: The Objective “The mall” is as it was." {
 		t.Errorf("note %q", note)
 	}
 	if got := keepWorld(t, a); !reflect.DeepEqual(got, before) {
@@ -301,7 +301,7 @@ func TestARunningGamePlaysTheEditedStory(t *testing.T) {
 	const newDirection = "Hail breaks the first window."
 	mustPost(t, a, "/worlds/tower/objectives/arrive", url.Values{"direction": {newDirection}})
 	_, header := mustPost(t, a, "/worlds/tower/objectives", url.Values{"name": {"The cellar"}, "where": {"after"}, "objective": {"arrive"}})
-	cellar := strings.TrimPrefix(header.Get("X-Chronicler-World-Selection"), "world:tower:objective:")
+	cellar := strings.TrimPrefix(header.Get("X-Chronicler-World-Address"), "world/tower/story/objective/")
 
 	a.Model.Queue("quantifier", objReport()).Queue("narration", mock.Reply{Text: "You look around."})
 	a.Run("look")

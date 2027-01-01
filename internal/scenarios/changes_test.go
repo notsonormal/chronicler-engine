@@ -151,7 +151,7 @@ func savesOf(t *testing.T, a fullApp) map[string]saveRequest {
 		"text check":             {"/settings/text-check", url.Values{"check_mode": {"spell"}}},
 		"create a Prompt Preset": {"/prompt-presets", url.Values{"name": {"Probe Preset"}, "preset_type": {"system"}}},
 		"Mode default":           {fmt.Sprintf("/prompt-presets/%s/mode-default?mode=novel", a.preset), nil},
-		"create a World":         {"/worlds", worldFormValues("probe", "Probe")},
+		"create a World":         {"/quick-setup", quickSetupForm()},
 		"save a World":           {"/worlds/spare", worldFormValues("spare", "Renamed")},
 		"delete a World":         {"/worlds/spare/delete", nil},
 		"edit a Message":         {fmt.Sprintf("/history/%d", a.Last().ID), url.Values{"text": {"new text"}}},
@@ -188,7 +188,7 @@ func TestAFailedSaveLeavesTheRevision(t *testing.T) {
 		"text check":             "SaveSettings",
 		"create a Prompt Preset": "SavePreset",
 		"Mode default":           "SetModeDefault",
-		"create a World":         "CreateWorld",
+		"create a World":         "ImportWorld",
 		"delete a World":         "DeleteWorld",
 	} {
 		t.Run(name, func(t *testing.T) {

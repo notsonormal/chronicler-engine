@@ -25,7 +25,7 @@
 </label>
 {{end}}
 {{define "card-portrait-tab"}}
-<p class="form-field-hint">The play portrait strip shows the headshot if set, otherwise the profile picture.</p>
+<p class="form-field-hint">{{.Hint}}</p>
 {{$images := .PickableImages}}{{range .Slots}}{{$stored := .StoredPath}}<section class="slot" data-slot="{{.FieldName}}">
 <input type="hidden" name="{{.FieldName}}" value="{{$stored}}" data-slot-input />
 <input type="file" name="{{.UploadFieldName}}" accept="image/png,image/jpeg,image/webp" hidden data-slot-file />

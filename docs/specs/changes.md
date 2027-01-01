@@ -73,7 +73,7 @@ When the client sends one of these saves, and the write behind it fails:
 | POST /settings/text-check         |
 | POST /prompt-presets              |
 | POST /prompt-presets/:id/mode-default |
-| POST /worlds                      |
+| POST /quick-setup                 |
 | POST /worlds/:key/delete          |
 Then the response status is 500
 And the `revision` of GET /changes stayed the same

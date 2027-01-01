@@ -411,8 +411,8 @@ type screenQuery struct {
 	historyPage    int
 	rewriteMessage *ident.MessageID
 	llmFilter      *calls.GameFilter
-	worldsSel      *views.WorldsSelection
 	worldAddress   string
+	worldFind      string
 	spoilers       bool
 	storyFrom      ident.MessageID
 	contextMode    string
@@ -440,10 +440,6 @@ func parseScreenQuery(q url.Values) (screenQuery, string) {
 	if err != nil {
 		return screenQuery{}, stripSentinel(err)
 	}
-	worldsSel, problem := views.ParseWorldsSelection(q["worlds_selection"])
-	if problem != "" {
-		return screenQuery{}, problem
-	}
 	storyFrom, problem := storyFromParam(q["story_from"])
 	if problem != "" {
 		return screenQuery{}, problem
@@ -458,8 +454,8 @@ func parseScreenQuery(q url.Values) (screenQuery, string) {
 		historyPage:    historyPage,
 		rewriteMessage: rewriteMsg,
 		llmFilter:      llmFilter,
-		worldsSel:      worldsSel,
 		worldAddress:   queryLast(q["world_address"]),
+		worldFind:      strings.TrimSpace(queryLast(q["world_find"])),
 		spoilers:       queryLast(q["spoilers"]) == "1",
 		storyFrom:      storyFrom,
 		contextMode:    contextMode,

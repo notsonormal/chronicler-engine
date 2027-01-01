@@ -5,6 +5,8 @@ import (
 	"net/url"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 const (
@@ -24,7 +26,7 @@ type storyBoxData struct {
 	Events     int
 	Nudges     int
 	Unfinished string
-	Selection  string
+	Href       string
 	Selected   bool
 	NewURL     string
 }
@@ -48,17 +50,16 @@ type objectiveFormData struct {
 }
 
 type storyEditorData struct {
-	WorldKey       string
-	WorldName      string
-	WorldSelection string
-	StorySelection string
-	NewURL         string
-	UndoURL        string
-	CanUndo        bool
-	Lines          []views.StoryLine
-	Picture        storyPictureData
-	Starts         []views.StoryStart
-	Form           *objectiveFormData
+	WorldKey  string
+	WorldName string
+	NewURL    string
+	// OverviewAddress opens no Objective, and EditAddress the selected one in the Edit screen.
+	OverviewAddress string
+	EditAddress     string
+	Lines           []views.StoryLine
+	Picture         storyPictureData
+	Starts          []views.StoryStart
+	Form            *objectiveFormData
 }
 
 type newObjectiveFormData struct {
@@ -74,6 +75,10 @@ func newObjectiveURL(worldKey, after string) string {
 		return path
 	}
 	return path + "?objective=" + url.QueryEscape(after)
+}
+
+func objectiveAddress(worldKey, key string) string {
+	return StoryAddress(ident.WorldKey(worldKey), ident.ObjectiveKey(key)).String()
 }
 
 func buildStoryPictureData(worldKey string, pic views.StoryPicture) storyPictureData {
@@ -96,7 +101,7 @@ func buildStoryPictureData(worldKey string, pic views.StoryPicture) storyPicture
 			Events:     b.Events,
 			Nudges:     b.Nudges,
 			Unfinished: b.Unfinished,
-			Selection:  b.Selection,
+			Href:       objectiveAddress(worldKey, b.Key),
 			Selected:   b.Selected,
 		}
 		if box.Selected {
@@ -120,16 +125,14 @@ func buildStoryPictureData(worldKey string, pic views.StoryPicture) storyPicture
 
 func buildStoryEditorData(v *views.StoryEditor) *storyEditorData {
 	ed := &storyEditorData{
-		WorldKey:       v.WorldKey,
-		WorldName:      v.WorldName,
-		WorldSelection: v.WorldSelection,
-		StorySelection: v.StorySelection,
-		NewURL:         newObjectiveURL(v.WorldKey, v.SelectedObjective),
-		UndoURL:        "/worlds/" + url.PathEscape(v.WorldKey) + "/undo",
-		CanUndo:        v.CanUndo,
-		Lines:          v.Lines,
-		Picture:        buildStoryPictureData(v.WorldKey, v.Picture),
-		Starts:         v.Starts,
+		OverviewAddress: objectiveAddress(v.WorldKey, ""),
+		EditAddress:     PartAddress(ident.WorldKey(v.WorldKey), world.PartRef{Kind: world.PartObjective, Key: v.SelectedObjective}).String(),
+		WorldKey:        v.WorldKey,
+		WorldName:       v.WorldName,
+		NewURL:          newObjectiveURL(v.WorldKey, v.SelectedObjective),
+		Lines:           v.Lines,
+		Picture:         buildStoryPictureData(v.WorldKey, v.Picture),
+		Starts:          v.Starts,
 	}
 	if v.Form != nil {
 		base := "/worlds/" + url.PathEscape(v.WorldKey) + "/objectives/" + url.PathEscape(v.Form.Key)

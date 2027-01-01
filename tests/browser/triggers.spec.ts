@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { needsLayout } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
-import { openWorldEditor } from "./support/worlds";
+import { openGroup, openWorldEditor, partLink, selectPart } from "./support/worlds";
 import { askNow, pollUntilReady, slowTheTimer } from "./support/screen";
 
 function seedManualEventsOnDeathFlag(dataDir: string): void {
@@ -58,7 +58,7 @@ async function setGameEventsMode(page: Page, activeId: string, eventsMode: "manu
 }
 
 // [docs/specs/browser_triggers.md] SCENARIO: 1
-test("creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the tree and preview", needsLayout, async ({
+test("creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the list of parts and the page", needsLayout, async ({
   page,
   launch,
 }) => {
@@ -67,8 +67,7 @@ test("creating, editing, reordering, and deleting a Trigger from the Worlds tab 
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
 
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:triggers"]').click();
-  await expect(page.locator("#trigger-new-open-redmist_estate")).toBeVisible();
+  await openGroup(page, "Events and Nudges");
 
   await page.locator("#trigger-new-open-redmist_estate").click();
   const dialog = page.locator("#edit-dialog");
@@ -87,14 +86,11 @@ test("creating, editing, reordering, and deleting a Trigger from the Worlds tab 
   await form.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  const treeLeaf = page.locator('.world-tree [data-worlds-sel="world:redmist_estate:trigger:merchant_warning"]');
-  const previewRow = page.locator("#world-trigger-row-redmist_estate-merchant_warning");
-  await expect(treeLeaf).toBeVisible();
+  const treeLeaf = partLink(page, "trigger", "merchant_warning");
   await expect(treeLeaf).toContainText("Merchant Warning");
-  await expect(previewRow).toBeVisible();
-  await expect(previewRow).toContainText("Merchant Warning");
-
-  await page.locator("#trigger-row-edit-open-redmist_estate-merchant_warning").click();
+  await selectPart(page, "trigger", "merchant_warning");
+  const sheet = page.locator(".frame-sheet");
+  await page.locator("#trigger-edit-open-redmist_estate-merchant_warning").click();
   await expect(form).toBeVisible();
   await expect(form.locator('input[name="key"]')).toHaveJSProperty("readOnly", true);
 
@@ -113,23 +109,21 @@ test("creating, editing, reordering, and deleting a Trigger from the Worlds tab 
   await form.locator('input[name="threshold"]').fill("1");
   await form.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
-  await expect(previewRow).toContainText("at least 1 time");
+  await expect(sheet).toContainText("at least 1 time");
 
-  await previewRow.locator('button[aria-label="Move up"]').click();
-  await expect(page.locator(".world-triggers-list > li").first()).toHaveAttribute(
+  await page.locator("#trigger-up-redmist_estate-merchant_warning").click();
+  await expect(page.locator('[id^="world-part-trigger-"]').first()).toHaveAttribute(
     "id",
-    "world-trigger-row-redmist_estate-merchant_warning",
+    "world-part-trigger-merchant_warning",
   );
-  await expect(previewRow.locator('button[aria-label="Move up"]')).toBeDisabled();
+  await expect(page.locator("#trigger-up-redmist_estate-merchant_warning")).toBeDisabled();
 
-  await treeLeaf.click();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Merchant Warning");
   await acceptDialogs(page, { once: true });
   await page.locator("#trigger-delete-redmist_estate-merchant_warning").click();
   await waitForScreen(page);
 
   await expect(treeLeaf).toHaveCount(0);
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Redmist Estate");
+  await expect(page.locator("#world-settings-redmist_estate")).toBeVisible();
 });
 
 // [docs/specs/browser_triggers.md] SCENARIO: 2
@@ -139,7 +133,7 @@ test("typing a Trigger name auto-fills the key until the author edits it", needs
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
 
-  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:triggers"]').click();
+  await openGroup(page, "Events and Nudges");
   await page.locator("#trigger-new-open-redmist_estate").click();
 
   const dialog = page.locator("#edit-dialog");

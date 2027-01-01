@@ -178,11 +178,7 @@ func spoilersOf(whole, safe world.Contents) *Spoilers {
 		out.Regions = append(out.Regions, shown)
 	}
 	for _, entry := range w.Lorebook.Entries {
-		name := entry.Name
-		if name == "" {
-			name = world.KeyWords(string(entry.Key))
-		}
-		out.Lore = append(out.Lore, Passage{Key: string(entry.Key), Name: name, Text: entry.Text})
+		out.Lore = append(out.Lore, Passage{Key: string(entry.Key), Name: entry.DisplayName(), Text: entry.Text})
 	}
 	return out
 }

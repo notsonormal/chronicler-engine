@@ -1,6 +1,7 @@
 package storetest
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"sync"
@@ -417,4 +418,9 @@ func SampleSwipeState(room ident.RoomID) story.SwipeState {
 			"obj-3": {Status: story.ObjectiveWaiting},
 		},
 	}
+}
+
+// CreateWorld stores a World that has only its own fields, as a test needs for a start.
+func CreateWorld(ctx context.Context, s ports.Store, meta world.WorldMeta) error {
+	return s.ImportWorld(ctx, ports.WorldImport{World: world.World{WorldMeta: meta}})
 }

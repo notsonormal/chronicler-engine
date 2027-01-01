@@ -63,7 +63,7 @@ The inline Message edit stays beside the story text that it changes, inside a pa
 
 ### View state and tabs
 
-The player owns the view state, such as open disclosures, the open tab, the screen of the Worlds tab, "Show spoilers" and the selection in the Worlds tree, so the engine stores none of it. A page of a World without spoilers is sent without them, because hiding them in the browser would still put them in the HTML. A closed tab keeps its parts empty, so it cannot go stale and needs no rule for a background refresh. The cost is that leaving the Game tab drops the scroll position of the story log and any open inline edit.
+The player owns the view state, such as open disclosures, the open tab, the screen and the selected part of the Worlds tab and "Show spoilers", so the engine stores none of it. A page of a World without spoilers is sent without them, because hiding them in the browser would still put them in the HTML. A closed tab keeps its parts empty, so it cannot go stale and needs no rule for a background refresh. The cost is that leaving the Game tab drops the scroll position of the story log and any open inline edit.
 
 ### A list sends short rows
 

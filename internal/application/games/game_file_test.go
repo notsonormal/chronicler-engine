@@ -575,7 +575,7 @@ func TestGameImportErrorAndRetryPaths(t *testing.T) {
 		storetest.WantOK(t, "World tower", err)
 		customW.Key = "ephemeral_w"
 		customW.Name = "Ephemeral W"
-		storetest.WantOK(t, "CreateWorld", baseStore.CreateWorld(ctx, customW.WorldMeta))
+		storetest.WantOK(t, "CreateWorld", storetest.CreateWorld(ctx, baseStore, customW.WorldMeta))
 
 		var calls int
 		stub := &gameFileStoreStub{

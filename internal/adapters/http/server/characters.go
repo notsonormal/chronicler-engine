@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -15,8 +16,7 @@ import (
 )
 
 const (
-	copySelectionHeader = "X-Chronicler-Copy-Selection"
-	copyEditHeader      = "X-Chronicler-Copy-Edit"
+	copyEditHeader = "X-Chronicler-Copy-Edit"
 )
 
 func (s *server) newCharacterForm(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +37,7 @@ func (s *server) renderCharacterForm(w http.ResponseWriter, r *http.Request, for
 		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
-	pickable, err := s.pickableImages(r)
+	pickable, err := s.pickableImages(r.Context())
 	if err != nil {
 		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
@@ -54,7 +54,11 @@ func (s *server) renderCharacterForm(w http.ResponseWriter, r *http.Request, for
 func (s *server) createCharacter(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
 	s.saveCharacterForm(w, r, createCharacterWords, func(ctx context.Context, card world.Character, uploads catalogue.PortraitUploads) (world.Character, error) {
-		return s.Characters.Create(ctx, worldKey, card, uploads)
+		made, err := s.Characters.Create(ctx, worldKey, card, uploads)
+		if err == nil {
+			setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: world.PartCharacter, Key: string(made.ID)}))
+		}
+		return made, err
 	})
 }
 
@@ -150,13 +154,8 @@ func (s *server) copyCharacter(w http.ResponseWriter, r *http.Request) {
 		s.writeHTTPError(w, r.Method, copyCharacterWords, "", err, true)
 		return
 	}
-	selection := (views.WorldsSelection{
-		Kind:        views.SelectCharacter,
-		WorldKey:    targetWorldKey,
-		CharacterID: card.ID,
-	}).Encode()
 	editURL := "/fragment/worlds/" + url.PathEscape(string(targetWorldKey)) + "/characters/" + url.PathEscape(string(card.ID)) + "/edit"
-	w.Header().Set(copySelectionHeader, selection)
+	setAddress(w, render.PartAddress(targetWorldKey, world.PartRef{Kind: world.PartCharacter, Key: string(card.ID)}))
 	w.Header().Set(copyEditHeader, editURL)
 	w.WriteHeader(http.StatusOK)
 }

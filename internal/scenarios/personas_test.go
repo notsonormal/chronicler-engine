@@ -857,7 +857,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 		target      string
 		wantWorld   ident.WorldKey
 		wantKey     ident.PersonaKey
-		wantSel     string
+		wantAddress string
 		wantEdit    string
 		wantDesc    string
 		wantHead    string
@@ -869,7 +869,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			target:      "world:target_world",
 			wantWorld:   "target_world",
 			wantKey:     "julian_4",
-			wantSel:     "world:target_world:persona:julian_4",
+			wantAddress: "world/target_world/edit/persona/julian_4",
 			wantEdit:    "/fragment/worlds/target_world/personas/julian_4/edit",
 			wantDesc:    "Quiet scholar.",
 			wantHead:    "data/images/julian_head.png",
@@ -881,7 +881,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			target:      "free",
 			wantWorld:   "",
 			wantKey:     "julian_5",
-			wantSel:     "free:persona:julian_5",
+			wantAddress: "worlds",
 			wantEdit:    "/fragment/personas/julian_5/edit",
 			wantDesc:    "Quiet scholar.",
 			wantHead:    "data/images/julian_head.png",
@@ -893,7 +893,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			target:      "world:target_world",
 			wantWorld:   "target_world",
 			wantKey:     "wanderer_2",
-			wantSel:     "world:target_world:persona:wanderer_2",
+			wantAddress: "world/target_world/edit/persona/wanderer_2",
 			wantEdit:    "/fragment/worlds/target_world/personas/wanderer_2/edit",
 			wantDesc:    "Travels light.",
 			wantHead:    "data/images/wanderer_head.png",
@@ -905,7 +905,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			target:      "world:third_world",
 			wantWorld:   "third_world",
 			wantKey:     "wanderer_3",
-			wantSel:     "world:third_world:persona:wanderer_3",
+			wantAddress: "world/third_world/edit/persona/wanderer_3",
 			wantEdit:    "/fragment/worlds/third_world/personas/wanderer_3/edit",
 			wantDesc:    "Travels light.",
 			wantHead:    "data/images/wanderer_head.png",
@@ -917,12 +917,12 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 			t.Fatalf("POST %s (%s) = %d %q", tc.postPath, tc.target, rec.Code, rec.Body)
 		}
-		if rec.Header().Get("X-Chronicler-Copy-Selection") != tc.wantSel ||
+		if rec.Header().Get("X-Chronicler-World-Address") != tc.wantAddress ||
 			rec.Header().Get("X-Chronicler-Copy-Edit") != tc.wantEdit {
 			t.Fatalf("headers = (%q, %q), want (%q, %q)",
-				rec.Header().Get("X-Chronicler-Copy-Selection"),
+				rec.Header().Get("X-Chronicler-World-Address"),
 				rec.Header().Get("X-Chronicler-Copy-Edit"),
-				tc.wantSel, tc.wantEdit)
+				tc.wantAddress, tc.wantEdit)
 		}
 		stored := requirePersona(t, a, tc.wantKey)
 		if stored.WorldKey != tc.wantWorld || stored.Description != tc.wantDesc ||
@@ -1060,10 +1060,10 @@ func TestOneWorldInstallOffersSubmittableFreePersonasCopyTarget(t *testing.T) {
 	if copyRec.Code != http.StatusOK {
 		t.Fatalf("POST copy to free = %d %q", copyRec.Code, copyRec.Body)
 	}
-	if copyRec.Header().Get("X-Chronicler-Copy-Selection") != "free:persona:julian_2" ||
+	if copyRec.Header().Get("X-Chronicler-World-Address") != "worlds" ||
 		copyRec.Header().Get("X-Chronicler-Copy-Edit") != "/fragment/personas/julian_2/edit" {
-		t.Fatalf("unexpected headers: sel=%q edit=%q",
-			copyRec.Header().Get("X-Chronicler-Copy-Selection"),
+		t.Fatalf("unexpected headers: address=%q edit=%q",
+			copyRec.Header().Get("X-Chronicler-World-Address"),
 			copyRec.Header().Get("X-Chronicler-Copy-Edit"))
 	}
 	copied := requirePersona(t, a, "julian_2")

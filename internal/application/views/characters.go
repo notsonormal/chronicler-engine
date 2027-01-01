@@ -38,7 +38,9 @@ type CardSheetFields struct {
 }
 
 type CardPortraitTab struct {
-	Slots          [2]CardPortraitSlot
+	// Hint says where the pictures show.
+	Hint           string
+	Slots          []CardPortraitSlot
 	PickableImages []PickableImage
 }
 
@@ -96,6 +98,19 @@ type CopyDialog struct {
 	ActionLabel  string
 }
 
+// RoomImageSlot is the slot of the Default Room Image of a World, which works as a portrait slot does.
+func RoomImageSlot(stored string, pickable []PickableImage) CardPortraitTab {
+	slot := CardPortraitSlot{
+		FieldName: "default_room_image", UploadFieldName: "room_image_upload", Label: "Default Room Image",
+		StoredPath: stored, PreviewURL: PreviewURLFor(stored),
+	}
+	return CardPortraitTab{
+		Hint:           "The background of a Room that has no image of its own.",
+		Slots:          []CardPortraitSlot{slot},
+		PickableImages: pickable,
+	}
+}
+
 func BuildCardPortraitTab(sheet world.CardSheet, pickable []PickableImage) CardPortraitTab {
 	slot := func(fieldName, uploadFieldName, label, stored string) CardPortraitSlot {
 		preview := ""
@@ -111,7 +126,8 @@ func BuildCardPortraitTab(sheet world.CardSheet, pickable []PickableImage) CardP
 		}
 	}
 	return CardPortraitTab{
-		Slots: [2]CardPortraitSlot{
+		Hint: "The play portrait strip shows the headshot if set, otherwise the profile picture.",
+		Slots: []CardPortraitSlot{
 			slot("headshot_image", "headshot_upload", "Headshot", sheet.HeadshotImage),
 			slot("profile_image", "profile_upload", "Profile picture", sheet.ProfileImage),
 		},

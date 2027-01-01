@@ -230,13 +230,10 @@ func TestBrowserStorageManifestAndDeltaFetching(t *testing.T) {
 	}
 	waitHTTPIdleWithClient(t, c, base, sig)
 
-	if status, body := httpPostFormWithClient(t, c, base+"/worlds", url.Values{
-		"key": {"save_world"}, "name": {"Save World"}, "description": {"Custom."},
-		"narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"},
-		"map_json":       {`{"overworld":{"id":"overworld","name":"Overworld","regions":[{"id":"main","name":"Main","rooms":[{"id":"start","name":"Start","description":"Start."}]}]}}`},
-		"scenarios_json": {`[]`},
+	if status, body := httpPostFormWithClient(t, c, base+"/quick-setup", url.Values{
+		"name": {"Save World"}, "room": {"Start"}, "character": {"Guide"}, "persona": {"Visitor"}, "opening": {"Start."},
 	}); status != http.StatusOK {
-		t.Fatalf("POST /worlds = (%d, %s)", status, body)
+		t.Fatalf("POST /quick-setup = (%d, %s)", status, body)
 	}
 
 	pngBytes := testimages.PNG("browser-storage-portrait")

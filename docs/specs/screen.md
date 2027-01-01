@@ -337,7 +337,7 @@ When the client sends GET for a missing record to /fragment/games/:id/settings, 
 Then each response is a 404
 And the first line of each body starts with "The form was not opened:" and names the missing record
 
-When a create or edit fails across POST /prompt-presets, POST /prompt-presets/:id, POST /worlds, POST /worlds/:key, POST /connections/add and POST /connections/:id/edit with a typed name holding "<b>"
+When a create or edit fails across POST /prompt-presets, POST /prompt-presets/:id, POST /worlds/:key, POST /connections/add and POST /connections/:id/edit with a typed name holding "<b>"
 Then each failed create or edit puts the escaped typed name in line 1, and never the old stored name
 
 When the client POST /games/abc/settings

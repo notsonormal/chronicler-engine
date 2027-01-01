@@ -138,8 +138,7 @@ func TestStoryEditorLinesPictureAndObjectiveForm(t *testing.T) {
 		Characters: []world.Character{{WorldKey: "w1", ID: "ann", CardSheet: world.CardSheet{Name: "Ann"}}},
 	}}
 
-	selRoot := views.WorldsSelection{Kind: views.SelectObjective, WorldKey: "w1", Objective: "root"}
-	ed := views.BuildWorldsPanel(details, nil, nil, &selRoot).Story
+	ed := views.BuildStoryEditor(details[0], nil, "root")
 	if ed == nil || ed.Form == nil {
 		t.Fatalf("expected StoryEditor and Form")
 	}
@@ -247,8 +246,7 @@ func TestStoryEditorLinesPictureAndObjectiveForm(t *testing.T) {
 
 	t.Run("b1_fallback", func(t *testing.T) {
 		t.Parallel()
-		selB1 := views.WorldsSelection{Kind: views.SelectObjective, WorldKey: "w1", Objective: "b1"}
-		b1Ed := views.BuildWorldsPanel(details, nil, nil, &selB1).Story
+		b1Ed := views.BuildStoryEditor(details[0], nil, "b1")
 		if !strings.Contains(b1Ed.Lines[0].Steps[1].Branches[0].Steps[0].Objective.FindText, "found tool.") {
 			t.Fatalf("expected DoneWhen in FindText when no ending trigger")
 		}
@@ -274,8 +272,7 @@ func TestStoryEditorLineTitlesAndUnfinishedStates(t *testing.T) {
 				{Key: "b", Name: "B", Direction: "D", DoneWhen: "W", Needs: []ident.ObjectiveKey{"a"}},
 			},
 		}
-		pOne := views.BuildWorldsPanel([]catalogue.WorldDetails{{World: oneLine}}, nil, nil,
-			&views.WorldsSelection{Kind: views.SelectStory, WorldKey: "w"}).Story
+		pOne := views.BuildStoryEditor(catalogue.WorldDetails{World: oneLine}, nil, "")
 		if len(pOne.Lines) != 1 || pOne.Lines[0].Title != "" {
 			t.Fatalf("oneLine = %+v", pOne.Lines)
 		}
@@ -285,8 +282,7 @@ func TestStoryEditorLineTitlesAndUnfinishedStates(t *testing.T) {
 			world.Objective{Key: "s1", Name: "S1", Direction: "D", DoneWhen: "W"},
 			world.Objective{Key: "s2", Name: "S2", Direction: "D", DoneWhen: "W"},
 		)
-		pTwoSingles := views.BuildWorldsPanel([]catalogue.WorldDetails{{World: twoSinglesPlusLine}}, nil, nil,
-			&views.WorldsSelection{Kind: views.SelectStory, WorldKey: "w"}).Story
+		pTwoSingles := views.BuildStoryEditor(catalogue.WorldDetails{World: twoSinglesPlusLine}, nil, "")
 		if len(pTwoSingles.Lines) != 2 || pTwoSingles.Lines[1].Title != "On their own" {
 			t.Fatalf("twoSinglesPlusLine = %+v", pTwoSingles.Lines)
 		}
@@ -298,8 +294,7 @@ func TestStoryEditorLineTitlesAndUnfinishedStates(t *testing.T) {
 				{Key: "s2", Name: "S2", Direction: "D", DoneWhen: "W"},
 			},
 		}
-		pOnlySingles := views.BuildWorldsPanel([]catalogue.WorldDetails{{World: onlySingles}}, nil, nil,
-			&views.WorldsSelection{Kind: views.SelectStory, WorldKey: "w"}).Story
+		pOnlySingles := views.BuildStoryEditor(catalogue.WorldDetails{World: onlySingles}, nil, "")
 		if len(pOnlySingles.Lines) != 1 || pOnlySingles.Lines[0].Title != "" {
 			t.Fatalf("onlySingles = %+v", pOnlySingles.Lines)
 		}
@@ -318,8 +313,7 @@ func TestStoryEditorLineTitlesAndUnfinishedStates(t *testing.T) {
 			},
 			Triggers: []world.Trigger{{Key: "ev_ok", Objective: "complete"}},
 		}
-		sel := views.WorldsSelection{Kind: views.SelectObjective, WorldKey: "w", Objective: "stale_done_by"}
-		ed := views.BuildWorldsPanel([]catalogue.WorldDetails{{World: w}}, nil, nil, &sel).Story
+		ed := views.BuildStoryEditor(catalogue.WorldDetails{World: w}, nil, "stale_done_by")
 		if ed.Form.HasMap || !ed.Form.EndsByStory {
 			t.Fatalf("form = (HasMap:%t, EndsByStory:%t), want (false, true)", ed.Form.HasMap, ed.Form.EndsByStory)
 		}
@@ -449,32 +443,6 @@ func TestNewObjectiveFormAndStoryEditNotes(t *testing.T) {
 		for _, part := range []string{"X", "Boom", "Alpha", "waits for nothing"} {
 			if !strings.Contains(trigDel, part) {
 				t.Errorf("DeletedNote with trigger %q missing %q", trigDel, part)
-			}
-		}
-	})
-
-	t.Run("undone_note", func(t *testing.T) {
-		t.Parallel()
-		base := world.World{Objectives: []world.Objective{{Key: "a", Name: "Alpha", Direction: "One"}}}
-		added := world.World{Objectives: []world.Objective{{Key: "a", Name: "Alpha", Direction: "One"}, {Key: "b", Name: "Beta"}}}
-		modified := world.World{Objectives: []world.Objective{{Key: "a", Name: "Alpha", Direction: "Two"}}}
-
-		cases := []struct {
-			name           string
-			edited, rest   world.World
-			wantSubstrings []string
-		}{
-			{"back", base, added, []string{"Undone:", "Beta", "is back"}},
-			{"gone", added, base, []string{"Undone:", "Beta", "is gone again"}},
-			{"changed", modified, base, []string{"Undone:", "Alpha", "as it was"}},
-			{"outside", base, base, []string{"Undone:", "outside the Objectives"}},
-		}
-		for _, tc := range cases {
-			got := views.UndoneNote(tc.edited, tc.rest)
-			for _, sub := range tc.wantSubstrings {
-				if !strings.Contains(got, sub) {
-					t.Errorf("UndoneNote(%s) = %q, missing %q", tc.name, got, sub)
-				}
 			}
 		}
 	})

@@ -148,6 +148,11 @@
     if (pickBtn) pickBtn.setAttribute("aria-expanded", "false");
   }
 
+  // A form that saves on its own hears of a picked or removed picture as of a chosen file.
+  function slotChanged(slot) {
+    slot.querySelector("[data-slot-input]")?.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   document.addEventListener("click", function (evt) {
     const target = evt.target;
     if (!(target instanceof Element)) return;
@@ -218,6 +223,7 @@
         chooseBtn.getAttribute("data-path") || "",
         chooseBtn.getAttribute("data-src") || ""
       );
+      slotChanged(slot);
       return;
     }
 
@@ -225,7 +231,10 @@
     if (clearBtn) {
       if (clearBtn.getAttribute("aria-disabled") === "true") return;
       const slot = clearBtn.closest("[data-slot]");
-      if (slot) setPortraitSlot(slot, "", "");
+      if (slot) {
+        setPortraitSlot(slot, "", "");
+        slotChanged(slot);
+      }
     }
   });
 

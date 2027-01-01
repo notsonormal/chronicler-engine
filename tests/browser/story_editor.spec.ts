@@ -8,7 +8,7 @@ async function openStory(page: Page, engine: Engine, objective?: string): Promis
   await slowTheTimer(page);
   await openDashboard(page, engine);
   await openWorldEditor(page, "the_pk_girl");
-  await page.locator('[data-worlds-sel="world:the_pk_girl:story"]').first().click();
+  await page.locator('.frame-screens a[href="#world/the_pk_girl/story"]').click();
   await expect(page.locator(".story-editor")).toBeVisible();
   if (!objective) return;
   await inList(page, objective).click();
@@ -16,15 +16,15 @@ async function openStory(page: Page, engine: Engine, objective?: string): Promis
 }
 
 function inList(page: Page, objective: string): Locator {
-  return page.locator(`.story-list [data-worlds-sel^="world:the_pk_girl:objective:${objective}"]`);
+  return page.locator(`.story-list [data-world-go^="world/the_pk_girl/story/objective/${objective}"]`);
 }
 
 function field(page: Page, form: string, objective: string): Locator {
   return page.locator(`[id^="story-${form}-${objective}"]`).locator("input[type=text], textarea");
 }
 
-const note = (page: Page) => page.locator(".story-note");
-const undo = (page: Page) => page.locator("[data-story-undo]");
+const note = (page: Page) => page.locator(".frame-note");
+const undo = (page: Page) => page.locator("#world-undo");
 
 // [docs/specs/browser_story_editor.md] SCENARIO: 1
 test("a person adds an Objective from the picture, fills it in, and undoes a delete @chromium", async ({ page, launch }) => {
@@ -42,7 +42,7 @@ test("a person adds an Objective from the picture, fills it in, and undoes a del
 
   await field(page, "direction", "hide_in_the_lab").fill("They hide.");
   await field(page, "direction", "hide_in_the_lab").blur();
-  await expect(page.locator("#story-saved")).toHaveAttribute("data-saved", "");
+  await expect(page.locator("#world-saved")).toHaveAttribute("data-saved", "");
   await field(page, "done", "hide_in_the_lab").fill("The guards have passed.");
   await field(page, "done", "hide_in_the_lab").blur();
   await expect(inList(page, "hide_in_the_lab")).not.toContainText("needs its");
@@ -117,7 +117,7 @@ test("a save that does not reach the engine keeps the text", async ({ page, laun
   await text.blur();
   await expect(page.locator("#failure-banner")).toContainText("The engine is unreachable");
   await expect(text).toHaveValue("They run left.");
-  await expect(page.locator("#story-saved")).not.toHaveAttribute("data-saved");
+  await expect(page.locator("#world-saved")).not.toHaveAttribute("data-saved");
 });
 
 // [docs/specs/browser_story_editor.md] SCENARIO: 6

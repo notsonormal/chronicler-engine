@@ -394,7 +394,7 @@ func TestEditAndCreateFormsShowPlainTextTriggersAndListSeedImagesRecursively(t *
 		`ghost_char`,
 		`Gabriella Introduction`,
 		`Gabriella silent flag`,
-		`Edit them in the World's Triggers group.`,
+		`Edit them among the World's Events and Nudges.`,
 		`data-path="data/images/death_flag/sub_portrait.png"`,
 		`data-path="data/images/test_room.jpg"`,
 	} {
@@ -1121,13 +1121,13 @@ func TestCopyingACharacterToOtherWorldsKeepsOrSuffixesKeyAndLeavesRunningGameUnc
 		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 			t.Fatalf("copy to %s = %d %q", tc.target, rec.Code, rec.Body)
 		}
-		wantSel := fmt.Sprintf("world:%s:character:%s", tc.target, tc.wantKey)
+		wantAddress := fmt.Sprintf("world/%s/edit/character/%s", tc.target, tc.wantKey)
 		wantEdit := fmt.Sprintf("/fragment/worlds/%s/characters/%s/edit", tc.target, tc.wantKey)
-		if rec.Header().Get("X-Chronicler-Copy-Selection") != wantSel || rec.Header().Get("X-Chronicler-Copy-Edit") != wantEdit {
+		if rec.Header().Get("X-Chronicler-World-Address") != wantAddress || rec.Header().Get("X-Chronicler-Copy-Edit") != wantEdit {
 			t.Fatalf("copy headers = (%q, %q), want (%q, %q)",
-				rec.Header().Get("X-Chronicler-Copy-Selection"),
+				rec.Header().Get("X-Chronicler-World-Address"),
 				rec.Header().Get("X-Chronicler-Copy-Edit"),
-				wantSel, wantEdit)
+				wantAddress, wantEdit)
 		}
 		editBody := a.Get(wantEdit).Body.String()
 		for _, want := range []string{
@@ -1243,9 +1243,9 @@ func TestCharacterCopyRespects64CharLimitAndSkipsRelationshipTargets(t *testing.
 		if rec.Code != http.StatusOK {
 			t.Fatalf("copy %s = %d %q", tc.srcKey, rec.Code, rec.Body)
 		}
-		wantSel := "world:target_world:character:" + string(tc.wantKey)
-		if got := rec.Header().Get("X-Chronicler-Copy-Selection"); got != wantSel {
-			t.Fatalf("copy %s selection = %q, want %q", tc.srcKey, got, wantSel)
+		wantAddress := "world/target_world/edit/character/" + string(tc.wantKey)
+		if got := rec.Header().Get("X-Chronicler-World-Address"); got != wantAddress {
+			t.Fatalf("copy %s address = %q, want %q", tc.srcKey, got, wantAddress)
 		}
 		if !world.IsValidCardKey(string(tc.wantKey)) {
 			t.Fatalf("derived key %q invalid", tc.wantKey)

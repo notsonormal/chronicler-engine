@@ -76,6 +76,16 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "updateObjective", OptionalHandlerFields: others}},
 		}
 	}
+	// So it is with the World settings.
+	settingsField := func(form string, posts ...string) FormContract {
+		others := slices.DeleteFunc([]string{"name", "description", "story_frame", "writing_style", "narrator_mode", "narrative_perspective", "narrative_tense", "options_always_on"},
+			func(field string) bool { return slices.Contains(posts, field) })
+		return FormContract{
+			File:     tmpl + "world_editor.html",
+			Marker:   `id="world-` + form + `-{{.Key}}"`,
+			Handlers: []HandlerContract{{Func: "saveWorldSettings", OptionalHandlerFields: others}},
+		}
+	}
 	return []FormContract{
 		{
 			File:     "assets/index.html",
@@ -222,6 +232,23 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{
 				{Func: "createTrigger"},
 				{Func: "updateTrigger", IgnoredFormFields: []string{"key"}},
+			},
+		},
+		settingsField("name", "name"),
+		settingsField("description", "description"),
+		settingsField("story-frame", "story_frame"),
+		settingsField("writing-style", "writing_style"),
+		settingsField("mode", "narrator_mode"),
+		settingsField("perspective", "narrative_perspective"),
+		settingsField("tense", "narrative_tense"),
+		settingsField("options", "options_always_on"),
+		{
+			File:     tmpl + "world_editor.html",
+			Marker:   `id="world-image-{{.Key}}"`,
+			Handlers: []HandlerContract{{Func: "saveRoomImage"}},
+			TemplateFields: map[string]TemplateFieldSource{
+				"FieldName":       {ViewFunc: "RoomImageSlot", Struct: "CardPortraitSlot", Field: "FieldName"},
+				"UploadFieldName": {ViewFunc: "RoomImageSlot", Struct: "CardPortraitSlot", Field: "UploadFieldName"},
 			},
 		},
 		objectiveField("name", "name"),

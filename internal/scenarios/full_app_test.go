@@ -1,8 +1,10 @@
 package scenarios_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -47,11 +49,13 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 	}{
 		{"/prompt-presets", url.Values{"name": {"Custom"}, "preset_type": {"system"}}},
 		{"/connections/add", url.Values{"conn_name": {"Second"}, "conn_provider": {"mock"}, "conn_model": {"m2"}}},
-		{"/worlds", worldFormValues("spare", "Spare")},
 	} {
 		if rec := a.Post(seed.path, seed.form); rec.Code != 200 {
 			t.Fatalf("%s = %d %s", seed.path, rec.Code, rec.Body)
 		}
+	}
+	if err := storetest.CreateWorld(t.Context(), a.Store, spareWorld(t)); err != nil {
+		t.Fatal(err)
 	}
 	presets, err := a.Store.Presets(t.Context())
 	if err != nil {
@@ -124,42 +128,48 @@ func (a fullApp) eachPart() map[string]string {
 
 var (
 	dialogOpenerTagRe = regexp.MustCompile(`<[^>]*hx-target="#edit-dialog-body"[^>]*>`)
-	worldsSelectionRe = regexp.MustCompile(`data-worlds-sel="([^"]*)"`)
-	worldLinkRe       = regexp.MustCompile(`href="#world/([^"/]+)"`)
+	worldLinkRe       = regexp.MustCompile(`href="#(world/[^"]*)"`)
 	hxRequestRe       = regexp.MustCompile(`hx-(get|post)="([^"]*)"`)
 )
 
-// selectionURI shows selection where it is edited. A Free Persona is on the list of Worlds.
-func selectionURI(selection string) string {
-	if strings.HasPrefix(selection, "world:") {
-		return editURI(selection)
-	}
-	return "/screen?parts=worlds&worlds_selection=" + url.QueryEscape(selection)
+// worldScreenURI asks for the screen of the Worlds tab that address names.
+func worldScreenURI(address string) string {
+	return "/screen?parts=worlds&world_address=" + url.QueryEscape(address)
 }
 
-func (a fullApp) eachWorldsSelection() map[string]string {
+// eachWorldScreen follows every link from the list of Worlds and gives each screen by its address.
+func (a fullApp) eachWorldScreen() map[string]string {
 	a.T.Helper()
 	views := map[string]string{}
 	var visit func(html string)
-	visit = func(html string) {
-		for _, m := range worldsSelectionRe.FindAllStringSubmatch(html, -1) {
-			if _, seen := views[m[1]]; seen {
+	visit = func(screen string) {
+		for _, m := range worldLinkRe.FindAllStringSubmatch(screen, -1) {
+			address := html.UnescapeString(m[1])
+			if _, seen := views[address]; seen {
 				continue
 			}
-			rec := a.Get(selectionURI(m[1]))
+			rec := a.Get(worldScreenURI(address))
 			if rec.Code != 200 {
-				a.T.Fatalf("Worlds selection %s = %d %s", m[1], rec.Code, rec.Body)
+				a.T.Fatalf("Worlds screen %s = %d %s", address, rec.Code, rec.Body)
 			}
-			views[m[1]] = rec.Body.String()
-			visit(views[m[1]])
+			views[address] = rec.Body.String()
+			visit(views[address])
 		}
 	}
-	list := a.Get("/screen?parts=worlds").Body.String()
-	visit(list)
-	for _, m := range worldLinkRe.FindAllStringSubmatch(list, -1) {
-		visit(a.Get("/screen?parts=worlds&world_address=world/" + m[1] + "/edit").Body.String())
-	}
+	visit(a.Get("/screen?parts=worlds").Body.String())
 	return views
+}
+
+func spareWorld(t *testing.T) world.WorldMeta {
+	t.Helper()
+	meta := world.WorldMeta{
+		Key: "spare", Name: "Spare", Description: "A test world.",
+		NarratorMode: world.ModeNovel, Perspective: world.PerspectiveThird, Tense: world.TensePast,
+	}
+	if err := errors.Join(json.Unmarshal([]byte(validMapJSON), &meta.Map), json.Unmarshal([]byte(validScenariosJSON), &meta.Scenarios)); err != nil {
+		t.Fatal(err)
+	}
+	return meta
 }
 
 type screenRequest struct{ method, uri string }
@@ -194,7 +204,7 @@ func (a fullApp) eachDialog() map[screenRequest]string {
 	for _, html := range a.eachPart() {
 		open(html)
 	}
-	for _, html := range a.eachWorldsSelection() {
+	for _, html := range a.eachWorldScreen() {
 		open(html)
 	}
 	return dialogs

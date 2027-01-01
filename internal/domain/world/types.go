@@ -159,3 +159,11 @@ type Lorebook struct {
 	CharacterModes []CharacterLoadRule
 	Entries        []LoreEntry
 }
+
+// DisplayName is the name of the entry, or the words of its key when it has none.
+func (e LoreEntry) DisplayName() string {
+	if e.Name != "" {
+		return e.Name
+	}
+	return KeyWords(string(e.Key))
+}
