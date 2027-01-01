@@ -69,28 +69,7 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	}()
 
 	pngBytes := testimages.PNG("witness")
-	var charBody bytes.Buffer
-	mw := multipart.NewWriter(&charBody)
-	for k, v := range map[string]string{"id": "extra_witness", "name": "Extra Witness", "description": "Witness at the mall."} {
-		if err := mw.WriteField(k, v); err != nil {
-			t.Fatal(err)
-		}
-	}
-	fw, err := mw.CreateFormFile("headshot_upload", "witness.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fw.Write(pngBytes); err != nil {
-		t.Fatal(err)
-	}
-	if err := mw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	charReq := httptest.NewRequest("POST", "/worlds/the_pk_girl/characters", &charBody)
-	charReq.Header.Set("Content-Type", mw.FormDataContentType())
-	if rec := httptest.NewRecorder(); func() int { srcApp.Handler.ServeHTTP(rec, charReq); return rec.Code }() != http.StatusOK {
-		t.Fatal("failed to add character with uploaded image")
-	}
+	witness := addCharacterWithHeadshot(t, serveWith(srcApp.Handler), "", "the_pk_girl", "Extra Witness", pngBytes)
 
 	for _, cmd := range []string{"look around the mall", "check the shop window"} {
 		req := httptest.NewRequest("POST", "/action", strings.NewReader(url.Values{"command": {cmd}}.Encode()))
@@ -154,7 +133,7 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 
 	_ = srcApp.Close()
 	srcClosed = true
-	seedRichSQLiteSubRecords(ctx, t, srcDataDir, srcDB, srcApp.Game)
+	seedRichSQLiteSubRecords(ctx, t, srcDataDir, srcDB, srcApp.Game, witness)
 	srcSig = newStepSignal()
 	srcCfg.Observer = srcSig
 	srcApp, err = bootstrap.Build(ctx, srcCfg)
@@ -299,7 +278,7 @@ func readGameFileRecords(ctx context.Context, t *testing.T, dataDir, dbPath stri
 	return rec
 }
 
-func seedRichSQLiteSubRecords(ctx context.Context, t *testing.T, dataDir, dbPath string, gid ident.GameID) {
+func seedRichSQLiteSubRecords(ctx context.Context, t *testing.T, dataDir, dbPath string, gid ident.GameID, witness string) {
 	t.Helper()
 	shipped, err := datafiles.LoadShippedDirs([]string{dataDir})
 	if err != nil {
@@ -348,7 +327,7 @@ func seedRichSQLiteSubRecords(ctx context.Context, t *testing.T, dataDir, dbPath
 			Origin:          story.OriginMemoryWriter,
 			SourceMessageID: last.ID,
 			TargetKind:      story.CardCharacter,
-			TargetID:        "extra_witness",
+			TargetID:        ident.CharacterID(witness),
 			TargetName:      "Extra Witness",
 			Field:           story.FieldSecrets,
 			NewText:         "Saw a shadow near the service corridor.",

@@ -144,36 +144,7 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 	waitHTTPIdleWithClient(t, clientA, base, sig)
 
 	pngBytes := testimages.PNG("visitor-a-boot-test")
-	var mp bytes.Buffer
-	mw := multipart.NewWriter(&mp)
-	for k, v := range map[string]string{"id": "boot_ally", "name": "Boot Ally", "description": "Test."} {
-		if err := mw.WriteField(k, v); err != nil {
-			t.Fatal(err)
-		}
-	}
-	fw, err := mw.CreateFormFile("headshot_upload", "ally.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fw.Write(pngBytes); err != nil {
-		t.Fatal(err)
-	}
-	if err := mw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	upReq, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/worlds/death_flag/characters", &mp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	upReq.Header.Set("Content-Type", mw.FormDataContentType())
-	upRes, err := clientA.Do(upReq)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = upRes.Body.Close()
-	if upRes.StatusCode != http.StatusOK {
-		t.Fatalf("POST character upload = %d", upRes.StatusCode)
-	}
+	addCharacterWithHeadshot(t, clientA.Do, base, "death_flag", "Boot Ally", pngBytes)
 
 	expRes, err := clientA.Get(base + "/games/1/export")
 	if err != nil {

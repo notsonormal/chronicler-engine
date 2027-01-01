@@ -237,21 +237,7 @@ func TestBrowserStorageManifestAndDeltaFetching(t *testing.T) {
 	}
 
 	pngBytes := testimages.PNG("browser-storage-portrait")
-	var mp bytes.Buffer
-	mw := multipart.NewWriter(&mp)
-	for k, v := range map[string]string{"id": "save_ally", "name": "Save Ally", "description": "Ally."} {
-		_ = mw.WriteField(k, v)
-	}
-	fw, _ := mw.CreateFormFile("headshot_upload", "ally.png")
-	_, _ = fw.Write(pngBytes)
-	_ = mw.Close()
-	upReq, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/worlds/death_flag/characters", &mp)
-	upReq.Header.Set("Content-Type", mw.FormDataContentType())
-	upRes, err := c.Do(upReq)
-	if err != nil || upRes.StatusCode != http.StatusOK {
-		t.Fatalf("POST character upload err=%v status=%v", err, upRes)
-	}
-	_ = upRes.Body.Close()
+	addCharacterWithHeadshot(t, c.Do, base, "death_flag", "Save Ally", pngBytes)
 
 	save := fetchFullBrowserStorage(t, c, base)
 	if save.manifest.Fresh || save.manifest.Generation == 0 {
@@ -529,21 +515,7 @@ func TestBrowserStorageRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) 
 	waitHTTPIdleWithClient(t, c, base, sig)
 
 	pngBytes := testimages.PNG("browser-storage-tamper-portrait")
-	var mp bytes.Buffer
-	mw := multipart.NewWriter(&mp)
-	for k, v := range map[string]string{"id": "tamper_ally", "name": "Tamper Ally", "description": "Ally."} {
-		_ = mw.WriteField(k, v)
-	}
-	fw, _ := mw.CreateFormFile("headshot_upload", "ally.png")
-	_, _ = fw.Write(pngBytes)
-	_ = mw.Close()
-	upReq, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/worlds/death_flag/characters", &mp)
-	upReq.Header.Set("Content-Type", mw.FormDataContentType())
-	upRes, err := c.Do(upReq)
-	if err != nil || upRes.StatusCode != http.StatusOK {
-		t.Fatalf("POST character upload err=%v status=%v", err, upRes)
-	}
-	_ = upRes.Body.Close()
+	addCharacterWithHeadshot(t, c.Do, base, "death_flag", "Tamper Ally", pngBytes)
 
 	save := fetchFullBrowserStorage(t, c, base)
 	nextGen := strconv.FormatUint(save.manifest.Generation+1, 10)

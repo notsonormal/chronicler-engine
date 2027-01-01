@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -399,21 +398,7 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 	waitHTTPIdleWithClient(t, c1, base1, sig1)
 
 	pngBytes := testimages.PNG("browser-storage-sealed-portrait")
-	var mp bytes.Buffer
-	mw := multipart.NewWriter(&mp)
-	for k, v := range map[string]string{"id": "cipher_keeper", "name": charName, "description": "Secret portrait."} {
-		_ = mw.WriteField(k, v)
-	}
-	fw, _ := mw.CreateFormFile("headshot_upload", "keeper.png")
-	_, _ = fw.Write(pngBytes)
-	_ = mw.Close()
-	upReq, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, base1+"/worlds/death_flag/characters", &mp)
-	upReq.Header.Set("Content-Type", mw.FormDataContentType())
-	upRes, err := c1.Do(upReq)
-	if err != nil || upRes.StatusCode != http.StatusOK {
-		t.Fatalf("POST character upload err=%v status=%v", err, upRes)
-	}
-	_ = upRes.Body.Close()
+	addCharacterWithHeadshot(t, c1.Do, base1, "death_flag", charName, pngBytes)
 
 	save1 := fetchFullBrowserStorage(t, c1, base1)
 	if !sealer.IsSealed(save1.state) {
@@ -525,21 +510,7 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 		Env:         envLookup(nil),
 	}))[1]
 	cPlain := newBrowserTestClient(t)
-	var plainMP bytes.Buffer
-	plainMW := multipart.NewWriter(&plainMP)
-	for k, v := range map[string]string{"id": "plain_ally", "name": "Plain Ally", "description": "Plain portrait."} {
-		_ = plainMW.WriteField(k, v)
-	}
-	plainFW, _ := plainMW.CreateFormFile("headshot_upload", "plain.png")
-	_, _ = plainFW.Write(testimages.PNG("plain-before-seal"))
-	_ = plainMW.Close()
-	plainImgReq, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, basePlain+"/worlds/death_flag/characters", &plainMP)
-	plainImgReq.Header.Set("Content-Type", plainMW.FormDataContentType())
-	plainImgRes, err := cPlain.Do(plainImgReq)
-	if err != nil || plainImgRes.StatusCode != http.StatusOK {
-		t.Fatalf("POST plain character upload err=%v status=%v", err, plainImgRes)
-	}
-	_ = plainImgRes.Body.Close()
+	addCharacterWithHeadshot(t, cPlain.Do, basePlain, "death_flag", "Plain Ally", testimages.PNG("plain-before-seal"))
 
 	if status, body := httpPostFormWithClient(t, cPlain, basePlain+"/action", url.Values{"command": {"plain-before-encryption"}}); status != http.StatusOK {
 		t.Fatalf("plain action = (%d, %s)", status, body)
