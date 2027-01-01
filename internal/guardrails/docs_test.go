@@ -192,7 +192,7 @@ func (s *server) routeTable() []routeEntry {
 	dialogFunc := func(m, p string) routeEntry { return routeEntry{} }
 	routes := append([]routeEntry{}, s.assets.routes()...)
 	routes = append(routes, gameRoute("POST", "/action"), globalFunc("GET", "/screen"), dialogFunc("POST", "/games"))
-	if !s.DemoMode {
+	if !s.Policy.Demo.Enabled {
 		routes = append(routes, gameRoute("GET", "/debug/is_busy"))
 	}
 	return routes
@@ -231,14 +231,29 @@ func (s *server) routeTable() []routeEntry {
 func (s *server) routeTable() []routeEntry {
 	globalFunc := func(m, p string) routeEntry { return routeEntry{} }
 	routes := append([]routeEntry{}, s.assets.routes()...)
-	if s.DemoMode {
+	if s.Policy.Demo.Enabled {
 		routes = append(routes, globalFunc("GET", "/demo-only"))
 	}
 	return routes
 }
 `)
 	if _, err := guardrails.ExtractRoutes(badIf); err == nil {
-		t.Fatal("expected ExtractRoutes to reject if s.DemoMode branch")
+		t.Fatal("expected ExtractRoutes to reject if s.Policy.Demo.Enabled branch")
+	}
+
+	badSelector := maps.Clone(valid)
+	badSelector["internal/adapters/http/server/routes.go"] = []byte(`package server
+func (s *server) routeTable() []routeEntry {
+	globalFunc := func(m, p string) routeEntry { return routeEntry{} }
+	routes := append([]routeEntry{}, s.assets.routes()...)
+	if !s.Policy.BrowserStorageMode {
+		routes = append(routes, globalFunc("GET", "/debug/is_busy"))
+	}
+	return routes
+}
+`)
+	if _, err := guardrails.ExtractRoutes(badSelector); err == nil {
+		t.Fatal("expected ExtractRoutes to reject if !s.Policy.BrowserStorageMode branch")
 	}
 
 	badInit := maps.Clone(valid)

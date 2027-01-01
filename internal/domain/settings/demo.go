@@ -23,6 +23,25 @@ type DemoPolicy struct {
 	PrivacyURL       string
 }
 
+// RuntimePolicy holds the instance-wide storage and demo policy resolved at startup.
+type RuntimePolicy struct {
+	BrowserStorageMode      bool
+	ForceStopStoringPrompts bool
+	Demo                    DemoPolicy
+}
+
+func ResolveRuntimePolicy(browserStorageMode bool, storePrompts *bool, demo DemoPolicy) RuntimePolicy {
+	forceStop := storePrompts != nil && !*storePrompts
+	if demo.Enabled {
+		forceStop = true
+	}
+	return RuntimePolicy{
+		BrowserStorageMode:      browserStorageMode,
+		ForceStopStoringPrompts: forceStop,
+		Demo:                    demo,
+	}
+}
+
 func (p DemoPolicy) IsLockedConnection(id ident.ConnectionID) bool {
 	return p.Enabled && id != "" && id == p.LockedConnection.ID
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -40,23 +41,21 @@ type StoryViewReader interface {
 }
 
 type Reader struct {
-	store                   ports.Store
-	engine                  jobspec.Engine
-	storyView               StoryViewReader
-	env                     calls.Env
-	demo                    calls.DemoKey
-	worlds                  *catalogue.Worlds
-	forceStopStoringPrompts bool
-	browserStorageMode      bool
-	snap                    *boundSnapshot
+	store      ports.Store
+	engine     jobspec.Engine
+	storyView  StoryViewReader
+	env        calls.Env
+	demoAPIKey func() string
+	worlds     *catalogue.Worlds
+	policy     settings.RuntimePolicy
+	snap       *boundSnapshot
 }
 
 type ReaderConfig struct {
-	StoryView               StoryViewReader
-	Env                     calls.Env
-	Demo                    calls.DemoKey
-	ForceStopStoringPrompts bool
-	BrowserStorageMode      bool
+	StoryView  StoryViewReader
+	Env        calls.Env
+	Policy     settings.RuntimePolicy
+	DemoAPIKey func() string
 }
 
 // worlds must be the edit-side Worlds service, which holds Undo state.
@@ -69,14 +68,17 @@ func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engin
 		c := cfg[0]
 		r.storyView = c.StoryView
 		r.env = c.Env
-		r.demo = c.Demo
-		r.forceStopStoringPrompts = c.ForceStopStoringPrompts
-		r.browserStorageMode = c.BrowserStorageMode
+		r.policy = c.Policy
+		r.demoAPIKey = c.DemoAPIKey
 	}
 	if r.storyView == nil && store != nil {
 		r.storyView = storyview.New(store)
 	}
 	return r
+}
+
+func (r *Reader) demoKey() calls.DemoKey {
+	return calls.DemoKey{Policy: r.policy.Demo, APIKey: r.demoAPIKey}
 }
 
 // Copies r so concurrent requests do not share snap.
@@ -130,7 +132,7 @@ type DemoInfo struct {
 }
 
 func (r *Reader) demoBudgetExhausted(ctx context.Context, gameID *ident.GameID) bool {
-	if !r.demo.Policy.Enabled {
+	if !r.policy.Demo.Enabled {
 		return false
 	}
 	if gameID != nil {
@@ -147,7 +149,7 @@ func (r *Reader) demoBudgetExhausted(ctx context.Context, gameID *ident.GameID) 
 		}
 	}
 	if cfg, err := r.store.Settings(ctx); err == nil {
-		locked := r.demo.Policy.LockedConnection.ID
+		locked := r.policy.Demo.LockedConnection.ID
 		slots := cfg.Slots
 		if slots.Narration != locked &&
 			slots.Quantifier != locked &&
@@ -170,21 +172,21 @@ func (r *Reader) demoBudgetExhausted(ctx context.Context, gameID *ident.GameID) 
 }
 
 func (r *Reader) DemoInfo(ctx context.Context, gameID *ident.GameID) DemoInfo {
-	if !r.demo.Policy.Enabled {
+	if !r.policy.Demo.Enabled {
 		return DemoInfo{}
 	}
 	return DemoInfo{
 		Enabled:            true,
-		ProviderLabel:      r.demo.Policy.ProviderLabel,
-		TermsURL:           r.demo.Policy.TermsURL,
-		PrivacyURL:         r.demo.Policy.PrivacyURL,
-		LockedConnectionID: r.demo.Policy.LockedConnection.ID,
+		ProviderLabel:      r.policy.Demo.ProviderLabel,
+		TermsURL:           r.policy.Demo.TermsURL,
+		PrivacyURL:         r.policy.Demo.PrivacyURL,
+		LockedConnectionID: r.policy.Demo.LockedConnection.ID,
 		BudgetExhausted:    r.demoBudgetExhausted(ctx, gameID),
 	}
 }
 
 func (r *Reader) NeedsPrivacyAck(ctx context.Context, gameID *ident.GameID) bool {
-	if !r.demo.Policy.Enabled {
+	if !r.policy.Demo.Enabled {
 		return false
 	}
 	newest, err := r.store.NewestPerRole(ctx)
@@ -548,7 +550,7 @@ func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 		}
 		base.Kind = Failed
 		base.Failure = f
-		base.DemoBudgetExhausted = r.demo.Policy.Enabled && f.Line == failure.LineDemoLimitReached
+		base.DemoBudgetExhausted = r.policy.Demo.Enabled && f.Line == failure.LineDemoLimitReached
 		return base
 	case jobspec.StatusIdle:
 		base.Kind = Idle

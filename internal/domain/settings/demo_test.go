@@ -152,3 +152,23 @@ func TestDemoPolicyLockedConnectionAndNormalizeRestoredSettings(t *testing.T) {
 		t.Fatalf("expected ErrInvalidInput for forbidden visitor connection, got %v", err)
 	}
 }
+
+func TestResolveRuntimePolicyForcesPromptStorageOffInDemoMode(t *testing.T) {
+	t.Parallel()
+	yes := true
+	no := false
+
+	if p := settings.ResolveRuntimePolicy(false, nil, settings.DemoPolicy{}); p.ForceStopStoringPrompts || p.BrowserStorageMode {
+		t.Fatalf("default policy = %+v, want false flags", p)
+	}
+	if p := settings.ResolveRuntimePolicy(false, &yes, settings.DemoPolicy{}); p.ForceStopStoringPrompts {
+		t.Fatalf("storePrompts=true produced ForceStopStoringPrompts=true")
+	}
+	if p := settings.ResolveRuntimePolicy(true, &no, settings.DemoPolicy{}); !p.ForceStopStoringPrompts || !p.BrowserStorageMode {
+		t.Fatalf("storePrompts=false + browserStorage = %+v", p)
+	}
+	demo := testDemoPolicy()
+	if p := settings.ResolveRuntimePolicy(true, &yes, demo); !p.ForceStopStoringPrompts || !p.Demo.Enabled {
+		t.Fatalf("demo enabled did not force StopStoringPrompts: %+v", p)
+	}
+}
