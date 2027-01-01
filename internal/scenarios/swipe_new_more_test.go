@@ -49,7 +49,6 @@ func TestEventRetryReplacesEventNarrationWithNewSwipe(t *testing.T) {
 	a.Run("look")
 	mainState := a.Last().State
 	evID := seedEventNarration(t, a, mainState, story.EventRecord{TriggerKey: "bell", Name: "Bell", Direction: "Ring."})
-	eventText := storedMessage(t, a, evID).Swipes[0].Text
 
 	retryLast(t, a)
 	rows := a.Rows()
@@ -66,8 +65,12 @@ func TestEventRetryReplacesEventNarrationWithNewSwipe(t *testing.T) {
 	if last.Kind != story.MessageEventNarration || last.SwipeCount != 2 || last.ActiveSwipeIndex != 1 || last.Text != "Retried event." {
 		t.Fatalf("last = %+v", last)
 	}
-	if got := storedMessage(t, a, last.ID).Swipes[0].Text; got != eventText {
-		t.Fatalf("first swipe text = %q, want %q", got, eventText)
+	switchSwipe(t, a, last.ID, 0)
+	if got := a.Last().Text; got != "Initial event." {
+		t.Fatalf("first swipe text = %q, want %q", got, "Initial event.")
+	}
+	if slice := entrySlice(a.Screen("story-log"), evID); !strings.Contains(slice, "Initial event.") {
+		t.Fatalf("story-log swipe 0 = %s", slice)
 	}
 	requireIdle(t, a)
 }
@@ -355,13 +358,16 @@ func TestReImpersonateRetryPreservesStoredInputs(t *testing.T) {
 	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "Second."})
 	a.Run("/impersonate Sneak past the guard.")
 	retryLast(t, a)
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := msgs[len(msgs)-1]
-	if last.Kind != story.MessageImpersonateInput || last.Swipes[last.ActiveSwipeIndex].ImpersonateDirection != "Sneak past the guard." {
+	last := a.Last()
+	if last.Kind != story.MessageImpersonateInput || last.SwipeCount != 2 || last.Text != "Second." {
 		t.Fatalf("last = %+v", last)
+	}
+	reqs := a.RequestTexts("narration")
+	if len(reqs) != 2 || !strings.Contains(reqs[1], "<PlayerInput>\nSneak past the guard.\n</PlayerInput>") {
+		t.Fatalf("retry prompt did not preserve impersonate direction: %+v", reqs)
+	}
+	if log := a.Screen("story-log"); !strings.Contains(log, "Second.") {
+		t.Fatalf("story-log = %s", log)
 	}
 }
 
@@ -382,16 +388,9 @@ func TestReImpersonateRedoUsesImpersonatePresetCurrentContent(t *testing.T) {
 	if err := a.Store.SavePreset(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	g, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.Settings.Presets.Impersonate = customID
-	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
-		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
-	}); err != nil {
-		t.Fatal(err)
-	}
+	form := a.SettingsForm(a.Game)
+	form.Set("impersonate_preset_id", string(customID))
+	postExpectEmpty200(t, a, "/games/"+a.Game.String()+"/settings", form)
 	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "I look around cautiously."})
 	a.Run("/impersonate Look around.")
 	p.Instructions = "Updated impersonate rule."
@@ -442,15 +441,18 @@ func TestRetryOfBareImpersonateInputRuns(t *testing.T) {
 	a.Run("/impersonate")
 	impID := a.Last().ID
 	retryLast(t, a)
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := msgs[len(msgs)-1]
-	if len(msgs) != 2 || last.ID != impID || len(last.Swipes) != 2 ||
-		last.Swipes[last.ActiveSwipeIndex].Text != "I greet the room." ||
-		last.Swipes[last.ActiveSwipeIndex].ImpersonateDirection != "" {
+	rows := a.Rows()
+	last := rows[len(rows)-1]
+	if len(rows) != 2 || last.ID != impID || last.Kind != story.MessageImpersonateInput ||
+		last.SwipeCount != 2 || last.Text != "I greet the room." {
 		t.Fatalf("last = %+v", last)
+	}
+	reqs := a.RequestTexts("narration")
+	if len(reqs) != 2 || strings.Contains(reqs[1], "<PlayerInput>") {
+		t.Fatalf("bare impersonate retry prompt unexpected: %+v", reqs)
+	}
+	if log := a.Screen("story-log"); !strings.Contains(log, "I greet the room.") || !strings.Contains(log, "2 / 2") {
+		t.Fatalf("story-log = %s", log)
 	}
 	requireIdle(t, a)
 }
@@ -575,16 +577,10 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 		t.Fatalf("options-dock = %s, want Set A One", dock)
 	}
 
-	ctx := context.Background()
-	g, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.Settings.OptionsAlwaysOn = false
-	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
-		if err := tx.UpdateGameSettings(g.DisplayName, g.Settings); err != nil {
-			return err
-		}
+	form := a.SettingsForm(a.Game)
+	form.Del("options_always_on")
+	postExpectEmpty200(t, a, "/games/"+a.Game.String()+"/settings", form)
+	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
 		return tx.SetDock(story.Dock{Offered: []string{"Older option"}})
 	}); err != nil {
 		t.Fatal(err)

@@ -1,7 +1,6 @@
 package scenarios_test
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -189,42 +188,40 @@ func TestImpersonateSteeringAvailableInInteractiveFictionGame(t *testing.T) {
 		narratorModeSeed(s)
 		s.Worlds[0].NarratorMode = world.ModeInteractiveFiction
 	}))
-	a.Model.Queue("narration", mock.Reply{Text: "Amy greets the guard."})
+	a.Model.Queue("narration",
+		mock.Reply{Text: "Amy greets the guard."},
+		mock.Reply{Text: "Amy waves to the guard."},
+	)
 
 	a.Run("/impersonate hello")
 
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var inputs []story.Message
-	for _, m := range msgs {
-		if m.Kind == story.MessageTypedInput || m.Kind == story.MessageImpersonateInput {
-			inputs = append(inputs, m)
-			if strings.Contains(m.Swipes[m.ActiveSwipeIndex].Text, "/impersonate") {
-				t.Errorf("raw /impersonate text persisted in %+v", m)
-			}
-		}
-	}
-	if len(inputs) != 1 || inputs[0].Kind != story.MessageImpersonateInput ||
-		inputs[0].Swipes[inputs[0].ActiveSwipeIndex].ImpersonateDirection != "hello" {
-		t.Fatalf("inputs = %+v", inputs)
-	}
 	reqs := a.Model.Requests()
 	if len(reqs) == 0 || !strings.Contains(promptText(reqs[0]), "hello") {
 		t.Fatalf("model requests did not receive impersonate steering: %+v", reqs)
 	}
 	entries := storyLogEntries(a)
+	var inputs int
 	var gotInput string
 	for _, e := range entries {
 		if e.Class == "input" {
+			inputs++
 			gotInput = e.Text
 		}
 		if strings.Contains(e.Text, "/impersonate") {
 			t.Errorf("story-log rendered raw /impersonate text: %+v", e)
 		}
 	}
-	if !strings.Contains(gotInput, "Amy greets the guard.") {
+	if inputs != 1 || !strings.Contains(gotInput, "Amy greets the guard.") {
 		t.Fatalf("story-log missing Impersonate Input, entries = %+v", entries)
+	}
+	rows := a.Rows()
+	if len(rows) != 2 || rows[1].Kind != story.MessageImpersonateInput || strings.Contains(rows[1].Text, "/impersonate") {
+		t.Fatalf("rows = %+v", rows)
+	}
+	postExpectEmpty200(t, a, "/swipe/new", msgForm(rows[1].ID))
+	a.Done()
+	narrReqs := a.RequestTexts("narration")
+	if len(narrReqs) != 2 || !strings.Contains(narrReqs[1], "hello") {
+		t.Fatalf("retry of impersonate did not preserve steering: %+v", narrReqs)
 	}
 }

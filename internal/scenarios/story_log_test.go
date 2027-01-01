@@ -513,11 +513,8 @@ func seedInterleavedStory(t *testing.T, a *harness.App, total int) []story.Row {
 	if rec := a.Post(fmt.Sprintf("/games/%d/switch", a.Game), url.Values{}); rec.Code != 200 {
 		t.Fatalf("switch back = %d %s", rec.Code, rec.Body)
 	}
-	msgs, err := a.Store.Story(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now, state := msgs[0].Timestamp, msgs[0].Swipes[0].State
+	rows := a.Rows()
+	now, state := harness.Now, rows[0].State
 	for n := 2; n <= total; n++ {
 		if err := a.Store.Update(ctx, g2, func(tx ports.GameTx) error {
 			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Timestamp: now, Swipe: story.NewSwipe{Text: "other", State: state}})

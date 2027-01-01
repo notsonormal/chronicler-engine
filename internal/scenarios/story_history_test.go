@@ -13,7 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -269,12 +268,19 @@ func TestStoryHistoryPersistsHistoryCutOnStoryMemoryWrite(t *testing.T) {
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"room":"roof"}`})
 	a.Run("look around")
 
-	cuts, err := a.Store.HistoryCuts(ctx, a.Game)
+	hist, err := a.Reader.StoryHistory(ctx, a.Game, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cuts) == 0 {
-		t.Fatal("expected HistoryCutRecord rows after story memory write")
+	var hasCut bool
+	for _, m := range hist.Timeline.MemoryMarkers {
+		if m.HasHistoryCut {
+			hasCut = true
+			break
+		}
+	}
+	if !hasCut {
+		t.Fatalf("expected HistoryCutRecord marker after story memory write, markers=%+v", hist.Timeline.MemoryMarkers)
 	}
 
 	body := a.Screen("story-history&history_page=1")
@@ -369,30 +375,14 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		t.Fatalf("cutoff divider count = %d, want 1", count)
 	}
 
-	g, _ := a.Store.Game(ctx, a.Game)
-	cfg, _ := a.Store.Settings(ctx)
-	w, _ := a.Store.World(ctx, g.WorldKey)
-	per, _ := a.Store.Persona(ctx, g.PersonaKey)
-	msgs, _ := a.Store.Story(ctx, a.Game)
-	p, _ := a.Store.Preset(ctx, g.Settings.Presets.System)
-	conn, _ := cfg.SlotConnection("System")
-	rows := story.Rows(msgs)
-	hist := make([]prompt.HistoryMessage, len(rows), len(rows)+1)
-	for i, r := range rows {
-		role := ports.RoleAssistant
-		if !story.IsNarrationKind(r.Kind) {
-			role = ports.RoleUser
-		}
-		hist[i] = prompt.HistoryMessage{ID: r.ID, Role: role, Text: r.Text}
+	next, err := a.StoryView.NextNarratorPrompt(ctx, a.Game, "")
+	if err != nil {
+		t.Fatalf("NextNarratorPrompt: %v", err)
 	}
-	standIn := strings.Repeat("x", prompt.StandInInputTokens*4)
-	hist = append(hist, prompt.HistoryMessage{ID: rows[len(rows)-1].ID + 1, Role: ports.RoleUser, Text: standIn})
-	room, _ := rows[len(rows)-1].State.Room(w.Map)
-	res := prompt.ReserveCut(prompt.Narration{
-		World: w, Persona: per, Perspective: string(g.Settings.Perspective), Tense: string(g.Settings.Tense),
-		Room: room, History: hist, Action: standIn, Preset: p,
-	}, prompt.BudgetOf(conn))
-	wantID := rows[res.Cut().KeptFrom()].ID
+	if next.Missing != nil {
+		t.Fatalf("unexpected Missing: %+v", next.Missing)
+	}
+	wantID := next.SavedRows[next.Inspection.KeptFrom].ID
 	match := historyCutoffRe.FindStringSubmatch(cutBody)
 	if match == nil || match[1] != strconv.FormatInt(int64(wantID), 10) {
 		t.Fatalf("cutoff divider placed before %v, want %d", match, wantID)
@@ -434,13 +424,8 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 		t.Fatal(err)
 	}
 
-	w, err := a.Store.World(ctx, "tower")
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Map.Regions[0].Rooms = w.Map.Regions[0].Rooms[:1]
 	if err := a.Store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(stored *world.World) error {
-		stored.WorldMeta = w.WorldMeta
+		stored.Map.Regions[0].Rooms = stored.Map.Regions[0].Rooms[:1]
 		return nil
 	})); err != nil {
 		t.Fatal(err)
@@ -685,30 +670,14 @@ func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	g, _ := a.Store.Game(ctx, a.Game)
-	cfg, _ := a.Store.Settings(ctx)
-	w, _ := a.Store.World(ctx, g.WorldKey)
-	per, _ := a.Store.Persona(ctx, g.PersonaKey)
-	msgs, _ := a.Store.Story(ctx, a.Game)
-	p, _ := a.Store.Preset(ctx, g.Settings.Presets.System)
-	conn, _ := cfg.SlotConnection("System")
-	rows := story.Rows(msgs)
-	hist := make([]prompt.HistoryMessage, len(rows), len(rows)+1)
-	for i, r := range rows {
-		role := ports.RoleAssistant
-		if !story.IsNarrationKind(r.Kind) {
-			role = ports.RoleUser
-		}
-		hist[i] = prompt.HistoryMessage{ID: r.ID, Role: role, Text: r.Text}
+	next, err := a.StoryView.NextNarratorPrompt(ctx, a.Game, "")
+	if err != nil {
+		t.Fatalf("NextNarratorPrompt: %v", err)
 	}
-	standIn := strings.Repeat("x", prompt.StandInInputTokens*4)
-	hist = append(hist, prompt.HistoryMessage{ID: rows[len(rows)-1].ID + 1, Role: ports.RoleUser, Text: standIn})
-	room, _ := rows[len(rows)-1].State.Room(w.Map)
-	res := prompt.ReserveCut(prompt.Narration{
-		World: w, Persona: per, Perspective: string(g.Settings.Perspective), Tense: string(g.Settings.Tense),
-		Room: room, History: hist, Action: standIn, Preset: p,
-	}, prompt.BudgetOf(conn))
-	wantID := rows[res.Cut().KeptFrom()].ID
+	if next.Missing != nil {
+		t.Fatalf("unexpected Missing: %+v", next.Missing)
+	}
+	wantID := next.SavedRows[next.Inspection.KeptFrom].ID
 
 	a.Faults.Fail("FullStory", errors.New("StoryHistory must not call Story"))
 

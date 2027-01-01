@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -126,4 +127,60 @@ func (a *App) GameNames() []string {
 		names = append(names, g.Name)
 	}
 	return names
+}
+
+func selectedChoice(opts []views.ChoiceOption) string {
+	for _, o := range opts {
+		if o.Selected {
+			return o.Value
+		}
+	}
+	return ""
+}
+
+func selectedPreset(opts []views.PresetOption) string {
+	for _, o := range opts {
+		if o.Selected {
+			return o.Value
+		}
+	}
+	return ""
+}
+
+func (a *App) SettingsForm(id ident.GameID) url.Values {
+	a.T.Helper()
+	form, ok, err := a.Reader.GameSettingsForm(context.Background(), id)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	if !ok {
+		a.T.Fatalf("game %d not found for settings form", id)
+	}
+	v := url.Values{
+		"display_name":              {form.DisplayName},
+		"narrator_mode":             {selectedChoice(form.Mode)},
+		"narrative_perspective":     {selectedChoice(form.Perspectives)},
+		"narrative_tense":           {selectedChoice(form.Tenses)},
+		"system_preset_id":          {selectedPreset(form.System)},
+		"quantifier_preset_id":      {selectedPreset(form.Quantifier)},
+		"objective_check_preset_id": {selectedPreset(form.ObjectiveCheck)},
+		"impersonate_preset_id":     {selectedPreset(form.Impersonate)},
+		"options_preset_id":         {selectedPreset(form.Options)},
+	}
+	if form.OptionsAlwaysOn {
+		v.Set("options_always_on", "true")
+	}
+	if form.AllowRoomChange {
+		v.Set("allow_room_change", "true")
+	}
+	if nudges := selectedChoice(form.Nudges); nudges != "" {
+		v.Set("nudges", nudges)
+	}
+	if events := selectedChoice(form.Events); events != "" {
+		v.Set("events", events)
+	}
+	if form.AuthorsNote != "" {
+		v.Set("authors_note", form.AuthorsNote)
+	}
+	return v
 }

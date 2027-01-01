@@ -1,12 +1,12 @@
 package scenarios_test
 
 import (
-	"context"
 	"fmt"
 	"html"
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,26 +97,12 @@ func postUseDraftOK(t *testing.T, a *harness.App, msgID ident.MessageID, draftID
 
 func rewriteChatOf(t *testing.T, a *harness.App, msgID ident.MessageID) story.RewriteChat {
 	t.Helper()
-	chats, err := a.Store.RewriteChats(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return chats[msgID]
+	return a.LegacyRewriteChat(msgID)
 }
 
 func storedMessage(t *testing.T, a *harness.App, msgID ident.MessageID) story.Message {
 	t.Helper()
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range msgs {
-		if m.ID == msgID {
-			return m
-		}
-	}
-	t.Fatalf("message %d not found in %+v", msgID, msgs)
-	return story.Message{}
+	return a.LegacyMessage(msgID)
 }
 
 func firstReqDraftID(t *testing.T, a *harness.App, msgID ident.MessageID, draftIdx int) ident.DraftID {
@@ -162,15 +148,18 @@ func TestRewriteWritesDraftAndLeavesStoryUnchanged(t *testing.T) {
 			t.Errorf("panel missing %q:\n%s", want, panel)
 		}
 	}
-	msg := storedMessage(t, a, narr.ID)
-	if len(msg.Swipes) != 1 || msg.Swipes[0].Text != "The door creaks open." {
-		t.Fatalf("narration swipes = %+v, want 1 swipe with original text", msg.Swipes)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rp.SwipeCount != 1 || rp.CurrentText != "The door creaks open." {
+		t.Fatalf("narration rewrite panel = %+v, want 1 swipe with original text", rp)
 	}
 	if got := a.Rows(); !reflect.DeepEqual(got, before) {
 		t.Fatalf("a Draft Job wrote the story:\nbefore %+v\nafter  %+v", before, got)
 	}
-	if got := currentDock(t, a).Offered; len(got) != 2 || got[0] != "Inspect lock" || got[1] != "Step back" {
-		t.Fatalf("dock options changed: %+v", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, []string{"Inspect lock", "Step back"}) {
+		t.Fatalf("dock options changed: %+v (err=%v)", dockView.Options, err)
 	}
 }
 
@@ -178,21 +167,9 @@ func TestRewriteWritesDraftAndLeavesStoryUnchanged(t *testing.T) {
 func TestRewriteDraftPromptMatchesRetryHistoryAndEndsWithRewriteBlock(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/settings", a.Game), url.Values{
-		"display_name":          {g.DisplayName},
-		"narrator_mode":         {string(g.Settings.NarratorMode)},
-		"narrative_perspective": {string(g.Settings.Perspective)},
-		"narrative_tense":       {string(g.Settings.Tense)},
-		"system_preset_id":      {string(g.Settings.Presets.System)},
-		"quantifier_preset_id":  {string(g.Settings.Presets.Quantifier)},
-		"impersonate_preset_id": {string(g.Settings.Presets.Impersonate)},
-		"options_preset_id":     {string(g.Settings.Presets.Options)},
-		"authors_note":          {"Write in the present tense."},
-	})
+	form := a.SettingsForm(a.Game)
+	form.Set("authors_note", "Write in the present tense.")
+	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/settings", a.Game), form)
 
 	a.Model.Queue("narration",
 		mock.Reply{Text: "The door creaks open."},
@@ -320,8 +297,13 @@ func TestRewriteNewDraftOmitsLastRequestDraftsFromPrompt(t *testing.T) {
 	if !strings.Contains(panel, `<span class="rewrite-draft-counter">2 / 2</span>`) {
 		t.Errorf("panel missing 2 / 2 counter: %s", panel)
 	}
-	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 1 || len(chat.Requests[0].Drafts) != 2 {
-		t.Fatalf("chat = %+v, want 1 request with 2 drafts", chat)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rp.Requests) != 1 || rp.Requests[0].Arrows == nil || rp.Requests[0].Arrows.Counter != "2 / 2" ||
+		rp.Requests[0].Arrows.Previous == nil || rp.Requests[0].Arrows.Next != nil {
+		t.Fatalf("rewrite panel = %+v, want 1 request at 2 / 2", rp)
 	}
 }
 
@@ -340,7 +322,14 @@ func TestRewriteShowSelectsDraftAndNextRequestRevisesIt(t *testing.T) {
 	postRewriteOK(t, a, narr.ID, "Make it longer")
 	postNewDraftOK(t, a, narr.ID)
 
-	draft1 := firstReqDraftID(t, a, narr.ID, 0)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rp.Requests) == 0 || rp.Requests[0].Arrows == nil || rp.Requests[0].Arrows.Previous == nil {
+		t.Fatalf("missing previous draft arrow in %+v", rp)
+	}
+	draft1 := *rp.Requests[0].Arrows.Previous
 	before := a.Rows()
 	postShowDraftOK(t, a, narr.ID, draft1)
 	if after := a.Rows(); !reflect.DeepEqual(after, before) {
@@ -483,21 +472,9 @@ func TestRewriteOpeningReadsNewAuthorsNoteAndShowsOpeningOnce(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	open := a.Last()
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/settings", a.Game), url.Values{
-		"display_name":          {g.DisplayName},
-		"narrator_mode":         {string(g.Settings.NarratorMode)},
-		"narrative_perspective": {string(g.Settings.Perspective)},
-		"narrative_tense":       {string(g.Settings.Tense)},
-		"system_preset_id":      {string(g.Settings.Presets.System)},
-		"quantifier_preset_id":  {string(g.Settings.Presets.Quantifier)},
-		"impersonate_preset_id": {string(g.Settings.Presets.Impersonate)},
-		"options_preset_id":     {string(g.Settings.Presets.Options)},
-		"authors_note":          {"A cold, grey style."},
-	})
+	form := a.SettingsForm(a.Game)
+	form.Set("authors_note", "A cold, grey style.")
+	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/settings", a.Game), form)
 
 	a.Model.Queue("narration", mock.Reply{Text: "Cold opening."})
 	seen := len(a.Model.Requests())
@@ -518,9 +495,12 @@ func TestRewriteOpeningReadsNewAuthorsNoteAndShowsOpeningOnce(t *testing.T) {
 		!strings.Contains(user, "(No history yet - this is the start of the conversation)") {
 		t.Errorf("opening Draft prompt must hold no StoryMemory or history:\n%s", user)
 	}
-	msg := storedMessage(t, a, open.ID)
-	if len(msg.Swipes) != 1 || msg.Swipes[0].Text != open.Text {
-		t.Fatalf("opening swipes = %+v", msg.Swipes)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, open.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rp.SwipeCount != 1 || rp.CurrentText != open.Text {
+		t.Fatalf("opening rewrite panel = %+v", rp)
 	}
 }
 
@@ -573,10 +553,16 @@ func TestUseDraftMakesSwipeActiveWhileQuantifierRunsAndMarksUsed(t *testing.T) {
 	}
 	<-a.Model.Started()
 
-	msgWhile := storedMessage(t, a, narr.ID)
-	if len(msgWhile.Swipes) != 2 || msgWhile.ActiveSwipeIndex != 1 ||
-		msgWhile.Swipes[1].Text != "The old door opens with a long, slow creak." {
-		t.Fatalf("swipes while held = %+v", msgWhile)
+	rpWhile, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rpWhile.SwipeCount != 2 || rpWhile.Swipe != 2 ||
+		rpWhile.CurrentText != "The old door opens with a long, slow creak." {
+		t.Fatalf("rewrite panel while held = %+v", rpWhile)
+	}
+	if slice := entrySlice(a.Screen("story-log"), narr.ID); !strings.Contains(slice, "The old door opens with a long, slow creak.") || !strings.Contains(slice, "2 / 2") {
+		t.Errorf("story-log while held = %s", slice)
 	}
 	if status := a.Status(); !strings.Contains(status, "Quantifying…") {
 		t.Errorf("status while held = %s", status)
@@ -590,18 +576,21 @@ func TestUseDraftMakesSwipeActiveWhileQuantifierRunsAndMarksUsed(t *testing.T) {
 	a.Done()
 
 	requireIdle(t, a)
-	msgAfter := storedMessage(t, a, narr.ID)
-	if msgAfter.Swipes[0].Text != "The door creaks open." {
-		t.Errorf("first swipe altered: %+v", msgAfter.Swipes[0])
+	rpAfter, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(msgAfter.Swipes) != 2 || msgAfter.ActiveSwipeIndex != 1 {
-		t.Fatalf("swipes after use = %+v", msgAfter)
+	if rpAfter.SwipeCount != 2 || rpAfter.Swipe != 2 {
+		t.Fatalf("swipes after use = %+v", rpAfter)
 	}
 	panel := rewritePanelHTML(t, a, narr.ID)
 	if strings.Contains(panel, "rewrite-used") || strings.Contains(panel, "rewrite-request") {
 		t.Errorf("new Swipe shows the old chat: %s", panel)
 	}
 	switchSwipe(t, a, narr.ID, 0)
+	if slice := entrySlice(a.Screen("story-log"), narr.ID); !strings.Contains(slice, "The door creaks open.") {
+		t.Errorf("first swipe altered: %s", slice)
+	}
 	oldPanel := rewritePanelHTML(t, a, narr.ID)
 	if !strings.Contains(oldPanel, "rewrite-used") || !strings.Contains(oldPanel, `<span class="rewrite-used-label">Used</span>`) {
 		t.Errorf("panel did not mark Draft as used on the Swipe it came from: %s", oldPanel)
@@ -655,8 +644,8 @@ func TestUseDraftOnNarrationMakesNewOptionsWhenOptionsOn(t *testing.T) {
 	afterDraft := len(a.Model.Requests())
 	postUseDraftOK(t, a, narr.ID, firstDraftID(t, a, narr.ID))
 
-	if got := currentDock(t, a).Offered; len(got) != 2 || got[0] != "Set B1" || got[1] != "Set B2" {
-		t.Fatalf("dock after use = %+v, want [Set B1 Set B2]", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, []string{"Set B1", "Set B2"}) {
+		t.Fatalf("dock after use = %+v (err=%v), want [Set B1 Set B2]", dockView.Options, err)
 	}
 	dockHTML := a.Screen("options-dock")
 	if !strings.Contains(dockHTML, "Set B1") || !strings.Contains(dockHTML, "Set B2") || strings.Contains(dockHTML, "Set A1") {
@@ -691,8 +680,8 @@ func TestUseDraftOnNarrationEmptiesDockWhenOptionsOff(t *testing.T) {
 	seen := len(a.Model.Requests())
 	postUseDraftOK(t, a, narr.ID, firstDraftID(t, a, narr.ID))
 
-	if got := currentDock(t, a).Offered; len(got) != 0 {
-		t.Fatalf("dock should be empty, got %+v", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || len(dockView.Options) != 0 {
+		t.Fatalf("dock should be empty, got %+v (err=%v)", dockView.Options, err)
 	}
 	dockHTML := a.Screen("options-dock")
 	if strings.Contains(dockHTML, "Set A1") || strings.Contains(dockHTML, `class="option-btn"`) {
@@ -723,9 +712,12 @@ func TestUseDraftOnTypedInputSkipsQuantifierAndKeepsDock(t *testing.T) {
 	seen := len(a.Model.Requests())
 	postUseDraftOK(t, a, inp.ID, draftID)
 
-	msg := storedMessage(t, a, inp.ID)
-	if len(msg.Swipes) != 2 || msg.ActiveSwipeIndex != 1 || msg.Swipes[1].Text != "I stride north, fast." {
-		t.Fatalf("input swipes = %+v", msg)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, inp.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rp.SwipeCount != 2 || rp.Swipe != 2 || rp.CurrentText != "I stride north, fast." {
+		t.Fatalf("input rewrite panel = %+v", rp)
 	}
 	if calls := callsSince(a, seen); len(calls) != 0 {
 		t.Fatalf("expected 0 model calls, got %+v", kindsOf(calls))
@@ -733,8 +725,8 @@ func TestUseDraftOnTypedInputSkipsQuantifierAndKeepsDock(t *testing.T) {
 	if got := readDebugState(t, a).CurrentRoomID; got != "room_1" {
 		t.Fatalf("player moved to %q, want room_1", got)
 	}
-	if got := currentDock(t, a).Offered; len(got) != 2 || got[0] != "Set A1" {
-		t.Fatalf("dock changed: %+v", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, []string{"Set A1", "Set A2"}) {
+		t.Fatalf("dock changed: %+v (err=%v)", dockView.Options, err)
 	}
 }
 
@@ -745,6 +737,7 @@ func TestUseDraftOnImpersonateInputRunsQuantifierAndKeepsDirection(t *testing.T)
 	a.Model.Queue("narration",
 		mock.Reply{Text: "I tiptoe near the gate."},
 		mock.Reply{Text: "I slip past the guard."},
+		mock.Reply{Text: "I glide past the guard."},
 	)
 	a.Run("/impersonate Sneak past the guard.")
 	imp := a.Last()
@@ -754,14 +747,19 @@ func TestUseDraftOnImpersonateInputRunsQuantifierAndKeepsDirection(t *testing.T)
 	a.Model.Queue("quantifier", harness.QuantifierResult("room2", "", "ann"))
 	postUseDraftOK(t, a, imp.ID, draftID)
 
-	msg := storedMessage(t, a, imp.ID)
-	if len(msg.Swipes) != 2 || msg.Kind != story.MessageImpersonateInput ||
-		msg.Swipes[msg.ActiveSwipeIndex].Text != "I slip past the guard." ||
-		msg.Swipes[msg.ActiveSwipeIndex].ImpersonateDirection != "Sneak past the guard." {
-		t.Fatalf("impersonate message = %+v", msg)
+	last := a.Last()
+	if last.ID != imp.ID || last.SwipeCount != 2 || last.Kind != story.MessageImpersonateInput ||
+		last.Text != "I slip past the guard." {
+		t.Fatalf("impersonate message = %+v", last)
 	}
 	if got := readDebugState(t, a).CurrentRoomID; got != "room2" {
 		t.Fatalf("room = %q, want room2", got)
+	}
+	a.Model.Queue("quantifier", harness.QuantifierResult("room2", "", "ann"))
+	retryLast(t, a)
+	reqs := a.RequestTexts("narration")
+	if len(reqs) != 3 || !strings.Contains(reqs[2], "<PlayerInput>\nSneak past the guard.\n</PlayerInput>") {
+		t.Fatalf("retry after draft use lost impersonate direction: %+v", reqs)
 	}
 }
 
@@ -797,9 +795,12 @@ func TestUseDraftOnEventNarrationKeepsHeaderAndMovesPlayer(t *testing.T) {
 	a.Model.Queue("quantifier", harness.QuantifierResult("room_1", "", "ann"))
 	postUseDraftOK(t, a, ev.ID, draftID)
 
-	msg := storedMessage(t, a, ev.ID)
-	if len(msg.Swipes) != 2 || msg.Swipes[1].EventRecord == nil || msg.Swipes[1].EventRecord.Name != "Ambush" {
-		t.Fatalf("event narration swipes = %+v", msg.Swipes)
+	last := a.Last()
+	if last.ID != ev.ID || last.SwipeCount != 2 || last.EventHeader != "Ambush" || last.Text != "Two guards block the hall." {
+		t.Fatalf("event narration after draft use = %+v", last)
+	}
+	if slice := entrySlice(a.Screen("story-log"), ev.ID); !strings.Contains(slice, `<span class="event-header"><span class="visually-hidden">Event: </span>Ambush</span>`) {
+		t.Fatalf("event header missing from story-log: %s", slice)
 	}
 	if got := readDebugState(t, a).CurrentRoomID; got != "room_1" {
 		t.Fatalf("player stands in %q, want room_1", got)
@@ -886,11 +887,15 @@ func TestUseDraftCanFireTriggerAndRefusesNewRequestOnSupersededNarration(t *test
 		lines[1] != "The page showed a Message that is no longer the last one." {
 		t.Fatalf("409 lines = %q", lines)
 	}
-	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
-		t.Fatalf("refused rewrite mutated the active Swipe chat: %+v", chat)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if msg := storedMessage(t, a, narr.ID); len(msg.Swipes) != 2 || msg.ActiveSwipeIndex != 1 {
-		t.Fatalf("superseded narration Swipes changed: %+v", msg)
+	if len(rp.Requests) != 0 {
+		t.Fatalf("refused rewrite mutated the active Swipe chat: %+v", rp.Requests)
+	}
+	if rp.SwipeCount != 2 || rp.Swipe != 2 {
+		t.Fatalf("superseded narration Swipes changed: %+v", rp)
 	}
 }
 
@@ -951,8 +956,12 @@ func TestUseDraftAlreadyUsedIsRefusedWith400(t *testing.T) {
 		lines[0] != "The Draft was not used: Draft not found." {
 		t.Fatalf("new Swipe use lines = %q", lines)
 	}
-	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
-		t.Fatalf("new Swipe chat = %+v, want empty", chat)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rp.Requests) != 0 {
+		t.Fatalf("new Swipe chat = %+v, want empty", rp.Requests)
 	}
 	switchSwipe(t, a, narr.ID, 0)
 	rec := a.Post("/rewrite/use", url.Values{
@@ -984,9 +993,12 @@ func TestUseDraftOnOpeningFeedsContinueAndImpersonate(t *testing.T) {
 	postRewriteOK(t, a, open.ID, "Replace scene")
 	postUseDraftOK(t, a, open.ID, firstDraftID(t, a, open.ID))
 
-	msg := storedMessage(t, a, open.ID)
-	if len(msg.Swipes) != 2 || msg.Swipes[msg.ActiveSwipeIndex].Text != "Rewritten opening scene." {
-		t.Fatalf("opening after use = %+v", msg)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, open.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rp.SwipeCount != 2 || rp.CurrentText != "Rewritten opening scene." {
+		t.Fatalf("opening after use = %+v", rp)
 	}
 
 	seen := len(a.Model.Requests())
@@ -1110,9 +1122,16 @@ func TestShowDraftOfEarlierRequestRefusedWith400(t *testing.T) {
 	narr := a.Last()
 	postRewriteOK(t, a, narr.ID, "First")
 	postNewDraftOK(t, a, narr.ID)
+	rpBefore, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rpBefore.Requests) == 0 || rpBefore.Requests[0].Arrows == nil || rpBefore.Requests[0].Arrows.Previous == nil {
+		t.Fatalf("missing earlier draft arrow in %+v", rpBefore)
+	}
+	hiddenDraft := *rpBefore.Requests[0].Arrows.Previous
 	postRewriteOK(t, a, narr.ID, "Second")
 
-	hiddenDraft := firstReqDraftID(t, a, narr.ID, 0)
 	rec := a.Post("/rewrite/show", url.Values{
 		"message": {fmt.Sprint(narr.ID)},
 		"draft":   {fmt.Sprint(hiddenDraft)},
@@ -1124,7 +1143,11 @@ func TestShowDraftOfEarlierRequestRefusedWith400(t *testing.T) {
 		lines[0] != "The Draft was not shown: Only a Draft of the last request can be shown." {
 		t.Fatalf("lines = %q", lines)
 	}
-	if chat := rewriteChatOf(t, a, narr.ID); chat.Requests[0].ShownDraft != 1 {
-		t.Fatalf("first request shown draft changed to %d", chat.Requests[0].ShownDraft)
+	rpAfter, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rpAfter.Requests) != 2 || rpAfter.Requests[0].Draft == nil || rpAfter.Requests[0].Draft.Text != "R1 D2." {
+		t.Fatalf("first request shown draft changed: %+v", rpAfter.Requests)
 	}
 }

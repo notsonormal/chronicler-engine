@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -435,5 +436,164 @@ func TestDraftUseOnTypedInputAfterRestartRecordsLoadedEntries(t *testing.T) {
 	}
 	if _, ok := sw.State.LoadedEntries.Characters["sera"]; !ok {
 		t.Fatalf("typed Input DraftUse after restart did not record character match: %+v", sw.State.LoadedEntries)
+	}
+}
+
+func assertZeroGapZeroOverlap(t *testing.T, label string, msg story.LLMMessage) {
+	t.Helper()
+	if len(msg.RawRequest) == 0 {
+		t.Fatalf("%s: empty RawRequest", label)
+	}
+	if len(msg.PromptParts) == 0 {
+		t.Fatalf("%s: empty PromptParts", label)
+	}
+	sent := calls.SentParts(msg.RawRequest)
+	if len(sent) == 0 {
+		t.Fatalf("%s: SentParts returned empty", label)
+	}
+	offsets := make([]int, len(sent))
+	for i, sp := range msg.PromptParts {
+		if sp.MessageIndex < 0 || sp.MessageIndex >= len(sent) {
+			t.Fatalf("%s: span[%d] MessageIndex=%d out of range [0,%d)", label, i, sp.MessageIndex, len(sent))
+		}
+		if sp.Length < 0 {
+			t.Fatalf("%s: span[%d] negative Length=%d", label, i, sp.Length)
+		}
+		start := offsets[sp.MessageIndex]
+		end := start + sp.Length
+		if end > len(sent[sp.MessageIndex].Text) {
+			t.Fatalf("%s: span[%d] (%s) overflows message %d: %d > %d", label, i, sp.Kind, sp.MessageIndex, end, len(sent[sp.MessageIndex].Text))
+		}
+		offsets[sp.MessageIndex] = end
+	}
+	for i, m := range sent {
+		if offsets[i] != len(m.Text) {
+			t.Fatalf("%s: message %d sliced %d bytes, want %d (gap/overlap)", label, i, offsets[i], len(m.Text))
+		}
+	}
+}
+
+func TestPromptPartSpansCoverAllFiveSwipeWritingCallsWithImage(t *testing.T) {
+	t.Parallel()
+	shipped := storetest.DefaultShipped()
+	shipped.Worlds[0].Scenarios[0].StartingRoomID = "yard"
+	shipped.Worlds[0].Scenarios[0].Text = "You stand in the yard.\n![yard](data/images/yard.png)\n\nA cold wind blows."
+	shipped.Worlds[0].Scenarios[0].Characters = nil
+	shipped.Worlds[0].Triggers = []world.Trigger{{
+		Key:         "bell_event",
+		CharacterID: "ann",
+		Requirement: &world.TriggerRequirement{Operator: world.OperatorEq, Threshold: 0},
+		Narration:   &world.TriggerNarration{Name: "Bell Event", Direction: "Ann rings the bronze bell."},
+	}}
+	shipped.Characters = []world.Character{
+		{ID: "ann", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "Ann", Description: "A guard."}},
+	}
+	shipped.DefaultSettings.Agents = []settings.Agent{
+		{Name: "quantifier", AgentType: "quantifier", Enabled: true},
+		{Name: "options", AgentType: "options", Enabled: false},
+	}
+
+	ctx := context.Background()
+	clock := storetest.NewClock(storetest.BaseTime())
+	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
+	storetest.WantOK(t, "memstore.Open", err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	gs := storetest.SampleGameSettings()
+	gid, err := st.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-spans", DisplayName: "Spans", Settings: gs})
+	storetest.WantOK(t, "CreateGame", err)
+
+	m := mock.New()
+	m.Queue("narration",
+		mock.Reply{Text: "Ann steps into the yard."},
+		mock.Reply{Text: "The bronze bell rings out."},
+		mock.Reply{Text: "The bronze bell rings out twice."},
+		mock.Reply{Text: "The bronze bell chimes softly."},
+		mock.Reply{Text: "I brace against the wind."},
+	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`},
+		mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`},
+		mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`},
+		mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`},
+	)
+	b := jobsteps.New(st, func(settings.Connection) (ports.Model, error) { return m, nil }, clock, func(string) string { return "" }, nil)
+	ledger := revision.New(nil)
+	eng := jobs.New(jobspec.Deps{Store: b.Store(), Model: b.Model(), Clock: clock, StoryMemory: b.StoryMemory(), Ledger: ledger})
+	t.Cleanup(eng.Close)
+	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: gid}
+	env := &dockEnv{store: st, model: m, eng: eng, gid: gid, gameID: gid, ref: ref}
+
+	if r := eng.Send(ctx, ref, jobspec.Action{Kind: jobspec.Typed, Text: "I walk to the edge."}); r.Refusal != nil {
+		t.Fatalf("Send refused: %+v", r.Refusal)
+	}
+	env.waitIdle(t)
+
+	msgs, err := st.Story(ctx, gid)
+	storetest.WantOK(t, "Story", err)
+	last := msgs[len(msgs)-1]
+	if last.Kind != story.MessageEventNarration {
+		t.Fatalf("expected event narration, got %s", last.Kind)
+	}
+	if r := eng.Retry(ctx, ref, last.ID); r.Refusal != nil {
+		t.Fatalf("Retry refused: %+v", r.Refusal)
+	}
+	env.waitIdle(t)
+
+	if r := eng.Rewrite(ctx, ref, last.ID, "Make it softer."); r.Refusal != nil {
+		t.Fatalf("Rewrite refused: %+v", r.Refusal)
+	}
+	env.waitIdle(t)
+
+	if r := eng.Send(ctx, ref, jobspec.Action{Kind: jobspec.Impersonate, Text: "Brace against the wind."}); r.Refusal != nil {
+		t.Fatalf("Impersonate refused: %+v", r.Refusal)
+	}
+	env.waitIdle(t)
+
+	allCalls, err := st.ListAllLLMMessages(ctx)
+	storetest.WantOK(t, "ListAllLLMMessages", err)
+	seenKinds := map[story.CallKind]int{}
+	callByID := make(map[int64]story.LLMMessage, len(allCalls))
+	for _, msg := range allCalls {
+		callByID[msg.ID] = msg
+		switch msg.Kind {
+		case story.CallNarration, story.CallEvent, story.CallRewrite, story.CallImpersonate:
+			seenKinds[msg.Kind]++
+			assertZeroGapZeroOverlap(t, string(msg.Kind), msg)
+			for _, p := range calls.SentParts(msg.RawRequest) {
+				if strings.Contains(p.Text, "![") {
+					t.Fatalf("%s RawRequest still contains image markdown: %q", msg.Kind, p.Text)
+				}
+			}
+		case story.CallQuantifier, story.CallObjectiveCheck, story.CallOptions, story.CallStoryMemory:
+		}
+	}
+	if seenKinds[story.CallNarration] != 1 || seenKinds[story.CallEvent] != 2 || seenKinds[story.CallRewrite] != 1 || seenKinds[story.CallImpersonate] != 1 {
+		t.Fatalf("unexpected swipe-writing call counts: %+v", seenKinds)
+	}
+
+	stored, err := st.Story(ctx, gid)
+	storetest.WantOK(t, "Story", err)
+	var checkedEvent, checkedImpersonate bool
+	for _, msg := range stored {
+		if msg.ID == last.ID {
+			if msg.Swipes[0].LLMMessageID == nil || callByID[*msg.Swipes[0].LLMMessageID].Kind != story.CallEvent {
+				t.Fatalf("Event Swipe 0 call link = %v", msg.Swipes[0].LLMMessageID)
+			}
+			active := msg.Swipes[msg.ActiveSwipeIndex]
+			if active.LLMMessageID == nil || callByID[*active.LLMMessageID].Kind != story.CallEvent || *active.LLMMessageID == *msg.Swipes[0].LLMMessageID {
+				t.Fatalf("Event active Swipe call link = %v", active.LLMMessageID)
+			}
+			checkedEvent = true
+		}
+		if msg.Kind == story.MessageImpersonateInput {
+			active := msg.Swipes[msg.ActiveSwipeIndex]
+			if active.LLMMessageID == nil || callByID[*active.LLMMessageID].Kind != story.CallImpersonate {
+				t.Fatalf("Impersonate active Swipe call link = %v", active.LLMMessageID)
+			}
+			checkedImpersonate = true
+		}
+	}
+	if !checkedEvent || !checkedImpersonate {
+		t.Fatalf("checkedEvent=%t checkedImpersonate=%t", checkedEvent, checkedImpersonate)
 	}
 }

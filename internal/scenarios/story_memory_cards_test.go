@@ -10,6 +10,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -75,35 +76,9 @@ func relationshipChange(card, with, text string, message ident.MessageID) map[st
 	}
 }
 
-func memoryEntriesOfSwipe(t *testing.T, a *harness.App, msgID ident.MessageID, swipeIndex int) []story.MemoryEntry {
-	t.Helper()
-	entries, err := a.Store.MemoryEntries(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []story.MemoryEntry
-	for _, entry := range entries {
-		if entry.OwningMessageID == msgID && entry.OwningSwipeIndex == swipeIndex {
-			out = append(out, entry)
-		}
-	}
-	return out
-}
-
 func waitForMemoryEntry(a *harness.App, text string) {
 	a.T.Helper()
-	a.WaitFor(func() bool {
-		entries, err := a.Store.MemoryEntries(context.Background(), a.Game)
-		if err != nil {
-			return false
-		}
-		for _, e := range entries {
-			if strings.Contains(e.WhatHappened, text) {
-				return true
-			}
-		}
-		return false
-	})
+	a.WaitForMemoryEntry(text)
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 33
@@ -140,14 +115,7 @@ func TestStoryMemorySecondActionDuringWriteAheadLetsEntryLandOnSavedSwipe(t *tes
 	}
 
 	close(waGate)
-	a.WaitFor(func() bool {
-		for _, entry := range memoryEntriesOfSwipe(t, a, firstMsg.ID, 0) {
-			if strings.Contains(entry.WhatHappened, memFirstEntry) {
-				return true
-			}
-		}
-		return false
-	})
+	a.WaitForSwipeMemoryEntry(firstMsg.ID, 0, memFirstEntry)
 
 	close(narr2Gate)
 	a.Done()
@@ -191,12 +159,25 @@ func TestStoryMemoryOverlappingDelayedWriteAheadSkipsAlreadySavedEntries(t *test
 	close(waGate)
 	a.Done()
 
-	saved, err := a.Store.MemoryEntries(context.Background(), a.Game)
+	hist, err := a.Reader.StoryHistory(t.Context(), a.Game, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(saved) != 1 || !strings.Contains(saved[0].WhatHappened, memSecondEntry) {
-		t.Fatalf("saved entries = %+v, want single %q", saved, memSecondEntry)
+	if len(hist.Timeline.MemoryMarkers) != 1 {
+		t.Fatalf("StoryHistory memory markers = %+v, want 1", hist.Timeline.MemoryMarkers)
+	}
+	markerPage := (hist.Timeline.MemoryMarkers[0].Index-1)/50 + 1
+	histBody := a.Screen(fmt.Sprintf("story-history&history_page=%d", markerPage))
+	if strings.Count(histBody, `class="story-history-memory-card"`) != 1 ||
+		!strings.Contains(histBody, memSecondEntry) || strings.Contains(histBody, memFirstEntry) {
+		t.Fatalf("story-history page %d = %s, want single entry %q without %q", markerPage, histBody, memSecondEntry, memFirstEntry)
+	}
+	ctxView, err := a.Reader.Context(t.Context(), a.Game, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if memSlice := sliceByKind(ctxView.Slices, views.SliceStoryMemory); memSlice.Count != 2 {
+		t.Fatalf("Context StoryMemory slice count = %d, want 2 (opening + 1 entry)", memSlice.Count)
 	}
 
 	third := callsOfAction(a, inputAsLongAsStandIn())
@@ -246,20 +227,17 @@ func TestStoryMemoryHistoryCutRebuildsPostCutLoadedLoreAndReadsAllCharactersInWr
 			t.Fatalf("writer prompt missing %q:\n%s", want, writerPrompt)
 		}
 	}
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
+	settingsForm, ok, err := a.Reader.GameSettingsForm(context.Background(), a.Game)
+	if err != nil || !ok {
+		t.Fatalf("GameSettingsForm = (%+v, %v, %v)", settingsForm, ok, err)
 	}
-	persona, err := a.Store.Persona(context.Background(), g.PersonaKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+	personaName := settingsForm.PersonaName
 	_, cast, _ := strings.Cut(writerPrompt, "The cast: ")
-	cast, _, ended := strings.Cut(cast, ". "+persona.Name+" is the player character.")
+	cast, _, ended := strings.Cut(cast, ". "+personaName+" is the player character.")
 	if !ended {
 		t.Fatalf("writer prompt has no end of the cast list:\n%s", writerPrompt)
 	}
-	for _, want := range []string{persona.Name, "Carla", "Mara", "Dorian"} {
+	for _, want := range []string{personaName, "Carla", "Mara", "Dorian"} {
 		if !strings.Contains(cast, want) {
 			t.Fatalf("writer cast %q missing %q", cast, want)
 		}
@@ -307,20 +285,14 @@ func TestStoryMemoryHistoryCutOverlaysCardChangeWithoutModifyingStoredCards(t *t
 		t.Fatalf("replaced passage remains in <CharacterCards>:\n%s", charCards)
 	}
 
-	ctx := context.Background()
-	storedChar, err := a.Store.Character(ctx, "tower", "ann")
-	if err != nil {
-		t.Fatal(err)
+	charEdit := a.Get("/fragment/worlds/tower/characters/ann/edit")
+	if charEdit.Code != 200 || !strings.Contains(charEdit.Body.String(), `<textarea id="character-scenario" name="scenario" rows="3">Test scenario.</textarea>`) ||
+		strings.Contains(charEdit.Body.String(), "Ann guards the east vault.") {
+		t.Fatalf("stored character edit form = %d %s", charEdit.Code, charEdit.Body)
 	}
-	if storedChar.Scenario != "Test scenario." {
-		t.Fatalf("stored character scenario = %q, want unchanged %q", storedChar.Scenario, "Test scenario.")
-	}
-	storedPersona, err := a.Store.Persona(ctx, "amy")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if storedPersona.Scenario != "Test scenario." {
-		t.Fatalf("stored persona scenario = %q, want unchanged %q", storedPersona.Scenario, "Test scenario.")
+	personaEdit := a.Get("/fragment/worlds/tower/personas/amy/edit")
+	if personaEdit.Code != 200 || !strings.Contains(personaEdit.Body.String(), `<textarea id="persona-scenario" name="scenario" rows="3">Test scenario.</textarea>`) {
+		t.Fatalf("stored persona edit form = %d %s", personaEdit.Code, personaEdit.Body)
 	}
 }
 
@@ -417,22 +389,22 @@ func TestStoryMemoryPersonaRelationshipReachesNarrationImpersonateAndOptions(t *
 	optCalls := callsOfAction(a, "/options")
 	assertPersonaRel("options", reqUserPrompt(ofKind(t, optCalls, "options")))
 
-	storedPersona, err := a.Store.Persona(context.Background(), "amy")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(storedPersona.Relationships) != 0 {
-		t.Fatalf("shared Persona in storage mutated: %+v", storedPersona.Relationships)
+	personaEdit := a.Get("/fragment/worlds/tower/personas/amy/edit")
+	if personaEdit.Code != 200 || strings.Contains(personaEdit.Body.String(), relLine) {
+		t.Fatalf("shared Persona form mutated: %d %s", personaEdit.Code, personaEdit.Body)
 	}
 
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d %s", rec.Code, rec.Body)
 	}
-	newGameID, ok, err := a.Store.ActiveGame(context.Background())
-	if err != nil || !ok {
-		t.Fatalf("ActiveGame = (%d, %v, %v)", newGameID, ok, err)
+	a.Game = activeGame(t, a)
+	newCard, err := a.Reader.GameCharacterCard(context.Background(), a.Game, story.CardPersona, "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	a.Game = newGameID
+	if len(newCard.Relationships) != 0 {
+		t.Fatalf("new Game Persona inherited relationships: %+v", newCard.Relationships)
+	}
 	newCalls := callsOfAction(a, "look")
 	newPrompt := reqUserPrompt(ofKind(t, newCalls, "narration"))
 	personaBlock, hasPersona := betweenTags(newPrompt, "<Persona>\n", "\n</Persona>")
