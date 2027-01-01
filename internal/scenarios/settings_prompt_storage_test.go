@@ -79,12 +79,16 @@ func TestTurningStopStoringPromptsOnWithoutPurgeKeepsExistingPrompts(t *testing.
 	if panel := settingsPanel(t, a); !strings.Contains(panel, `aria-checked="true"`) {
 		t.Fatalf("settings panel switch not on: %s", panel)
 	}
-	got, err := a.Store.LLMMessage(context.Background(), id)
+	got, err := a.Reader.LLMMessageRecord(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(got.RawRequest), "KEEP-OLD-PROMPT") || got.ParsedText != "KEEP-OLD-REPLY" {
+	if !strings.Contains(got.RawRequestJSON, "KEEP-OLD-PROMPT") || got.ParsedResponse != "KEEP-OLD-REPLY" {
 		t.Fatalf("existing call lost prompts when purge=false: %+v", got)
+	}
+	detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", id))
+	if !strings.Contains(detail, "KEEP-OLD-PROMPT") || !strings.Contains(detail, "KEEP-OLD-REPLY") {
+		t.Fatalf("existing call dialog lost prompts when purge=false: %s", detail)
 	}
 }
 
@@ -136,25 +140,37 @@ func TestTurningStopStoringPromptsOnWithPurgeClearsStoredPromptsAndSanitizesErro
 	}
 
 	for _, id := range ids {
-		msg, err := a.Store.LLMMessage(context.Background(), id)
+		msg, err := a.Reader.LLMMessageRecord(context.Background(), id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(msg.RawRequest) != 0 || len(msg.RawResponse) != 0 || msg.ParsedText != "" {
+		if len(msg.SentParts) != 0 || msg.RawRequestJSON != "" || msg.RawResponseJSON != "" || msg.ParsedResponse != "" {
 			t.Fatalf("purged message %d still has prompt/reply: %+v", id, msg)
 		}
 		for _, secret := range []string{promptSecret, replySecret, errSecret} {
-			if strings.Contains(msg.Error, secret) {
-				t.Fatalf("purged message %d Error leaked %q: %q", id, secret, msg.Error)
+			if strings.Contains(msg.ErrorMessage, secret) {
+				t.Fatalf("purged message %d Error leaked %q: %q", id, secret, msg.ErrorMessage)
 			}
 		}
-		if msg.ConnectionName != "Main" || msg.Provider != "Mock" || msg.Model == "" || msg.At.IsZero() {
+		if msg.BackendName != "Mock" || msg.ModelName == "" || msg.Timestamp == "" {
 			t.Fatalf("purged message %d lost metadata: %+v", id, msg)
 		}
+		detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", id))
+		if !strings.Contains(detail, "No prompt or reply is stored for this call.") {
+			t.Fatalf("purged message %d dialog unexpected: %s", id, detail)
+		}
+		for _, secret := range []string{promptSecret, replySecret, errSecret} {
+			if strings.Contains(detail, secret) {
+				t.Fatalf("purged message %d dialog leaked %q: %s", id, secret, detail)
+			}
+		}
 	}
-	failed, _ := a.Store.LLMMessage(context.Background(), ids[1])
-	if failed.Error != "LLM API returned HTTP 400" {
-		t.Fatalf("failed Error = %q, want LLM API returned HTTP 400", failed.Error)
+	failed, err := a.Reader.LLMMessageRecord(context.Background(), ids[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failed.ErrorMessage != "LLM API returned HTTP 400" {
+		t.Fatalf("failed Error = %q, want LLM API returned HTTP 400", failed.ErrorMessage)
 	}
 
 	banner := a.Screen("failure-banner")
@@ -197,15 +213,19 @@ func TestPurgeStoredPromptsEndpointClearsExistingPrompts(t *testing.T) {
 	}
 
 	postExpectEmpty200(t, a, "/settings/prompt-storage/purge", nil)
-	got, err := a.Store.LLMMessage(context.Background(), id)
+	got, err := a.Reader.LLMMessageRecord(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.RawRequest) != 0 || len(got.RawResponse) != 0 || got.ParsedText != "" {
+	if len(got.SentParts) != 0 || got.RawRequestJSON != "" || got.RawResponseJSON != "" || got.ParsedResponse != "" {
 		t.Fatalf("after purge = %+v", got)
 	}
-	if got.Role != failure.Options || got.Kind != story.CallOptions || got.ConnectionName != "Main" || got.Model != "mock-o" {
+	if got.RoleName != failure.Options.Label() || got.CallKind != story.CallOptions.Label() || got.BackendName != "Mock" || got.ModelName != "mock-o" {
 		t.Fatalf("after purge metadata = %+v", got)
+	}
+	detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", id))
+	if !strings.Contains(detail, "No prompt or reply is stored for this call.") {
+		t.Fatalf("after purge dialog = %s", detail)
 	}
 }
 
@@ -320,20 +340,26 @@ func TestForcedPromptStorageOffDisablesSwitchRefusesEnableAndAllowsPurge(t *test
 			t.Fatalf("form %v mutated DB StopStoringPrompts to true", form)
 		}
 	}
-	prePurge, err := a.Store.LLMMessage(context.Background(), id)
+	prePurge, err := a.Reader.LLMMessageRecord(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(prePurge.RawRequest) == 0 || prePurge.ParsedText != "PRE-EXISTING-REPLY" {
+	if prePurge.RawRequestJSON == "" || prePurge.ParsedResponse != "PRE-EXISTING-REPLY" {
 		t.Fatalf("refused purge mutated pre-existing row: %+v", prePurge)
+	}
+	if detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", id)); !strings.Contains(detail, "PRE-EXISTING-PROMPT") || !strings.Contains(detail, "PRE-EXISTING-REPLY") {
+		t.Fatalf("refused purge dialog missing pre-existing prompt/reply: %s", detail)
 	}
 
 	postExpectEmpty200(t, a, "/settings/prompt-storage/purge", nil)
-	got, err := a.Store.LLMMessage(context.Background(), id)
+	got, err := a.Reader.LLMMessageRecord(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.RawRequest) != 0 || len(got.RawResponse) != 0 || got.ParsedText != "" {
+	if len(got.SentParts) != 0 || got.RawRequestJSON != "" || got.RawResponseJSON != "" || got.ParsedResponse != "" {
 		t.Fatalf("after purge = %+v, want prompts cleared", got)
+	}
+	if detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", id)); !strings.Contains(detail, "No prompt or reply is stored for this call.") {
+		t.Fatalf("after purge dialog = %s", detail)
 	}
 }

@@ -594,14 +594,19 @@ func TestFailedEventTextSaveMovesNoRoleHealth(t *testing.T) {
 	if got := a.Narrations(); got != 2 {
 		t.Fatalf("narrations = %d, want 2 (opening + main)", got)
 	}
-	newest, err := a.Store.NewestPerRole(context.Background())
+	healths, err := a.Reader.RoleHealthAll(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
+	byRole := make(map[failure.Role]bool, len(healths))
+	for _, h := range healths {
+		if h.HasCalls && h.FailureID != 0 && h.LastError == "" {
+			byRole[h.Role] = true
+		}
+	}
 	for _, role := range []failure.Role{failure.Narrator, failure.Quantifier, failure.Trigger} {
-		msg, ok := newest[role]
-		if !ok || msg.ID == 0 || msg.Error != "" {
-			t.Fatalf("role %s health = %+v (ok=%v), want recorded call with no error", role, msg, ok)
+		if !byRole[role] {
+			t.Fatalf("role %s health = %+v, want recorded call with no error", role, healths)
 		}
 	}
 	banner := a.Screen("failure-banner")

@@ -33,23 +33,15 @@ import (
 )
 
 type observedStore struct {
-	ports.Store
-	mu          sync.Mutex
-	failCreate  error
-	pauseMu     sync.Mutex
-	storyPaused chan struct{}
-	storyGo     chan struct{}
-	ledger      *revision.Ledger
-	ledgerPtr   atomic.Pointer[revision.Ledger]
+	harness.StoryPauseStore
+	mu         sync.Mutex
+	failCreate error
+	ledger     *revision.Ledger
+	ledgerPtr  atomic.Pointer[revision.Ledger]
 }
 
 func (s *observedStore) armStoryPause() (paused <-chan struct{}, release func()) {
-	p := make(chan struct{})
-	g := make(chan struct{})
-	s.pauseMu.Lock()
-	s.storyPaused, s.storyGo = p, g
-	s.pauseMu.Unlock()
-	return p, func() { close(g) }
+	return s.ArmStoryPause()
 }
 
 func (s *observedStore) CreateGame(ctx context.Context, ng story.NewGame) (ident.GameID, error) {
@@ -79,27 +71,6 @@ func (s *observedStore) Update(ctx context.Context, id ident.GameID, fn func(por
 		})
 	}
 	return err
-}
-
-func (s *observedStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
-	s.waitStoryPause()
-	return s.Store.Story(ctx, id)
-}
-
-func (s *observedStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
-	s.waitStoryPause()
-	return s.Store.StoryWindow(ctx, id, query)
-}
-
-func (s *observedStore) waitStoryPause() {
-	s.pauseMu.Lock()
-	paused, goCh := s.storyPaused, s.storyGo
-	s.storyPaused, s.storyGo = nil, nil
-	s.pauseMu.Unlock()
-	if paused != nil {
-		close(paused)
-		<-goCh
-	}
 }
 
 type jobNotify struct {

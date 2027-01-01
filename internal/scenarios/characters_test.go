@@ -159,11 +159,11 @@ func seedGuestPersona(worldKey ident.WorldKey) world.Persona {
 
 func requireChar(t *testing.T, a *harness.App, worldKey ident.WorldKey, id ident.CharacterID) world.Character {
 	t.Helper()
-	ch, err := a.Store.Character(context.Background(), worldKey, id)
-	if err != nil {
+	formCtx, err := a.Characters.EditContext(context.Background(), worldKey, id)
+	if err != nil || formCtx.Character == nil {
 		t.Fatalf("Character(%q, %q): %v", worldKey, id, err)
 	}
-	return ch
+	return *formCtx.Character
 }
 
 func baseRevision(t *testing.T, a *harness.App) uint64 {
@@ -251,8 +251,8 @@ func TestCreatingACharacterRefusesBlankNamesBadDuplicateAndDeletedSeedKeysAndDup
 			t.Errorf("%s: status = %d %q, want 400", label, rec.Code, rec.Body)
 		}
 		if id := ident.CharacterID(fields["id"]); id != "" && id != "character_1" {
-			if _, err := a.Store.Character(context.Background(), "test", id); err == nil {
-				t.Errorf("%s: unexpectedly created %q", label, id)
+			if check := a.Get("/fragment/worlds/test/characters/" + string(id) + "/edit"); check.Code != http.StatusNotFound {
+				t.Errorf("%s: unexpectedly created %q (edit=%d)", label, id, check.Code)
 			}
 		}
 	}
@@ -302,8 +302,8 @@ func TestEditingACharacterSavesUpdatesKeepsKeyAndPreservesMissingRelationships(t
 		len(got.Relationships) != 1 || got.Relationships[0].With != "ghost_char" || got.Relationships[0].Static != "Still remembered." {
 		t.Fatalf("unexpected updated character: %+v", got)
 	}
-	if _, err := a.Store.Character(context.Background(), "redmist_estate", "hijack"); err == nil {
-		t.Fatal("hijack key should not exist")
+	if check := a.Get("/fragment/worlds/redmist_estate/characters/hijack/edit"); check.Code != http.StatusNotFound {
+		t.Fatalf("hijack key edit = %d, want 404", check.Code)
 	}
 
 	clash := postMultipart(t, a, "/worlds/redmist_estate/characters/gabriella", map[string]string{
@@ -500,11 +500,14 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 	}
 	expectBumped(t, a, before, rec)
 
-	if _, err := a.Store.Character(context.Background(), "redmist_estate", "gabriella"); err == nil {
-		t.Fatal("gabriella still present after delete")
+	if check := a.Get("/fragment/worlds/redmist_estate/characters/gabriella/edit"); check.Code != http.StatusNotFound {
+		t.Fatalf("gabriella edit after delete = %d, want 404", check.Code)
 	}
-	if _, err := a.Store.Game(context.Background(), gid); err != nil {
-		t.Fatalf("active game missing after delete: %v", err)
+	if check := a.Get("/screen?parts=header,story-log&game=" + gid.String()); check.Code != http.StatusOK {
+		t.Fatalf("active game screen after delete = %d %s", check.Code, check.Body)
+	}
+	if check := a.Get("/fragment/games/" + gid.String() + "/settings"); check.Code != http.StatusOK {
+		t.Fatalf("active game settings after delete = %d %s", check.Code, check.Body)
 	}
 	storedW := storedWorld(t, a, "redmist_estate")
 	if len(seeded) != 2 || !reflect.DeepEqual(storedW.Triggers, seeded) {
@@ -879,8 +882,8 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	if rec := a.Get(catalogue.PathFor(validHash)); rec.Code != http.StatusNotFound {
 		t.Fatalf("valid PNG from failed saves was stored: %d", rec.Code)
 	}
-	if hashes, err := a.Store.ListImageHashes(context.Background()); err != nil || len(hashes) != 0 {
-		t.Fatalf("ListImageHashes after failed saves = (%v, %v), want empty", hashes, err)
+	if newForm := getHTML(t, a, "/fragment/worlds/test/characters/new"); strings.Contains(newForm, `data-path="`+world.UploadedImagePrefix) {
+		t.Fatalf("character picker listed uploaded images after failed saves:\n%s", newForm)
 	}
 	for _, key := range []string{"over_ten", "over_21", "blank_name_char", "missing_ref_char", "shipped_tomb", "bad_animated_png", "bad_animated_webp", "bad_huge_pixels", "bad_damaged_png"} {
 		if rec := a.Get("/fragment/worlds/test/characters/" + key + "/edit"); rec.Code != http.StatusNotFound {
@@ -1369,7 +1372,6 @@ func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
 	}
 }
 
-// deleteWorlds deletes the Worlds, and so their histories.
 func deleteWorlds(t *testing.T, a *harness.App, keys ...ident.WorldKey) {
 	t.Helper()
 	for _, key := range keys {
@@ -1391,7 +1393,6 @@ func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) 
 		},
 		{Key: "quiet_arrival", Loads: world.TriggerLoads{Characters: []ident.CharacterID{"gabriella"}}},
 	}
-	// A starting scenario without her, which only counts the deleted Trigger as fired.
 	other := w.Scenarios[0]
 	other.ID, other.Name, other.Characters = "other", "Other start", nil
 	other.FiredTriggers = []ident.TriggerKey{"quiet_arrival"}
