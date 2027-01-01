@@ -179,10 +179,3 @@ document.addEventListener("DOMContentLoaded", function () {
     openTab("worlds");
   }
 });
-
-// A refusal of the server can name the field where the person can put it right.
-document.body.addEventListener("htmx:afterRequest", function (evt) {
-  const { elt: element, xhr } = evt.detail;
-  const field = xhr && xhr.getResponseHeader("X-Chronicler-Error-Field");
-  if (field && element.tagName === "FORM") element.elements.namedItem(field)?.focus();
-});

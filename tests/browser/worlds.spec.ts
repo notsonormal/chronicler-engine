@@ -160,6 +160,18 @@ test("a World made with the Quick setup opens its editor, plays a Game and can b
   page.on("request", (request) => {
     if (request.method() === "POST" && new URL(request.url()).pathname === "/quick-setup") posts += 1;
   });
+  // A refusal shows above the button, and the focus goes to the field that it is about.
+  await form.locator('input[name="room"]').fill("   ");
+  await form.locator('button[type="submit"]').click();
+  const refusal = form.locator('[data-error-for="room"]');
+  await expect(refusal).toContainText("Room name cannot be empty");
+  await expect(refusal).toBeInViewport();
+  await expect(form.locator('input[name="room"]')).toBeFocused();
+  await expect(form.locator('input[name="room"]')).toBeInViewport();
+  await expect(form.locator('input[name="character"]')).toHaveValue("Mara");
+  await form.locator('input[name="room"]').fill("Harbour Office");
+  posts = 0;
+
   await form.locator('button[type="submit"]').dblclick();
 
   await expect(page).toHaveURL(/#world\/the_quiet_harbour[^/]*\/edit$/);
@@ -331,4 +343,25 @@ test("a part that another tab deleted gives a note and the World settings", need
   await expect(page.locator(".frame-note")).toHaveAttribute("data-note", "That part is no longer in this World.");
   await expect(page.locator("#world-settings-redmist_estate")).toBeVisible();
   await expect(page).toHaveURL(/#world\/redmist_estate\/edit$/);
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 10
+test("on a phone the list of parts opens from a button and closes when a part is chosen", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  const button = page.locator("#world-list-button");
+  const list = page.locator("#world-parts");
+  await expect(list).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(list).toBeVisible();
+
+  await selectPart(page, "character", "gabriella");
+  await expect(page.locator(".frame-part h2")).toHaveText("Gabriella");
+  await expect(list).toBeHidden();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
 });

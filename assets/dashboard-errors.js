@@ -51,6 +51,17 @@ function anySlotOf(elt) {
   return panelSlotOf(elt) || formSlotOf(elt);
 }
 
+// A refusal of the server can name the field where the person can put it right. The report then
+// shows at that field, if the form has a slot for it, because a long form hides one end of itself.
+function refusedFieldOf(elt, xhr) {
+  const name = xhr && xhr.getResponseHeader("X-Chronicler-Error-Field");
+  return name && elt.tagName === "FORM" ? elt.elements.namedItem(name) : null;
+}
+
+function fieldSlotOf(field) {
+  return field ? field.form.querySelector('[data-error-for="' + field.name + '"]') : null;
+}
+
 const NOT_FOUND_STATUS = 404;
 
 // A form in a part goes away with the thing it edits, so "not found" needs a place that stays.
@@ -255,7 +266,10 @@ function reportAnswer(element, xhr) {
   const [sentence, ...engineLines] = text.split("\n");
   const summary = sentence.trim() || "The server answered " + status + ".";
   const detail = engineLines.join("\n").trim();
-  const slot = element && element.isConnected ? reportSlotOf(element, status) : null;
+  const connected = element && element.isConnected;
+  const field = connected ? refusedFieldOf(element, xhr) : null;
+  field?.focus();
+  const slot = connected ? fieldSlotOf(field) || reportSlotOf(element, status) : null;
   if (slot) {
     renderInlineError(slot, summary, detail);
     // A long form scrolls, and its slot can sit below the visible part of a dialog.
@@ -277,6 +291,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
   clearNotice();
   clearInlineError(anySlotOf(evt.detail.elt));
+  evt.detail.elt.querySelectorAll("[data-error-for]").forEach(clearInlineError);
 });
 
 document.addEventListener("click", function (evt) {

@@ -50,7 +50,9 @@ Then the page shows the Character and not the stale selection
 Given the list of Worlds is open
 When the client activates Create New World, fills the Quick setup, and the screen loads
 Then what was typed stays
-When the client double-clicks "Create World"
+When the client submits a Room name of spaces only
+Then the focus is on the Room field, the refusal shows under it, and the other fields keep their text
+When the client names the Room and double-clicks "Create World"
 Then the browser POSTs /quick-setup once and the editor of the new World opens
 When the client goes back
 Then the list of Worlds shows and holds the new World once
@@ -117,4 +119,15 @@ Given a Character is open in the editor of a World
 When another client deletes that Character and the screen loads
 Then the head says that the part is no longer in this World
 And the World settings show and the address names the editor of the World
+```
+
+#### Scenario 10: On a phone the list of parts opens from a button and closes when a part is chosen
+
+```gherkin
+Given the editor of a World is open on a screen 375 px wide
+Then the list of parts is hidden
+When the client activates "List of parts"
+Then the list shows
+When the client chooses a Character
+Then the page of the Character shows and the list is hidden
 ```
