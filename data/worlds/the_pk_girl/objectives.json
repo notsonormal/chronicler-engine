@@ -217,7 +217,7 @@
         "key": "the_empty_complex",
         "name": "The empty complex",
         "direction": "The complex is unnaturally empty, the staff fleeing in haste, and the entrance feels far too open. Katryn is watching from inside and holds her own agenda, while Laurie is held captive somewhere deeper in the building.",
-        "done_by": "laurie_behind_the_forcefield",
+        "done_when": "{{user}} has met Laurie in the base, or her forcefield is down.",
         "needs": [
             "the_valley_road"
         ],

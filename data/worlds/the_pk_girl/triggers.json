@@ -346,7 +346,7 @@
     },
     {
         "key": "laurie_calls_out",
-        "nudge": "{{user}} hears Laurie's voice from the detainment room, the next room along the corridor. She calls for help, and she does not know that he is here. If he is already on his way to her, leave this out.",
+        "nudge": "{{user}} hears Laurie's voice from the detainment room, the next room along the corridor. She calls for help, and she does not know that he is here. If a fight is going on, or he is already on his way to her, leave this out.",
         "repeat": false,
         "region_id": "research_complex",
         "objective": "the_empty_complex",

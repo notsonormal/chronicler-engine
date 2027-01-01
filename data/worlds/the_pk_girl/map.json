@@ -428,7 +428,7 @@
                     },
                     {
                         "id": "the_silo",
-                        "name": "Wautomec Valley: Silo",
+                        "name": "Wautomec Valley: Pass and Silo Clearing",
                         "description": "The sun beats down after the shade that the west mountains provided. The building seen from afar seems out of place in these desolate environs. Close up, it is a quiet, sealed concrete silo resting at the far end of the clearing, enclosed partially by mountain cliffs. A heavy metal doorway marks the east wall.",
                         "exits": {
                             "west": "valley_road",
