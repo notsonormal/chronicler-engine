@@ -744,16 +744,6 @@ And the response body mentions "Invalid value for Allow changing the Room"
 And the Game's "Allow changing the Room" setting stays off
 ```
 
-#### Scenario 59: A Game stored before Allow changing the Room existed opens with it off
-
-```gherkin
-Given a database written before the Allow changing the Room column existed, with Games in it
-When the engine opens that database
-Then the engine opens it without an error
-And every opened Game's "Allow changing the Room" setting is off
-And GET /screen?parts=story-log for each Game shows its Room name as plain text with no Room button
-```
-
 ### Per-tab Game operations
 
 #### Scenario 60: Another tab can delete a Game even when it is the stored Initial Game

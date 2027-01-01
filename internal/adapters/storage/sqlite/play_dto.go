@@ -1,9 +1,6 @@
 package sqlite
 
 import (
-	"encoding/json"
-	"errors"
-
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -35,8 +32,6 @@ type storedSwipeState struct {
 	Objectives              storedObjectives           `json:"objectives"`
 	NarrationCount          int                        `json:"narration_count,omitempty"`
 	NudgeFirstShown         map[string]int             `json:"nudge_first_shown,omitempty"`
-	// Unconverted is what migration 8 could not read and left as it was.
-	Unconverted json.RawMessage `json:"objective_progress,omitempty"`
 }
 
 type storedAddedRoom struct {
@@ -149,9 +144,6 @@ func decodeSwipeState(raw string) (story.SwipeState, error) {
 	var st storedSwipeState
 	if err := decodeJSON(raw, &st); err != nil {
 		return story.SwipeState{}, err
-	}
-	if st.Unconverted != nil {
-		return story.SwipeState{}, errors.New("the stored Objective progress could not be converted")
 	}
 	out := story.SwipeState{
 		CurrentRoomID:     ident.RoomID(st.CurrentRoomID),

@@ -180,7 +180,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...O
 	if err != nil {
 		return nil, err
 	}
-	known := len(Migrations())
+	known := newestVersion()
 	ver, ok := peekUserVersion(abs)
 	if ok {
 		if err := checkVersion(ver, known, opts.Shipped); err != nil {
@@ -242,7 +242,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...O
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	to, err := applyMigrations(ctx, w, ver, opts.Shipped, log)
+	to, err := applyMigrations(ctx, w, ver)
 	if err != nil {
 		return fail(err)
 	}
@@ -308,7 +308,7 @@ func OpenReadOnly(ctx context.Context, path string, opts ports.Options, extra ..
 	if err != nil {
 		return nil, err
 	}
-	known := len(Migrations())
+	known := newestVersion()
 	if ver > known {
 		_ = r.Close()
 		return nil, tooNew(ver, known)
@@ -319,7 +319,7 @@ func OpenReadOnly(ctx context.Context, path string, opts ports.Options, extra ..
 	}
 	if ver < known {
 		_ = r.Close()
-		return nil, fmt.Errorf("database schema version %d is older than expected %d; start the server to migrate it", ver, known)
+		return nil, fmt.Errorf("database schema version %d is older than expected %d", ver, known)
 	}
 	st, err := assemble(ctx, nil, r, nil, opts, cfg, false)
 	if err != nil {

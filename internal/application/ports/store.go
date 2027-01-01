@@ -17,8 +17,9 @@ import (
 
 const DefaultLLMMessagesLimit = 50
 
-// Versions are numbered 1..N with no gaps. Never edit a shipped step: a database that already
-// ran it does not run it again.
+// A database at a Version skips every Migration up to and including it, so never edit one in
+// place: a schema change adds a Migration with a higher Version. A folded schema is one Migration
+// at the newest Version.
 type Migration struct {
 	Version int
 	Name    string
