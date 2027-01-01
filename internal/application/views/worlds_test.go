@@ -198,7 +198,6 @@ func TestWorldsSelectionKindIsFreeAndHexCodec(t *testing.T) {
 		}
 	}
 
-	// Unreserved ASCII boundary characters must stay literal; adjacent reserved bytes must percent-encode.
 	unreserved := views.WorldsSelection{Kind: views.SelectWorld, WorldKey: "AZaz09-_.~"}
 	if got, want := unreserved.Encode(), "world:AZaz09-_.~"; got != want {
 		t.Fatalf("Encode unreserved = %q, want %q", got, want)
@@ -211,7 +210,6 @@ func TestWorldsSelectionKindIsFreeAndHexCodec(t *testing.T) {
 		t.Fatalf("round-trip adjacent = (%+v, %q)", dec, prob)
 	}
 
-	// Lowercase and uppercase hex boundaries decode accurately.
 	dec, prob := views.ParseWorldsSelection([]string{"world:%30%39%61%66%41%46"})
 	if prob != "" || dec == nil || dec.WorldKey != "09afAF" {
 		t.Fatalf("lowercase/boundary hex decode = (%+v, %q)", dec, prob)

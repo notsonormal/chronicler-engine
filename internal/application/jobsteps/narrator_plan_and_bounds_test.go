@@ -118,7 +118,6 @@ func TestLoadedForCallRules(t *testing.T) {
 		},
 	}
 
-	// Impersonate scans action at last history ID.
 	loaded := loadedForCall(jobspec.CallImpersonate, narratorSpec{
 		impersonate: true, action: "amber", history: []prompt.HistoryMessage{{ID: 11}},
 	}, w, nil)
@@ -126,7 +125,6 @@ func TestLoadedForCallRules(t *testing.T) {
 		t.Fatalf("impersonate loaded = %+v, want action_lore at 11", loaded.Lore)
 	}
 
-	// Narration (non-retry) scans action at last history ID.
 	loaded = loadedForCall(jobspec.CallNarration, narratorSpec{
 		callKind: story.CallNarration, action: "amber", history: []prompt.HistoryMessage{{ID: 12}},
 	}, w, nil)
@@ -134,7 +132,6 @@ func TestLoadedForCallRules(t *testing.T) {
 		t.Fatalf("narration loaded = %+v, want action_lore at 12", loaded.Lore)
 	}
 
-	// Retry of narration with prior typed action must NOT re-scan action; it scans guide if present.
 	loaded = loadedForCall(jobspec.CallRetry, narratorSpec{
 		callKind: story.CallNarration, action: "amber", guide: "lantern",
 		history: []prompt.HistoryMessage{{ID: 13}},
@@ -143,7 +140,6 @@ func TestLoadedForCallRules(t *testing.T) {
 		t.Fatalf("retry with guide loaded = %+v, want only guide_lore at 13", loaded.Lore)
 	}
 
-	// Retry of narration with prior typed action and no guide scans nothing.
 	loaded = loadedForCall(jobspec.CallRetry, narratorSpec{
 		callKind: story.CallNarration, action: "amber",
 		history: []prompt.HistoryMessage{{ID: 13}},
@@ -152,7 +148,6 @@ func TestLoadedForCallRules(t *testing.T) {
 		t.Fatalf("retry without guide loaded = %+v, want empty", loaded.Lore)
 	}
 
-	// Guide action without spec.action scans guide.
 	loaded = loadedForCall(jobspec.CallNarration, narratorSpec{
 		callKind: story.CallNarration, guide: "lantern",
 		history: []prompt.HistoryMessage{{ID: 14}},
@@ -161,7 +156,6 @@ func TestLoadedForCallRules(t *testing.T) {
 		t.Fatalf("guide loaded = %+v, want guide_lore at 14", loaded.Lore)
 	}
 
-	// Blank scanText does not match anything.
 	loaded = loadedForCall(jobspec.CallNarration, narratorSpec{
 		callKind: story.CallNarration, guide: "   ",
 		history: []prompt.HistoryMessage{{ID: 15}},
@@ -175,7 +169,6 @@ func TestPlanNarratorEdgeCases(t *testing.T) {
 	t.Parallel()
 	startState := story.SwipeState{CurrentRoomID: "hall"}
 
-	// Out-of-bounds active swipe index returns error (does not panic on == len).
 	for _, idx := range []int{-1, 1} {
 		_, err := planNarrator(jobspec.Call{Kind: jobspec.CallNarration}, []story.Message{
 			{ID: 1, Kind: story.MessageOpeningNarration, ActiveSwipeIndex: idx, Swipes: []story.Swipe{{State: startState}}},
@@ -193,7 +186,6 @@ func TestPlanNarratorEdgeCases(t *testing.T) {
 		}}},
 	}
 
-	// CallEvent falls back to lastActive.EventRecord when State.EventRecord is nil, and errors when both nil.
 	spec, err := planNarrator(jobspec.Call{Kind: jobspec.CallEvent}, msgsWithEvent)
 	if err != nil || spec.eventDir != "toll" || spec.eventTrigger != "bell" {
 		t.Fatalf("CallEvent fallback spec=%+v err=%v", spec, err)
@@ -205,7 +197,6 @@ func TestPlanNarratorEdgeCases(t *testing.T) {
 		t.Fatal("CallEvent with no event record: expected error")
 	}
 
-	// CallRetry on MessageEventNarration without EventRecord errors cleanly.
 	_, err = planNarrator(jobspec.Call{Kind: jobspec.CallRetry}, []story.Message{
 		{ID: 1, Kind: story.MessageOpeningNarration, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Text: "open", State: startState}}},
 		{ID: 2, Kind: story.MessageEventNarration, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Text: "ev", State: startState}}},
@@ -214,7 +205,6 @@ func TestPlanNarratorEdgeCases(t *testing.T) {
 		t.Fatal("CallRetry on event without EventRecord: expected error")
 	}
 
-	// CallRetry on MessageNarration following MessageTypedInput keeps previousInput in spec.action.
 	spec, err = planNarrator(jobspec.Call{Kind: jobspec.CallRetry}, []story.Message{
 		{ID: 1, Kind: story.MessageOpeningNarration, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Text: "open", State: startState}}},
 		{ID: 2, Kind: story.MessageTypedInput, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Text: "knock", State: startState}}},
@@ -224,7 +214,6 @@ func TestPlanNarratorEdgeCases(t *testing.T) {
 		t.Fatalf("CallRetry(narration) spec=%+v err=%v", spec, err)
 	}
 
-	// CallDraft sets impersonate true only for MessageImpersonateInput.
 	impMsgs := []story.Message{
 		{ID: 1, Kind: story.MessageOpeningNarration, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Text: "open", State: startState}}},
 		{ID: 2, Kind: story.MessageImpersonateInput, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Text: "say hi", State: startState}}},

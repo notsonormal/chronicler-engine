@@ -934,7 +934,6 @@ func TestAddEventManualTriggerLoadsAndNoopSaveSwipeState(t *testing.T) {
 		t.Fatalf("vault_lore not loaded by manual AddEvent: %+v", st.LoadedEntries.Lore)
 	}
 
-	// Non-matching AddEvent with pre-existing lore does not call SaveSwipeState redundantly.
 	storetest.WantOK(t, "AddEvent(noop)", newSteps(env, &faultStore{
 		Store: env.store, failMethod: "SaveSwipeState", err: errors.New("unexpected SaveSwipeState"),
 	}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {

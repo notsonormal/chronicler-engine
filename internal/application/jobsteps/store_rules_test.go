@@ -1546,14 +1546,12 @@ func TestStoreAdapterReadCheckActiveRoomAndStoryHasText(t *testing.T) {
 	ctx := t.Context()
 	env := newBridgeEnv(t, nil)
 
-	// StoryHasText ignores out-of-range ActiveSwipeIndex without panicking.
 	has, err := newSteps(env, &faultStore{Store: env.store, badSwipe: true}, env.clock, nil).Store().StoryHasText(ctx, env.gameID)
 	storetest.WantOK(t, "StoryHasText(badSwipe)", err)
 	if has {
 		t.Fatal("StoryHasText with out-of-range swipe = true, want false")
 	}
 
-	// Read covers RecordStory, RecordDock, RecordSettings, RecordPersona, RecordPreset (ok + err).
 	for _, rec := range []jobspec.Record{
 		jobspec.RecordStory, jobspec.RecordDock, jobspec.RecordSettings,
 		jobspec.RecordPersona, jobspec.RecordPreset, jobspec.RecordStartState,
@@ -1579,7 +1577,6 @@ func TestStoreAdapterReadCheckActiveRoomAndStoryHasText(t *testing.T) {
 	checkReadErr("RecordPreset(game)", "Game", jobspec.RecordPreset, jobspec.RecordGame)
 	checkReadErr("RecordPreset(preset)", "Preset", jobspec.RecordPreset, jobspec.Record("preset sys-default"))
 
-	// CheckActiveRoom with nil worldSnap checks Game and LoadWorld errors.
 	if err := newSteps(env, &faultStore{Store: env.store, failMethod: "Game", err: boom}, env.clock, nil).Store().CheckActiveRoom(ctx, env.gameID, nil); err == nil {
 		t.Fatal("CheckActiveRoom(gameErr) = nil, want error")
 	}
@@ -1627,7 +1624,6 @@ func TestSaveTextGuideInputAndBaseCount(t *testing.T) {
 		Key: "silver_ring", Name: "Silver Ring", Text: "A ring.", Mode: world.LoadKeyed, Keys: []string{"silver"},
 	})
 
-	// KindInput + KindNarration with meta.Guide/meta.Impersonate: KindInput does not scan Guide/Impersonate.
 	var inputID ident.MessageID
 	storetest.WantOK(t, "SaveText(input+narr)", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		ids, err := tx.SaveText(ctx, env.gameID, jobspec.WriteMeta{Guide: "silver", Impersonate: "silver"}, nil, &w,
@@ -1647,7 +1643,6 @@ func TestSaveTextGuideInputAndBaseCount(t *testing.T) {
 		}
 	}
 
-	// When state already has loaded lore and SaveText matches no new lore, SaveSwipeState is not called.
 	storetest.WantOK(t, "SaveText(no new lore)", newSteps(env, &faultStore{
 		Store: env.store, failMethod: "SaveSwipeState", err: errors.New("unexpected SaveSwipeState"),
 	}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -1705,7 +1700,6 @@ func TestSaveMemoryHistoryCutBoundariesAndEmptyGuards(t *testing.T) {
 	swipeIdx := activeSwipeIndex(t, env)
 	target := &jobspec.MemoryTarget{Message: m5, SwipeIndex: swipeIdx}
 
-	// Without CardChanges or HistoryCuts, neither SaveCardChanges nor HistoryCuts is invoked.
 	for _, method := range []string{"SaveCardChanges", "HistoryCuts"} {
 		storetest.WantOK(t, "SaveMemory("+method+" guard)", newSteps(env, &faultStore{
 			Store: env.store, failMethod: method, err: errors.New("unexpected " + method),
@@ -1717,7 +1711,6 @@ func TestSaveMemoryHistoryCutBoundariesAndEmptyGuards(t *testing.T) {
 		}))
 	}
 
-	// Save initial cut [m2, m3].
 	storetest.WantOK(t, "SaveMemory(cut [m2,m3])", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.SaveMemory(ctx, env.gameID, jobspec.MemoryChunk{
 			LandAt:      target,
@@ -1726,7 +1719,6 @@ func TestSaveMemoryHistoryCutBoundariesAndEmptyGuards(t *testing.T) {
 		})
 	}))
 
-	// Touching cuts [m3, m4] and [env.msgID, m2] overlap [m2, m3] and are dropped without saving new cuts.
 	storetest.WantOK(t, "SaveMemory(all overlap)", newSteps(env, &faultStore{
 		Store: env.store, failMethod: "SaveHistoryCuts", err: errors.New("unexpected SaveHistoryCuts"),
 	}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -1745,7 +1737,6 @@ func TestSaveMemoryHistoryCutBoundariesAndEmptyGuards(t *testing.T) {
 		t.Fatalf("HistoryCuts after overlap = %+v, want only [m2,m3]", cuts)
 	}
 
-	// Disjoint cut [m4, m5] is saved alongside [m2, m3].
 	storetest.WantOK(t, "SaveMemory(disjoint [m4,m5])", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.SaveMemory(ctx, env.gameID, jobspec.MemoryChunk{
 			LandAt:      target,

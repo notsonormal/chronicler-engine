@@ -205,7 +205,6 @@ func TestGameFileExportImportRoundTripAndCardPersonaRemap(t *testing.T) {
 		return tx.SetDock(story.Dock{Offered: []string{"Unlock door"}})
 	}))
 
-	// Wrap store to also cover skipping non-swipe-owned CardChange during Export.
 	oneMsg := ident.MessageID(2)
 	exportSvc := games.New(&gameFileStoreStub{
 		Store: srcStore,
@@ -230,7 +229,6 @@ func TestGameFileExportImportRoundTripAndCardPersonaRemap(t *testing.T) {
 		t.Fatalf("Filename = %q, want rich_journey.zip", exported.Filename)
 	}
 
-	// Inject legacy non-empty TargetID/PartnerID on CardPersona changes to verify import clears them.
 	codec := datafiles.GameFileCodec{}
 	gf, err := codec.DecodeGameFile(exported.Data)
 	storetest.WantOK(t, "DecodeGameFile", err)
@@ -409,7 +407,6 @@ func TestGameImportConflictResolution(t *testing.T) {
 		t.Parallel()
 		svc, store := newGameFileService(t, nil)
 
-		// Existing world-scoped persona "cellar_p" in another world must not be reused as a free persona even with matching CardSheet.
 		cellarPer := world.Persona{
 			Key: "cellar_p", WorldKey: "cellar",
 			CardSheet: world.CardSheet{Name: "Cellar Hero", Description: "Exact match"},
@@ -435,7 +432,6 @@ func TestGameImportConflictResolution(t *testing.T) {
 			t.Fatalf("expected copied free persona name to change from Cellar Hero, got %q", p1.Name)
 		}
 
-		// New key with name matching existing free persona "zed" (case/space variant) gets renamed.
 		rawNameCollision := makeSampleGameFile(ctx, t, func(gf *games.GameFile) {
 			gf.FreePersona = &world.Persona{
 				Key:       "brand_new_free",
@@ -453,8 +449,6 @@ func TestGameImportConflictResolution(t *testing.T) {
 			t.Fatalf("expected free persona name collision to rename, got %q", p2.Name)
 		}
 
-		// Batch persona key collision: world copy renames "amy" -> "amy_2" (batchPersonaUsed),
-		// and free persona key "amy_2" skips "amy_2" (batch) -> "amy_2_2".
 		rawBatch := makeSampleGameFile(ctx, t, func(gf *games.GameFile) {
 			gf.World.World.Description = "Tower Changed"
 			gf.FreePersona = &world.Persona{
@@ -488,8 +482,6 @@ func TestGameImportConflictResolution(t *testing.T) {
 			AllowedModes: []world.NarratorMode{world.ModeNovel},
 		}))
 
-		// Preset "p" collides -> "p_2", and preset "p_2" in the same batch must not collide with "p_2".
-		// Preset "q" collides with both "q" and "q_2" -> "q_3".
 		raw := makeSampleGameFile(ctx, t, func(gf *games.GameFile) {
 			gf.Presets = []preset.Preset{
 				{ID: "p", Name: "Import P", Type: preset.System, Instructions: "new p", AllowedModes: []world.NarratorMode{world.ModeNovel}},

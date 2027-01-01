@@ -821,7 +821,6 @@ func TestBrowserStorageMinimalEmptyRoundTripAndNormalization(t *testing.T) {
 		t.Fatalf("minimal game mismatch:\ngot:  %#v\nwant: %#v", decMinGame, minimalGame)
 	}
 
-	// Memory with FirstMessageID/LastMessageID=0 and empty JSON arrays for took_part/others.
 	memGame := minimalGame
 	memGame.Memories = []story.MemoryEntry{{
 		ID: 1, OwningMessageID: 1, OwningSwipeIndex: 0,
@@ -1179,7 +1178,6 @@ func TestBrowserStorageStateValidationRejectsMalformedInputs(t *testing.T) {
 		})
 	}
 
-	// JSON-only settings flag mismatches that cannot be constructed via EncodeBrowserStorageState.
 	hasSettingsMissingObj := []byte(`{"schema_version":1,"has_active":false,"seqs":{},"has_settings":true}`)
 	_, err := datafiles.DecodeBrowserStorageState(hasSettingsMissingObj, 0)
 	assertInvalidSave(t, err, "missing settings when has_settings is true")
@@ -1457,7 +1455,6 @@ func TestBrowserStorageGameValidationRejectsMalformedInputs(t *testing.T) {
 		})
 	}
 
-	// Raw JSON timestamp rejections (non-RFC3339 strings).
 	fullGame := minimalBrowserStorageGame()
 	fullGame.Chats = map[datafiles.BrowserStorageChatKey]story.RewriteChat{
 		{MessageID: 1, SwipeIndex: 0}: {

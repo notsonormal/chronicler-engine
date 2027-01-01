@@ -303,9 +303,6 @@ func TestSteeringMatchesPlacePreCutLoreOnlyForGuideAndImpersonateAction(t *testi
 func TestLoadedEntriesAtCutBoundaryAndAlwaysOnEntries(t *testing.T) {
 	t.Parallel()
 	n := loreSample()
-	// Message 3 is firstKept; vault is loaded at 3, mentioned in opening (msg 1),
-	// and not mentioned in msg 3 or 4. Always-on entries in LoadedEntries must not
-	// render in <LoadedLore>.
 	n.History = []prompt.HistoryMessage{
 		{ID: 1, Role: ports.RoleAssistant, Text: "The vault and charter open the night."},
 		{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("stride ", 260)},
@@ -414,7 +411,6 @@ func TestPartnerVisibilityAcrossPerKeptAndPostCutBlocks(t *testing.T) {
 			t.Fatalf("expected perKept Maren card to show post-cut Katryn relationship:\n%s", all.String())
 		}
 
-		// Now put Maren before the cut too, matched via StoryMemory, so both are in post-cut <LoadedLore>.
 		n.History[3].Text = "Look around the empty room."
 		n.LoadedEntries.Characters["maren"] = 2
 		n.MemoryEntries = []story.MemoryEntry{
@@ -503,11 +499,9 @@ func TestExtraPartnerDeltaTokensAccountsForCandidateRelationshipsInMemoryBudget(
 		}
 	}
 
-	// Compare MemoryUsed with the identical Katryn MemoryEntry when only the Katryn
-	// relationships on Maren/Doran/Lyra are present vs removed.
 	withPartner := makeWorld()
 	withoutPartner := makeWorld()
-	withoutPartner.World.Characters[2].Relationships = withoutPartner.World.Characters[2].Relationships[:1] // keep only julian (WithPersona)
+	withoutPartner.World.Characters[2].Relationships = withoutPartner.World.Characters[2].Relationships[:1]
 	withoutPartner.World.Characters[3].Relationships = nil
 	withoutPartner.World.Characters[4].Relationships = nil
 
@@ -521,8 +515,6 @@ func TestExtraPartnerDeltaTokensAccountsForCandidateRelationshipsInMemoryBudget(
 			len(inspWith.Built.DroppedMemoryEntries), len(inspWithout.Built.DroppedMemoryEntries))
 	}
 
-	// Derive the expected partner delta from the actual rendered per-kept <LoadedLore> blocks
-	// in Built.Parts, independently of extraPartnerDeltaTokens (inspWith.MemoryUsed).
 	addedBlockRunes := func(parts []prompt.Part) []int {
 		var blocks []int
 		inAdded := false
@@ -565,7 +557,6 @@ func TestExtraPartnerDeltaTokensAccountsForCandidateRelationshipsInMemoryBudget(
 			inspWith.MemoryUsed, baseline, expectedDelta, target)
 	}
 
-	// Derive tight budgets from the baseline plus expected partner delta (MemorySpace == MaxHistory / 2).
 	exactBudget := prompt.Budget{MaxContext: 4096, MaxHistory: target * 2, MaxOutput: 512}
 	exactRes := prompt.ReserveCut(withPartner, exactBudget)
 	exactInsp := prompt.InspectWithCut(withPartner, exactBudget, exactRes)
@@ -583,7 +574,6 @@ func TestExtraPartnerDeltaTokensAccountsForCandidateRelationshipsInMemoryBudget(
 		t.Fatalf("AssembleWithCut at tight boundary must not overflow: %v", err)
 	}
 
-	// Baseline without the Katryn relationships still fits comfortably in the tight MemorySpace.
 	tightNoRelRes := prompt.ReserveCut(withoutPartner, tightBudget)
 	tightNoRelInsp := prompt.InspectWithCut(withoutPartner, tightBudget, tightNoRelRes)
 	if len(tightNoRelInsp.Built.DroppedMemoryEntries) != 0 {

@@ -123,13 +123,13 @@ func TestInspectWithCutReportsHistoryUsedCardPartnersAndSystemOverflowBoundary(t
 		n.Preset.Role = strings.Repeat("Follow the scene rules carefully. ", 25)
 		probe := prompt.ReserveCut(n, roomy)
 		probeInsp := prompt.InspectWithCut(n, roomy, probe)
-		// Query the exported ResponseTokens overflow guard to get the exact system reserve (safety margin + min input budget).
 		_, probeErr := (prompt.Budget{MaxContext: 1200, MaxOutput: 1}).ResponseTokens(1200, 0)
 		var oe *prompt.OverflowError
 		if !errors.As(probeErr, &oe) {
 			t.Fatalf("expected OverflowError, got %v", probeErr)
 		}
-		threshold := probeInsp.SystemTokens + (1200 - oe.Max)
+		systemReserve := 1200 - oe.Max
+		threshold := probeInsp.SystemTokens + systemReserve
 
 		atBoundary := prompt.Budget{MaxContext: threshold, MaxHistory: 1000, MaxOutput: 100}
 		inspAt := prompt.InspectWithCut(n, atBoundary, prompt.ReserveCut(n, atBoundary))

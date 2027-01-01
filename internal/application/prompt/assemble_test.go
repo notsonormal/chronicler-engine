@@ -434,15 +434,12 @@ func TestLowerBoundKeptFromHandlesEmptyHistoryCardChangesAndMaxHistoryInversion(
 	t.Run("max history clamp hysteresis inversion returns smaller cut2 bound", func(t *testing.T) {
 		t.Parallel()
 		n := sample()
-		// Token counts per message: [200, 350, 120] (each = runes/4 + 4 overhead).
 		n.History = []prompt.HistoryMessage{
 			{ID: 1, Role: ports.RoleAssistant, Runes: (200 - 4) * 4},
 			{ID: 2, Role: ports.RoleUser, Runes: (350 - 4) * 4},
 			{ID: 3, Role: ports.RoleAssistant, Runes: (120 - 4) * 4},
 		}
-		// Probe unreserved HistorySpace at MaxContext=2048, MaxOutput=512, then pad World.Description
-		// directly so unreservedSpace == 800 when MaxHistory=2048. With MaxHistory=600:
-		// cut1(600, keep=450) = 2, reserve=300, cut2(min(800-300,600)=500, keep=375) = 1.
+		// unreservedSpace=800 with MaxHistory=600 yields cut1(600, keep=450)=2, reserve=300, cut2(500, keep=375)=1.
 		probeBudget := prompt.Budget{MaxContext: 2048, MaxHistory: 2048, MaxOutput: 512}
 		short := n
 		short.History = n.History[2:]
@@ -465,8 +462,6 @@ func TestLowerBoundKeptFromHandlesEmptyHistoryCardChangesAndMaxHistoryInversion(
 
 func TestFixedTokensBoundaryTriggersCut(t *testing.T) {
 	t.Parallel()
-	// Fixed budget where sample() with these two messages fits without StartPremise/AuthorsNote/Nudges,
-	// and adding any of those layers pushes fixedTokens over the budget and triggers a cut.
 	budget := prompt.Budget{MaxContext: 2048, MaxHistory: 2048, MaxOutput: 512}
 	base := func() prompt.Narration {
 		n := sample()
@@ -512,8 +507,6 @@ func TestCutWithReserveDropUntilFitsAndMemoryBoundaries(t *testing.T) {
 				{Key: "vault", Name: "Vault", Text: strings.Repeat("Deep stone vault. ", 120), Mode: world.LoadKeyed, Keys: []string{"vault"}},
 			},
 		}
-		// CutHistory will keep both messages because MaxHistory is large,
-		// but the perKept loaded lore on msg 1 pushes the prompt right onto InputLimit (> 512 floor).
 		n.History = []prompt.HistoryMessage{
 			{ID: 1, Role: ports.RoleAssistant, Text: "Look closely."},
 			{ID: 2, Role: ports.RoleUser, Text: "Step forward."},
@@ -521,7 +514,6 @@ func TestCutWithReserveDropUntilFitsAndMemoryBoundaries(t *testing.T) {
 		n.LoadedEntries = story.LoadedEntries{
 			Lore: map[ident.LoreKey]ident.MessageID{"vault": 1},
 		}
-		// Measure prompt tokens at KeptFrom=0 with roomy budget, then align InputLimit == PromptTokens.
 		roomyRes := prompt.ReserveCut(n, roomy)
 		roomyInsp := prompt.InspectWithCut(n, roomy, roomyRes)
 		base := prompt.Budget{MaxContext: 4096, MaxHistory: 4096, MaxOutput: 100}
@@ -538,7 +530,6 @@ func TestCutWithReserveDropUntilFitsAndMemoryBoundaries(t *testing.T) {
 			t.Fatalf("AssembleWithCut at exact InputLimit: %v", err)
 		}
 
-		// 1 token tighter: msg 1 + vault lore no longer fits, so DropUntilFits must drop msg 1.
 		tightBudget := prompt.Budget{MaxContext: exactBudget.MaxContext - 1, MaxHistory: 4096, MaxOutput: 100}
 		resTight := prompt.ReserveCut(n, tightBudget)
 		if resTight.Cut().KeptFrom() != 1 {
@@ -561,8 +552,6 @@ func TestCutWithReserveDropUntilFitsAndMemoryBoundaries(t *testing.T) {
 		n.MemoryEntries = []story.MemoryEntry{
 			{ID: 1, FirstMessageID: 1, LastMessageID: 2, StoryTime: "Day 1", Place: "Roof", WhatHappened: strings.Repeat("Long memory detail. ", 25)},
 		}
-		// Large MaxHistory makes reserve large (~HistorySpace/2), while InputLimit leaves roomTokens=20 (< MemoryEntry)
-		// so reserve.AtMost(roomTokens) clamps MemorySpace and drops the memory entry instead of overflowing.
 		nNoMem := n
 		nNoMem.MemoryEntries = nil
 		base := prompt.Budget{MaxContext: 4096, MaxHistory: 400, MaxOutput: 200}
@@ -592,7 +581,6 @@ func TestCutWithReserveDropUntilFitsAndMemoryBoundaries(t *testing.T) {
 		n.MemoryEntries = []story.MemoryEntry{
 			{ID: 1, FirstMessageID: 1, LastMessageID: 2, StoryTime: "Dusk", Place: "Roof", WhatHappened: "Short."},
 		}
-		// Roomy memory: 0 dropped entries -> DroppedMemoryEntries must be nil.
 		fitBudget := prompt.Budget{MaxContext: 4096, MaxHistory: 300, MaxOutput: 256}
 		fitRes := prompt.ReserveCut(n, fitBudget)
 		if fitRes.Cut().KeptFrom() == 0 {
@@ -606,7 +594,6 @@ func TestCutWithReserveDropUntilFitsAndMemoryBoundaries(t *testing.T) {
 			t.Fatalf("expected nil DroppedMemoryEntries when 0 dropped, got %#v", fitBuilt.DroppedMemoryEntries)
 		}
 
-		// Zero MemorySpace (MaxHistory=0): shown entries must be returned in DroppedMemoryEntries.
 		zeroMemBudget := prompt.Budget{MaxContext: 4096, MaxHistory: 0, MaxOutput: 256}
 		zeroRes := prompt.ReserveCut(n, zeroMemBudget)
 		if zeroRes.Cut().KeptFrom() == 0 {
@@ -632,7 +619,6 @@ func TestCutWithReserveDropUntilFitsAndMemoryBoundaries(t *testing.T) {
 		n.LoadedEntries = story.LoadedEntries{
 			Characters: map[ident.CharacterID]ident.MessageID{"katryn": 2},
 		}
-		// MemoryEntry starts at ID 3 == firstKept; must NOT count as shown before cut.
 		n.MemoryEntries = []story.MemoryEntry{
 			{ID: 1, FirstMessageID: 3, LastMessageID: 3, StoryTime: "Dusk", Place: "Alley", TookPart: []string{"Katryn"}, WhatHappened: "Katryn arrived."},
 		}
@@ -681,7 +667,6 @@ func TestDroppedByCutTracksLoreCharactersAndMemoryCaps(t *testing.T) {
 		newMem := []story.MemoryEntry{
 			{FirstMessageID: 1, LastMessageID: 3, StoryTime: "Evening", Place: "River", TookPart: []string{"Katryn"}, WhatHappened: "Katryn walked by the river."},
 		}
-		// Cipher (at ID 1) and Vault (at ID 2) drop; Katryn stays via MemoryEntry; Seal stays via kept Message 4.
 		lore, chars := prompt.DroppedByCut(n, budget, 1, 3, newMem)
 		if !slices.Equal(lore, []ident.LoreKey{"cipher", "vault"}) {
 			t.Fatalf("dropped lore = %v, want [cipher vault]", lore)
@@ -753,13 +738,11 @@ func TestDroppedByCutTracksLoreCharactersAndMemoryCaps(t *testing.T) {
 			t.Fatalf("expected Katryn kept when huge CardChange is at ID 1, dropped=%v", chars)
 		}
 
-		// Capped by HistorySpace / 2: MaxHistory = 80 -> reserve = 40 < MemoryEntry+Opening (~70).
 		_, chars = prompt.DroppedByCut(n, prompt.Budget{MaxContext: 4096, MaxHistory: 80, MaxOutput: 512}, 2, 2, mem)
 		if !slices.Equal(chars, []ident.CharacterID{"katryn"}) {
 			t.Fatalf("expected Katryn dropped when HistorySpace/2 < memory entry, got %v", chars)
 		}
 
-		// Capped by roomTokens above the InputLimit floor: leave 20 tokens for memory.
 		nRoom := n
 		nRoom.History = []prompt.HistoryMessage{
 			{ID: 1, Role: ports.RoleAssistant, Text: "Opening."},
@@ -825,7 +808,6 @@ func TestEventNarrationDeduplicationAndEmptyKeptHistory(t *testing.T) {
 	t.Run("event character merges into existing perKept LoadedLore block", func(t *testing.T) {
 		t.Parallel()
 		n := loreSample()
-		// Add a relationship on katryn -> bob? Or check that only one <LoadedLore> wraps both bob and vault.
 		n.World.Characters = append(n.World.Characters, world.Character{
 			ID: "bob",
 			CardSheet: world.CardSheet{

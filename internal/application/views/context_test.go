@@ -575,7 +575,6 @@ func TestContextSlicesAndWindowOverflowBoundaries(t *testing.T) {
 		}
 	})
 
-	// Build texts whose EstimateTokens match exact target values (4 runes/token).
 	tokText := func(tokens int) string {
 		if tokens <= 0 {
 			return ""

@@ -236,8 +236,6 @@ func TestPlanWindowedCutsEdgeCasesAndBackfill(t *testing.T) {
 	t.Run("stale outline TextRunes triggers EnsureRowsFrom backfill and propagates backfill error", func(t *testing.T) {
 		t.Parallel()
 		e, in, sysPreset, conn := seedLongStory(t, 10)
-		// Inflate TextRunes in the outline so LowerBoundKeptFrom over-cuts past the true cut point,
-		// then loading real shorter messages yields earliestKept < WindowStart.
 		for i := 1; i < len(in.Outline); i++ {
 			in.Outline[i].TextRunes = 600
 		}
@@ -258,7 +256,6 @@ func TestPlanWindowedCutsEdgeCasesAndBackfill(t *testing.T) {
 			t.Fatalf("backfilled row[%d] text mismatch: row=%q result=%q", earliest, plan.Rows[earliest].Text, plan.Results[0].Narration.History[earliest].Text)
 		}
 
-		// Verify error on the EnsureRowsFrom StoryWindow backfill call (bounded by BeforeID) is returned.
 		wantErr := errors.New("backfill failed")
 		errSpy := &spyWindowStore{
 			Store: e.store,
