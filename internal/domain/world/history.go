@@ -40,7 +40,7 @@ func Diff(have, want Contents) Patch {
 		Triggers:   differing(a.Triggers, b.Triggers, cloneEach[Trigger]),
 		Lorebook:   differing(a.Lorebook, b.Lorebook, Lorebook.Clone),
 		Objectives: differing(a.Objectives, b.Objectives, cloneEach[Objective]),
-		Details:    differing(detailsOf(a), detailsOf(b), WorldMeta.Clone),
+		Details:    differing(detailsOf(a), detailsOf(b), func(m WorldMeta) WorldMeta { return detailsOf(World{WorldMeta: m.Clone()}) }),
 		Characters: cardPatch(have.Characters, want.Characters),
 		Personas:   cardPatch(have.Personas, want.Personas),
 	}
