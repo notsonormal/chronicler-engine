@@ -502,15 +502,20 @@ func TestNewGameFormEscapesFittingWorldKeysInDataWorlds(t *testing.T) {
 	}
 }
 
-func TestEveryImplementedPartHasAPartNameInTheSpecAndAnOutput(t *testing.T) {
+func TestKnownPartsRecognizesEveryPartAndRejectsUnknown(t *testing.T) {
 	t.Parallel()
-	spec, err := os.ReadFile("../../../../docs/specs/screen.md")
-	if err != nil {
-		t.Fatal(err)
+	if len(render.KnownParts) == 0 {
+		t.Fatal("render.KnownParts is empty")
 	}
-	named := specPartNames(string(spec))
-	if !slices.Equal(named, render.KnownParts) {
-		t.Fatalf("spec parts %v\nrender parts %v", named, render.KnownParts)
+	seen := map[string]bool{}
+	for _, part := range render.KnownParts {
+		if seen[part] {
+			t.Errorf("duplicate part %q", part)
+		}
+		seen[part] = true
+		if !render.IsKnownPart(part) {
+			t.Errorf("IsKnownPart(%q) = false", part)
+		}
 	}
 	if render.IsKnownPart("nonsense") {
 		t.Error("an unknown name is known")

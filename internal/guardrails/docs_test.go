@@ -1,6 +1,7 @@
 package guardrails_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -152,5 +153,102 @@ func TestTheDocFilesLeaveOutLocalAndPrivateFiles(t *testing.T) {
 	routed, err := repo.RouteDocs()
 	if err != nil || len(routed) != 1 || routed["docs/b.md"] == "" {
 		t.Fatal(routed, err)
+	}
+}
+
+func TestTheDocsNameOnlyRoutesOfTheServer(t *testing.T) {
+	t.Parallel()
+	repo, err := guardrails.FindRepo()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := repo.RouteDocs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("no docs found: the check would read nothing")
+	}
+	routes, err := repo.ServerRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fail(t, guardrails.CheckDocRoutes(files, routes))
+}
+
+func TestExtractRoutesParsesStaticServerAndBrowserStorageAndRejectsUnknownShapes(t *testing.T) {
+	t.Parallel()
+	valid := map[string][]byte{
+		"internal/adapters/http/server/static.go": []byte(`package server
+import "net/http"
+func (a *assetServer) routes() []routeEntry {
+	return []routeEntry{{RouteInfo: RouteInfo{Method: http.MethodGet, Pattern: "/health"}}}
+}
+`),
+		"internal/adapters/http/server/routes.go": []byte(`package server
+func (s *server) routeTable() []routeEntry {
+	gameRoute := func(m, p string) routeEntry { return routeEntry{} }
+	globalFunc := func(m, p string) routeEntry { return routeEntry{} }
+	dialogFunc := func(m, p string) routeEntry { return routeEntry{} }
+	routes := append([]routeEntry{}, s.assets.routes()...)
+	routes = append(routes, gameRoute("POST", "/action"), globalFunc("GET", "/screen"), dialogFunc("POST", "/games"))
+	if !s.DemoMode {
+		routes = append(routes, gameRoute("GET", "/debug/is_busy"))
+	}
+	return routes
+}
+`),
+		"internal/adapters/http/browserstorage/browserstorage.go": []byte(`package browserstorage
+import "net/http"
+func (h *handler) routeTable() []routeEntry {
+	return []routeEntry{{Route: Route{Method: http.MethodPost, Pattern: "/browser-storage/restore"}}}
+}
+`),
+	}
+	got, err := guardrails.ExtractRoutes(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"GET /health", "POST /action", "GET /screen", "POST /games", "GET /debug/is_busy", "POST /browser-storage/restore"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("ExtractRoutes = %v, want %v", got, want)
+	}
+
+	bad := maps.Clone(valid)
+	bad["internal/adapters/http/server/routes.go"] = []byte(`package server
+func (s *server) routeTable() []routeEntry {
+	routes := append([]routeEntry{}, s.assets.routes()...)
+	routes = append(routes, dynamicRoute())
+	return routes
+}
+`)
+	if _, err := guardrails.ExtractRoutes(bad); err == nil {
+		t.Fatal("expected ExtractRoutes to reject unrecognized route helper")
+	}
+
+	badIf := maps.Clone(valid)
+	badIf["internal/adapters/http/server/routes.go"] = []byte(`package server
+func (s *server) routeTable() []routeEntry {
+	globalFunc := func(m, p string) routeEntry { return routeEntry{} }
+	routes := append([]routeEntry{}, s.assets.routes()...)
+	if s.DemoMode {
+		routes = append(routes, globalFunc("GET", "/demo-only"))
+	}
+	return routes
+}
+`)
+	if _, err := guardrails.ExtractRoutes(badIf); err == nil {
+		t.Fatal("expected ExtractRoutes to reject if s.DemoMode branch")
+	}
+
+	badInit := maps.Clone(valid)
+	badInit["internal/adapters/http/server/routes.go"] = []byte(`package server
+func (s *server) routeTable() []routeEntry {
+	routes := append([]routeEntry{{}}, s.assets.routes()...)
+	return routes
+}
+`)
+	if _, err := guardrails.ExtractRoutes(badInit); err == nil {
+		t.Fatal("expected ExtractRoutes to reject non-empty slice literal in routes initialization")
 	}
 }

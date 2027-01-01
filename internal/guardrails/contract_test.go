@@ -541,3 +541,42 @@ func (s *server) save(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("expected unsupported hx-include selector error, got:\n%s", gotBroken)
 	}
 }
+
+func TestScreenPartsMatchAssetsAndSpec(t *testing.T) {
+	t.Parallel()
+	repo, err := guardrails.FindRepo()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const partsRel = "internal/adapters/http/render/parts.go"
+	knownParts, err := guardrails.KnownPartsFromGo(partsRel, readRepoFile(t, repo.Root, partsRel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexHTML := string(readRepoFile(t, repo.Root, "assets/index.html"))
+	screenSpec := string(readRepoFile(t, repo.Root, "docs/specs/screen.md"))
+	jsFiles := readDirStrings(t, repo.Root, "assets", ".js")
+	fail(t, guardrails.CheckScreenPartParity(knownParts, indexHTML, jsFiles, screenSpec))
+}
+
+func TestCheckScreenPartParityRejectsDriftAndBadGoSource(t *testing.T) {
+	t.Parallel()
+	if _, err := guardrails.KnownPartsFromGo("parts.go", []byte("package render\nvar Other = 1\n")); err == nil {
+		t.Fatal("expected error when KnownParts is missing")
+	}
+	if _, err := guardrails.KnownPartsFromGo("parts.go", []byte("package render\nvar KnownParts = []string{x}\n")); err == nil {
+		t.Fatal("expected error when KnownParts has non-literal element")
+	}
+	parts, err := guardrails.KnownPartsFromGo("parts.go", []byte("package render\nvar KnownParts = []string{\"b\", \"a\"}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanSpec := "And the part names are:\n| b |\n| a |\n"
+	if probs := guardrails.CheckScreenPartParity(parts, `<div data-part="a"></div><div data-part="b"></div>`, map[string]string{"assets/a.js": `q('[data-part="a"]')`}, cleanSpec); len(probs) != 0 {
+		t.Fatalf("clean inputs failed: %v", probs)
+	}
+	probs := guardrails.CheckScreenPartParity(parts, `<div data-part="a"></div>`, map[string]string{"assets/a.js": `q('[data-part="unknown"]')`}, "And the part names are:\n| a |\n| b |\n")
+	if len(probs) != 3 {
+		t.Fatalf("expected 3 drift problems (html, js, spec order), got %d: %v", len(probs), probs)
+	}
+}
