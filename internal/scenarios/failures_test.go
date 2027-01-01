@@ -541,6 +541,6 @@ func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 	}
 }
 
-var needsNoRead = regexp.MustCompile(`^/$|^/fragment/(worlds/new|worlds/import|games/import|connections/new|settings/prompt-storage/enable|prompt-presets/new\?type=\w+)$`)
+var needsNoRead = regexp.MustCompile(`^/$|^/fragment/(worlds/import|games/import|connections/new|settings/prompt-storage/enable|prompt-presets/new\?type=\w+)$`)
 
 var tellsInside = regexp.MustCompile(`parts=context$|^/connections/[^/]+/test$`)

@@ -8,7 +8,8 @@ import (
 
 type worldOption struct {
 	views.WorldChoice
-	SettingsJSON string
+	SettingsJSON     string
+	ModeDefaultsJSON string
 }
 
 type personaOption struct {
@@ -23,9 +24,8 @@ type personaPickerData struct {
 
 type newGameData struct {
 	views.NewGameForm
-	Worlds           []worldOption
-	Personas         personaPickerData
-	ModeDefaultsJSON string
+	Worlds   []worldOption
+	Personas personaPickerData
 }
 
 // settingsFields are the names that the form sends and the dialog script reads back from
@@ -111,13 +111,12 @@ func (r *Renderer) NewGameForm(f views.NewGameForm) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		data.Worlds = append(data.Worlds, worldOption{WorldChoice: w, SettingsJSON: string(raw)})
+		modesJSON, err := marshalModeDefaults(w.ModeDefaults)
+		if err != nil {
+			return "", err
+		}
+		data.Worlds = append(data.Worlds, worldOption{WorldChoice: w, SettingsJSON: string(raw), ModeDefaultsJSON: modesJSON})
 	}
-	modesJSON, err := marshalModeDefaults(f.ModeDefaults)
-	if err != nil {
-		return "", err
-	}
-	data.ModeDefaultsJSON = modesJSON
 	return r.run("new-game-form", data)
 }
 

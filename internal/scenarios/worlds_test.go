@@ -2,6 +2,7 @@ package scenarios_test
 
 import (
 	"context"
+	"encoding/json"
 	"html"
 	"net/http"
 	"net/url"
@@ -237,7 +238,7 @@ func TestWorldEditFormRendersModePerspectiveAndTenseSelected(t *testing.T) {
 	contains(t, body,
 		"Edit World",
 		`hx-post="/worlds/if_world"`,
-		"New Games in this World start with this Narrator Mode, Perspective and Tense.",
+		"New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset.",
 		"data-dialog-form",
 		`id="edit-dialog-title"`,
 	)
@@ -261,6 +262,12 @@ func TestWorldEditFormRendersModePerspectiveAndTenseSelected(t *testing.T) {
 	if strings.Contains(body, "Cancel discards") {
 		t.Errorf("edit form unexpectedly contains Cancel scope note:\n%s", body)
 	}
+	if !strings.Contains(body, "<label>System preset:") {
+		t.Errorf("edit form lacks the System preset label markup:\n%s", body)
+	}
+	if tense, preset := strings.Index(body, `name="narrative_tense"`), strings.Index(body, `name="system_preset"`); preset < 0 || preset < tense {
+		t.Errorf("System preset select is not directly after Tense:\n%s", body)
+	}
 }
 
 // [docs/specs/worlds.md] SCENARIO: 5
@@ -276,6 +283,7 @@ func TestNewWorldFormHoldsCreateInputs(t *testing.T) {
 		`name="description"`,
 		`name="story_frame"`,
 		`name="writing_style"`,
+		`name="system_preset"`,
 		`name="default_room_image"`,
 		`name="map_json"`,
 		`name="scenarios_json"`,
@@ -283,7 +291,7 @@ func TestNewWorldFormHoldsCreateInputs(t *testing.T) {
 		`name="narrator_mode"`,
 		`name="narrative_perspective"`,
 		`name="narrative_tense"`,
-		"New Games in this World start with this Narrator Mode, Perspective and Tense.",
+		"New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset.",
 	)
 	for _, forbidden := range []string{"<fieldset", "<legend"} {
 		if strings.Contains(strings.ToLower(body), forbidden) {
@@ -1116,4 +1124,189 @@ func TestBlankStoryFrameAndWritingStyleLeaveNoTraceInPrompt(t *testing.T) {
 			t.Fatalf("blank placeholders left extra blank lines:\n%s", reqs[0])
 		}
 	})
+}
+
+// [docs/specs/worlds.md] SCENARIO: 37
+func TestWorldSystemPresetSavesShowsAndRejectsInvalidPresets(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("world", "World", world.ModeNovel, world.PerspectiveThird)
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Presets = append(s.Presets,
+			preset.Preset{ID: "system_world", Name: "World System", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}},
+			preset.Preset{ID: "system_if_only", Name: "IF Only System", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},
+			preset.Preset{ID: "quantifier_x", Name: "Quantifier X", Type: preset.Quantifier, AllowedModes: []world.NarratorMode{world.ModeNovel}},
+		)
+	})
+
+	postExpectEmpty200(t, a, "/worlds/world", worldFormValues("world", "World", "system_preset", "system_world"))
+	if got := storedWorld(t, a, "world").SystemPreset; got != "system_world" {
+		t.Fatalf("stored World SystemPreset = %q, want system_world", got)
+	}
+	editHTML := getHTML(t, a, "/worlds/world/edit")
+	if !strings.Contains(editHTML, `>Mode default</option>`) {
+		t.Fatalf("edit form lacks the Mode default option:\n%s", editHTML)
+	}
+	opts := optionsOf(t, editHTML, "system_preset")
+	selectedPreset := ""
+	hasWorld, hasQuantifier := false, false
+	for _, o := range opts {
+		if o.Selected {
+			selectedPreset = o.Value
+		}
+		if o.Value == "system_world" {
+			hasWorld = true
+		}
+		if o.Value == "quantifier_x" {
+			hasQuantifier = true
+		}
+	}
+	if selectedPreset != "system_world" || !hasWorld || hasQuantifier || opts[0].Value != "" || opts[0].Text != "Mode default" {
+		t.Fatalf("system_preset options = %+v, selected = %q", opts, selectedPreset)
+	}
+
+	for _, tc := range []struct{ value, want string }{
+		{"system_missing", "Preset not found: system_missing"},
+		{"quantifier_x", "Quantifier X"},
+		{"system_if_only", "Preset not allowed for novel mode: IF Only System"},
+	} {
+		body := postExpect400(t, a, "/worlds/world", worldFormValues("world", "World", "system_preset", tc.value))
+		line := errorFragmentFirstLine(t, body)
+		if !strings.HasPrefix(line, `The World "World" was not saved:`) || !strings.Contains(line, tc.want) {
+			t.Errorf("system_preset %q refused with %q, want prefix and %q", tc.value, line, tc.want)
+		}
+	}
+	if got := storedWorld(t, a, "world").SystemPreset; got != "system_world" {
+		t.Fatalf("refused updates changed SystemPreset to %q", got)
+	}
+
+	postExpectEmpty200(t, a, "/worlds", worldFormValues("created_world", "Created World", "system_preset", "system_world"))
+	if got := storedWorld(t, a, "created_world").SystemPreset; got != "system_world" {
+		t.Fatalf("created World SystemPreset = %q, want system_world", got)
+	}
+	postExpectEmpty200(t, a, "/worlds/world", worldFormValues("world", "World", "system_preset", ""))
+	if got := storedWorld(t, a, "world").SystemPreset; got != "" {
+		t.Fatalf("cleared World SystemPreset = %q, want empty", got)
+	}
+}
+
+// [docs/specs/worlds.md] SCENARIO: 38
+func TestANewGameTakesTheSystemPresetOfItsWorldAndTheModeDefaultsForOtherPresets(t *testing.T) {
+	t.Parallel()
+	w := harness.NewWorld("if_world", "IF World", "interactive_fiction")
+	w.SystemPreset = "system_world"
+	w.Perspective, w.Tense = world.PerspectiveSecond, world.TensePresent
+	a := harness.New(t, harness.NoGame(),
+		harness.WithCatalogue([]world.World{w}, []world.Persona{harness.NewPersona("p", "Pat", "")}),
+		harness.WithSeed(func(s *ports.Shipped) {
+			s.Presets = append(s.Presets, preset.Preset{
+				ID: "system_world", Name: "World System", Type: preset.System,
+				AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}, Instructions: "World preset instructions.",
+			})
+		}),
+	)
+
+	form := openForm(t, a)
+	if got := selected(t, form, "system_preset_id").Value; got != "system_world" {
+		t.Errorf("New Game form System preset = %q, want system_world", got)
+	}
+	for field, kind := range map[string]preset.Type{
+		"quantifier_preset_id": preset.Quantifier, "objective_check_preset_id": preset.ObjectiveCheck,
+		"impersonate_preset_id": preset.Impersonate, "options_preset_id": preset.Options,
+	} {
+		if got, want := selected(t, form, field).Value, harness.PresetID(kind, "interactive_fiction"); got != want {
+			t.Errorf("New Game form %s = %q, want Mode default %q", field, got, want)
+		}
+	}
+	attr := func(name string) string {
+		t.Helper()
+		re := regexp.MustCompile(`<option value="if_world"[^>]*` + name + `="([^"]*)"`)
+		m := re.FindStringSubmatch(form)
+		if m == nil {
+			t.Fatalf("World option lacks %s in:\n%s", name, form)
+		}
+		return html.UnescapeString(m[1])
+	}
+	var worldSettings map[string]string
+	if err := json.Unmarshal([]byte(attr("data-settings")), &worldSettings); err != nil {
+		t.Fatalf("World option data-settings is not JSON: %v", err)
+	}
+	if got := worldSettings["system_preset_id"]; got != "system_world" {
+		t.Errorf("World option data-settings system_preset_id = %q, want system_world", got)
+	}
+	var worldDefaults map[string]map[string]string
+	if err := json.Unmarshal([]byte(attr("data-mode-defaults")), &worldDefaults); err != nil {
+		t.Fatalf("World option data-mode-defaults is not JSON: %v", err)
+	}
+	if got := worldDefaults["interactive_fiction"]["system_preset_id"]; got != "system_world" {
+		t.Errorf("World option IF system default = %q, want system_world", got)
+	}
+	if got, want := worldDefaults["novel"]["system_preset_id"], harness.PresetID(preset.System, "novel"); got != want {
+		t.Errorf("World option Novel system default = %q, want Mode default %q", got, want)
+	}
+
+	a.StartGame("if_world", "p", nil)
+	gameForm, ok, err := a.Reader.GameSettingsForm(context.Background(), a.Game)
+	if err != nil || !ok {
+		t.Fatalf("GameSettingsForm = (%+v, %v, %v)", gameForm, ok, err)
+	}
+	found := false
+	for _, o := range gameForm.System {
+		if o.Selected && o.Value == "system_world" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("started Game System options = %+v, want system_world selected", gameForm.System)
+	}
+	if got := gameForm.ModeDefaults["interactive_fiction"].System; got != "system_world" {
+		t.Errorf("GameSettingsForm ModeDefaults interactive_fiction System = %q, want system_world", got)
+	}
+	if got, want := gameForm.ModeDefaults["novel"].System, harness.PresetID(preset.System, "novel"); got != want {
+		t.Errorf("GameSettingsForm ModeDefaults novel System = %q, want Mode default %q", got, want)
+	}
+}
+
+// [docs/specs/worlds.md] SCENARIO: 39
+func TestAWorldWithAnAbsentSystemPresetShowsItMissingAndStartingRefusesIt(t *testing.T) {
+	t.Parallel()
+	w := harness.NewWorld("pk_like", "PK Like", "interactive_fiction")
+	w.SystemPreset = "gone_world_system"
+	a := harness.New(t, harness.NoGame(),
+		harness.WithCatalogue([]world.World{w}, []world.Persona{harness.NewPersona("p", "Pat", "")}),
+	)
+	form := openForm(t, a)
+	sel := selected(t, form, "system_preset_id")
+	if sel.Value != "gone_world_system" || !strings.HasPrefix(sel.Text, "(missing) gone_world_system") {
+		t.Fatalf("New Game form System preset = %+v, want the missing option selected", sel)
+	}
+	rec := a.Post("/games", harness.CreateForm(t, a, "pk_like", "p"))
+	body := html.UnescapeString(rec.Body.String())
+	if rec.Code != 400 || !strings.Contains(body, "gone_world_system") || !strings.Contains(strings.ToLower(body), "found") {
+		t.Fatalf("starting a Game with the absent World System preset = %d %q, want 400 saying it was not found", rec.Code, body)
+	}
+}
+
+// [docs/specs/worlds.md] SCENARIO: 40
+func TestAWorldWithAnAbsentSystemPresetCanBeRenamedButNotChangeItsPresetOrMode(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("absent_world", "Absent World", world.ModeNovel, world.PerspectiveThird)
+	w.SystemPreset = "gone_world_system"
+	a := appWithSingleWorld(t, w)
+
+	postExpectEmpty200(t, a, "/worlds/absent_world", worldFormValues("absent_world", "Renamed World", "system_preset", "gone_world_system"))
+	if got := storedWorld(t, a, "absent_world"); got.Name != "Renamed World" || got.SystemPreset != "gone_world_system" {
+		t.Fatalf("renamed World = %q SystemPreset=%q, want Renamed World with gone_world_system", got.Name, got.SystemPreset)
+	}
+
+	body := postExpect400(t, a, "/worlds/absent_world", worldFormValues("absent_world", "Renamed World", "system_preset", "other_missing_system"))
+	if line := errorFragmentFirstLine(t, body); !strings.Contains(line, "Preset not found: other_missing_system") {
+		t.Errorf("changed absent preset error = %q, want Preset not found: other_missing_system", line)
+	}
+	body = postExpect400(t, a, "/worlds/absent_world", worldFormValues("absent_world", "Renamed World", "system_preset", "gone_world_system", "narrator_mode", "interactive_fiction"))
+	if line := errorFragmentFirstLine(t, body); !strings.Contains(line, "Preset not found: gone_world_system") {
+		t.Errorf("changed Mode with absent preset error = %q, want Preset not found: gone_world_system", line)
+	}
+	if got := storedWorld(t, a, "absent_world"); got.SystemPreset != "gone_world_system" {
+		t.Fatalf("refused updates changed SystemPreset to %q", got.SystemPreset)
+	}
 }

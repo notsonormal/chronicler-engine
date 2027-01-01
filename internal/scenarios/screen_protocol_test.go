@@ -650,6 +650,17 @@ func TestSecondLineOfFailedAnswerHoldsOnlyEngineText(t *testing.T) {
 		}
 	}
 
+	a.Faults.Fail("Presets", cause)
+	worldNewErr := a.Get("/fragment/worlds/new")
+	a.Faults.Heal("Presets")
+	if worldNewErr.Code != 500 || worldNewErr.Header().Get("HX-Reswap") != "" {
+		t.Fatalf("worlds/new Presets fault: %d HX-Reswap=%q", worldNewErr.Code, worldNewErr.Header().Get("HX-Reswap"))
+	}
+	wantWorldLine := (&ports.ReadError{Record: failure.RecordPreset, Err: cause}).Error()
+	if lines := errorLines(t, worldNewErr.Body.String()); len(lines) != 2 || lines[0] != "The form was not opened." || lines[1] != wantWorldLine {
+		t.Fatalf("worlds/new fault lines = %q, want second line %q", lines, wantWorldLine)
+	}
+
 	if rec := a.Post("/connections/add", url.Values{"conn_name": {"Spare"}, "conn_provider": {"mock"}, "conn_model": {"m"}}); rec.Code != 200 {
 		t.Fatalf("seed spare conn: %d %s", rec.Code, rec.Body)
 	}

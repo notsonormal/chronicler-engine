@@ -807,3 +807,136 @@ func TestGameImportDialogFormRenders(t *testing.T) {
 	body := rec.Body.String()
 	contains(t, body, `data-dialog-form`, `Import Game`, `hx-post="/games/import"`, `name="game_file"`)
 }
+
+// [docs/specs/games.md] SCENARIO: 70
+func TestGameImportRemapsTheWorldSystemPresetAndReusesTheWorldOnReimport(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := seedWorld("remap_world", "Remap World", world.ModeNovel, world.PerspectiveThird)
+	w.SystemPreset = "custom_shared_sys"
+	src := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{{Key: "wp", WorldKey: "remap_world", CardSheet: world.CardSheet{Name: "Hero"}}}
+		s.Presets = append(s.Presets, preset.Preset{
+			ID: "custom_shared_sys", Name: "Shared World System", Type: preset.System,
+			Role: "Original shared role.", AllowedModes: []world.NarratorMode{world.ModeNovel},
+		})
+	})
+	srcGID, err := src.Games.Create(ctx, games.CreateRequest{
+		WorldKey: "remap_world", PersonaKey: "wp",
+		Settings: &story.GameSettings{
+			NarratorMode: world.ModeNovel, Perspective: world.PerspectiveThird, Tense: world.TensePast,
+			Presets: settings.ModePresetBundle{
+				System: "custom_shared_sys", Quantifier: "quantifier_default", ObjectiveCheck: "objective_check_default",
+				Impersonate: "impersonate_default", Options: "options_default",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expRec := src.Get(fmt.Sprintf("/games/%d/export", srcGID))
+	if expRec.Code != http.StatusOK {
+		t.Fatalf("export = %d: %s", expRec.Code, expRec.Body)
+	}
+
+	placeholder := seedWorld("placeholder_dst", "Placeholder", world.ModeNovel, world.PerspectiveThird)
+	dst := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds = []world.World{placeholder}
+		s.Characters = nil
+		s.Personas = []world.Persona{{Key: "placeholder_hero", CardSheet: world.CardSheet{Name: "Placeholder"}}}
+	}))
+	if err := dst.Store.SavePreset(ctx, preset.Preset{
+		ID: "custom_shared_sys", Name: "Destination System", Type: preset.System,
+		Role: "Different role in destination.", AllowedModes: []world.NarratorMode{world.ModeNovel},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dst.Games.Create(ctx, games.CreateRequest{WorldKey: "placeholder_dst", PersonaKey: "placeholder_hero"}); err != nil {
+		t.Fatal(err)
+	}
+
+	exportedGame := func(gameID string) (ident.WorldKey, string, map[string][]byte) {
+		t.Helper()
+		rec := dst.Get("/games/" + gameID + "/export")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("export of Game %s = %d: %s", gameID, rec.Code, rec.Body)
+		}
+		entries := zipEntriesMap(t, rec.Body.Bytes())
+		var gameInfo struct {
+			WorldKey ident.WorldKey `json:"world_key"`
+			Settings struct {
+				Presets struct {
+					System string `json:"system"`
+				} `json:"presets"`
+			} `json:"settings"`
+		}
+		if err := json.Unmarshal(entries["game.json"], &gameInfo); err != nil {
+			t.Fatalf("game.json: %v", err)
+		}
+		return gameInfo.WorldKey, gameInfo.Settings.Presets.System, entries
+	}
+	worldsInForm := func() []string {
+		t.Helper()
+		var keys []string
+		for _, o := range optionsOf(t, openForm(t, dst), "world_key") {
+			keys = append(keys, o.Value)
+		}
+		return keys
+	}
+
+	imp1 := dst.Do(buildGameImportRequest(t, "remap.zip", expRec.Body.Bytes(), true))
+	if imp1.Code != http.StatusOK {
+		t.Fatalf("first import = %d: %s", imp1.Code, imp1.Body)
+	}
+	firstID := imp1.Header().Get("X-Game")
+	if firstID == "" {
+		t.Fatal("first import lacks the X-Game header")
+	}
+	firstWorldKey, copiedSystem, firstEntries := exportedGame(firstID)
+	if firstWorldKey == "placeholder_dst" {
+		t.Fatalf("first import reused the placeholder World")
+	}
+	var firstWorld struct {
+		SystemPreset string `json:"system_preset"`
+	}
+	if err := json.Unmarshal(firstEntries["worlds/"+string(firstWorldKey)+"/world.json"], &firstWorld); err != nil {
+		t.Fatalf("world.json: %v", err)
+	}
+	if copiedSystem == "custom_shared_sys" || firstWorld.SystemPreset != copiedSystem {
+		t.Fatalf("imported World SystemPreset = %q, Game System = %q, want the same remapped preset", firstWorld.SystemPreset, copiedSystem)
+	}
+	var exportedPresets []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(firstEntries["presets.json"], &exportedPresets); err != nil {
+		t.Fatalf("presets.json: %v", err)
+	}
+	if !slices.ContainsFunc(exportedPresets, func(p struct {
+		ID string `json:"id"`
+	}) bool {
+		return p.ID == copiedSystem
+	}) {
+		t.Fatalf("export of imported Game lacks remapped World System preset %q", copiedSystem)
+	}
+	beforeSecond := worldsInForm()
+	if !slices.Contains(beforeSecond, string(firstWorldKey)) {
+		t.Fatalf("Worlds in New Game form = %v, want %q", beforeSecond, firstWorldKey)
+	}
+
+	imp2 := dst.Do(buildGameImportRequest(t, "remap.zip", expRec.Body.Bytes(), true))
+	if imp2.Code != http.StatusOK {
+		t.Fatalf("second import = %d: %s", imp2.Code, imp2.Body)
+	}
+	secondID := imp2.Header().Get("X-Game")
+	if secondID == "" {
+		t.Fatal("second import lacks the X-Game header")
+	}
+	secondWorldKey, _, _ := exportedGame(secondID)
+	if secondWorldKey != firstWorldKey {
+		t.Fatalf("second import WorldKey = %q, want reused %q", secondWorldKey, firstWorldKey)
+	}
+	afterSecond := worldsInForm()
+	if !slices.Equal(afterSecond, beforeSecond) {
+		t.Fatalf("second import changed the Worlds in the New Game form: %v -> %v", beforeSecond, afterSecond)
+	}
+}
