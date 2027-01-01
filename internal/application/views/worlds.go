@@ -405,7 +405,6 @@ type CardPreview struct {
 }
 
 type TriggerPreview struct {
-	// Objective is the one that the Trigger belongs to, if any.
 	Objective *StoryLink
 	WorldKey  string
 	Name      string

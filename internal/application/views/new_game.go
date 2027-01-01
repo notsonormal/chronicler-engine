@@ -43,8 +43,6 @@ type ModeDefaults struct {
 	ObjectiveCheck                                        string
 }
 
-// FitsWorlds drives the script that hides the Personas of other Worlds when the player picks
-// a World. Hidden is the initial state, for the first World of the form.
 type PersonaChoice struct {
 	Key, Name, Description string
 	FitsWorlds             []string
@@ -58,7 +56,6 @@ type PersonaPicker struct {
 	FirstDescription      string
 }
 
-// With no World the form is empty.
 type NewGameForm struct {
 	Worlds                []WorldChoice // the first is the chosen one
 	FirstWorldDescription string
@@ -140,8 +137,6 @@ func byName[T any](list []T, nameAndKey func(T) (string, string)) {
 	})
 }
 
-// modeDefaultsForWorld computes each Narrator Mode's defaults for a World with the one rule
-// that owns the World System preset override.
 func modeDefaultsForWorld(cfg settings.Settings, w world.World) map[string]ModeDefaults {
 	out := make(map[string]ModeDefaults, len(story.NarratorModes))
 	for _, mode := range story.NarratorModes {
@@ -176,9 +171,7 @@ func choices[T ~string](values []T, selected T, label func(T) string, descriptio
 	return out
 }
 
-// A preset that the Mode does not allow is hidden unless it is the selected one, and a selected
-// id that no preset has shows as a "(missing)" option, so the select never sends another preset
-// than the Game's own.
+// A hidden or missing selected preset still sends the Game's own id, never another preset.
 func presetOptions(all []preset.Preset, kind preset.Type, mode world.NarratorMode, selected string) []PresetOption {
 	out := matchingPresetOptions(all, kind, mode, selected)
 	found := slices.ContainsFunc(out, func(o PresetOption) bool { return o.Selected })
@@ -209,8 +202,7 @@ func matchingPresetOptions(all []preset.Preset, kind preset.Type, mode world.Nar
 	return out
 }
 
-// systemPresetOptions lists "Mode default" first, then the System presets. The World form reads
-// it, so a legacy empty slot is not shown as missing there.
+// The World form reads this, so a legacy empty slot is not shown as missing.
 func systemPresetOptions(all []preset.Preset, mode world.NarratorMode, selected string) []PresetOption {
 	modes := make([]string, len(story.NarratorModes))
 	for i, m := range story.NarratorModes {
