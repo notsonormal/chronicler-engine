@@ -167,10 +167,10 @@ func TestABrowserTestThatReadsLayoutRunsOnChromium(t *testing.T) {
 	fail(t, guardrails.CheckLayoutTags(sources))
 }
 
-func TestScenariosDoNotAddStoreReads(t *testing.T) {
+func TestScenariosDoNotReadStore(t *testing.T) {
 	t.Parallel()
 	_, files := repoFiles(t)
-	problems, err := guardrails.CheckScenarioStoreBaseline(files)
+	problems, err := guardrails.CheckScenarioStoreReads(files)
 	if err != nil {
 		t.Fatal(err)
 	}

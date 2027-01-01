@@ -7,12 +7,6 @@ import (
 	"strings"
 )
 
-type ScenarioStoreCap struct {
-	File  string
-	Func  string
-	Count int
-}
-
 var scenarioStoreAllowedWrites = map[string]bool{
 	"Close":            true,
 	"Update":           true,
@@ -38,12 +32,6 @@ var scenarioStoreAllowedWrites = map[string]bool{
 	"ImportGame":       true,
 }
 
-var scenarioStoreBaselineCaps = []ScenarioStoreCap{}
-
-func CheckScenarioStoreBaseline(files []GoFile) ([]string, error) {
-	return CheckScenarioStoreReads(files, scenarioStoreBaselineCaps)
-}
-
 type scenarioStoreKey struct {
 	file string
 	fn   string
@@ -54,22 +42,7 @@ type scenarioReadSite struct {
 	methods []string
 }
 
-func CheckScenarioStoreReads(files []GoFile, caps []ScenarioStoreCap) ([]string, error) {
-	capMap := make(map[scenarioStoreKey]int, len(caps))
-	var problems []string
-	for _, entry := range caps {
-		key := scenarioStoreKey{file: entry.File, fn: entry.Func}
-		if _, dup := capMap[key]; dup {
-			problems = append(problems, fmt.Sprintf("duplicate scenario store allowlist entry for %s (%s)", entry.File, entry.Func))
-			continue
-		}
-		if entry.Count <= 0 {
-			problems = append(problems, fmt.Sprintf("scenario store allowlist entry %s (%s) must have positive count, got %d", entry.File, entry.Func, entry.Count))
-			continue
-		}
-		capMap[key] = entry.Count
-	}
-
+func CheckScenarioStoreReads(files []GoFile) ([]string, error) {
 	actual := map[scenarioStoreKey]*scenarioReadSite{}
 	for _, f := range files {
 		if !isScenarioTestFile(f.Path) {
@@ -131,31 +104,11 @@ func CheckScenarioStoreReads(files []GoFile, caps []ScenarioStoreCap) ([]string,
 		}
 		return strings.Compare(a.fn, b.fn)
 	})
+	var problems []string
 	for _, key := range keys {
 		site := actual[key]
-		limit := capMap[key]
-		if site.counts <= limit {
-			continue
-		}
-		if limit == 0 {
-			problems = append(problems, fmt.Sprintf("%s (%s): %d direct .Store read call(s) (%s): assert on HTTP responses, a.Reader, or a.Model.Requests() instead",
-				key.file, key.fn, site.counts, strings.Join(site.methods, ", ")))
-		} else {
-			problems = append(problems, fmt.Sprintf("%s (%s): %d direct .Store read call(s) exceeds grandfathered cap %d (%s): do not add new white-box store reads",
-				key.file, key.fn, site.counts, limit, strings.Join(site.methods, ", ")))
-		}
-	}
-
-	for _, entry := range caps {
-		key := scenarioStoreKey{file: entry.File, fn: entry.Func}
-		got := 0
-		if site := actual[key]; site != nil {
-			got = site.counts
-		}
-		if got < entry.Count {
-			problems = append(problems, fmt.Sprintf("scenario store allowlist entry %s (%s) has cap %d, actual %d: lower or remove the stale entry",
-				entry.File, entry.Func, entry.Count, got))
-		}
+		problems = append(problems, fmt.Sprintf("%s (%s): %d direct .Store read call(s) (%s): assert on HTTP responses, a.Reader, or a.Model.Requests() instead",
+			key.file, key.fn, site.counts, strings.Join(site.methods, ", ")))
 	}
 
 	slices.Sort(problems)
