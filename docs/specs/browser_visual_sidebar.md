@@ -290,3 +290,11 @@ Then the map draws one empty column between Room columns
 And the empty column is wider than the gap between columns
 And the empty column is narrower than every Room column
 ```
+
+#### Scenario 26: A resize of the window without a sidebar map raises no script error
+
+```gherkin
+Given the World editor, whose screen has no sidebar map
+When the window gets another size
+Then the page raises no script error
+```

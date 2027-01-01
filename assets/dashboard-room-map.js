@@ -221,8 +221,9 @@
     if (scheduledFrame) return;
     scheduledFrame = requestAnimationFrame(function () {
       scheduledFrame = 0;
-      const part = sidebarPart();
-      if (part) drawMap(part.querySelector("[data-room-map]"));
+      // The sidebar has no map on a screen that shows something else, such as the World editor.
+      const root = sidebarPart()?.querySelector("[data-room-map]");
+      if (root) drawMap(root);
     });
   }
 

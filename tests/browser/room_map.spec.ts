@@ -5,6 +5,7 @@ import { needsLayout } from "./support/chromium";
 import type { Engine } from "./support/engine";
 import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
 import { askNow, bumpRevision, slowTheTimer } from "./support/screen";
+import { openWorldEditor } from "./support/worlds";
 
 async function createGame(page: Page, engine: Engine, worldKey: string, personaKey: string): Promise<string> {
   const fiction = worldKey === "the_pk_girl";
@@ -1092,4 +1093,17 @@ test("an empty column between Room columns is narrower than a Room", needsLayout
   expect(geometry.gap).toBeGreaterThan(0);
   expect(geometry.emptyWidth).toBeGreaterThan(geometry.gap);
   expect(geometry.emptyWidth).toBeLessThan(Math.min(...geometry.roomWidths) - 1);
+});
+
+// [docs/specs/browser_visual_sidebar.md] SCENARIO: 26
+test("a resize of the window without a sidebar map raises no script error", needsLayout, async ({ page, launch }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await page.setViewportSize({ width: 900, height: 700 });
+  // The sidebar draws in the next frame after the resize.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(errors).toEqual([]);
 });
