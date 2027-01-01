@@ -109,6 +109,9 @@ func (t tryRun) reason(tr world.Trigger, r rules.Reason) string {
 		return "“" + t.trigger(r.Other).DisplayName() + "” comes first"
 	case rules.ReasonBroken:
 		return "A condition of it is broken: see Check this World"
+	case rules.ReasonOnce, rules.ReasonByHand, rules.ReasonSwitchedOff, rules.ReasonNewObjective:
+		// Once it has happened it is listed as that. The others cannot hold in a run of a new Game
+		// before its next Narration.
 	}
 	return ""
 }

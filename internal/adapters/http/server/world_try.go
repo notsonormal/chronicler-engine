@@ -47,7 +47,7 @@ func nextWay(r *http.Request) (worldeditor.TryWay, error) {
 	var way worldeditor.TryWay
 	if held := r.PostFormValue("way"); held != "" {
 		if err := json.Unmarshal([]byte(held), &way); err != nil {
-			return way, fmt.Errorf("%w: The run cannot be read. Start again.", errtext.ErrInvalidInput)
+			return way, fmt.Errorf("%w: The run cannot be read. Start again", errtext.ErrInvalidInput)
 		}
 	}
 	switch r.PostFormValue("do") {

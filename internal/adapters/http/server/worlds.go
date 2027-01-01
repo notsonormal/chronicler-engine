@@ -163,10 +163,9 @@ func (s *server) worldsPart(ctx context.Context, opts screenOptions) (string, er
 		}
 	case render.ScreenTry:
 		var way worldeditor.TryWay
-		switch start := address.SelectedPart(); start.Kind {
-		case world.PartScenario:
+		if start := address.SelectedPart(); start.Kind == world.PartScenario {
 			way.Scenario = ident.ScenarioID(start.Key)
-		case world.PartObjective:
+		} else if start.Kind == world.PartObjective {
 			way.Objective = ident.ObjectiveKey(start.Key)
 		}
 		page, found, err := s.Editor.Try(ctx, address.World, way)
