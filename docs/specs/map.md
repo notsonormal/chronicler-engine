@@ -71,3 +71,15 @@ Then the Map at the first one says that the World does not say where the player 
 When the needed one has an Event in a Room
 Then the Map puts the player there and says which Event of which Objective it took
 ```
+
+#### Scenario 8: The page of a hidden Room lists the Objectives that show it
+
+```gherkin
+Given a hidden Room
+When the client opens its page
+Then the page says which field of an Objective shows it, and that a name in a Direction does not
+When the client adds an Objective under "Shown by Objectives"
+Then the Objective has the Room under "Shows hidden Rooms"
+When the client removes it there
+Then the Objective no longer has it
+```

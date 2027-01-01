@@ -133,6 +133,7 @@ type imageBlock struct {
 type checkBlock struct {
 	blockForm
 	Name, Label string
+	Hint        string
 	On          bool
 }
 
@@ -294,7 +295,7 @@ func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.Pi
 	}
 	switch {
 	case page.Room != nil:
-		roomBlocks(f, key, page, images, screen)
+		roomBlocks(f, key, page, images, href, screen)
 	case page.Region != nil:
 		if screen == ScreenMap {
 			href = func(kind world.PartKind) func(string) string {

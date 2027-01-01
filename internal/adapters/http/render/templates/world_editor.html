@@ -282,6 +282,7 @@
 {{with .Check}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change" data-autosave>
 <input type="hidden" name="{{.Name}}" value="false" />
 <label class="checkbox-label"><input type="checkbox" name="{{.Name}}" value="true"{{if .On}} checked{{end}} /> {{.Label}}</label>
+{{template "world-hint" .Hint}}
 {{template "world-slot" .}}
 </form>{{end}}
 {{with .Chips}}{{$url := .SaveURL}}<div class="frame-list-field" role="group" aria-labelledby="{{.Input}}-label">

@@ -285,7 +285,9 @@ const (
 func (s *server) saveRoom(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
 	edit := world.RoomEdit{
 		Name: textOf(form, "name"), Description: textOf(form, "description"), Navigation: textOf(form, "navigation"),
-		Hidden: checkboxOf(form, "hidden"),
+		Hidden:        checkboxOf(form, "hidden"),
+		AddShownBy:    ident.ObjectiveKey(form.Get("add_shown_by")),
+		RemoveShownBy: ident.ObjectiveKey(form.Get("remove_shown_by")),
 	}
 	if form.Has("region") {
 		edit.Region = new(ident.RegionID(form.Get("region")))

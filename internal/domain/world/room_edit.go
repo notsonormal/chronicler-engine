@@ -52,6 +52,10 @@ type RoomEdit struct {
 
 	SetExit    RoomExit
 	RemoveExit string
+
+	// AddShownBy and RemoveShownBy name an Objective that shows this Room from its start.
+	AddShownBy    ident.ObjectiveKey
+	RemoveShownBy ident.ObjectiveKey
 }
 
 // AddRoom puts a new Room at the end of the Region.
@@ -124,8 +128,35 @@ func (w *World) EditRoom(id ident.RoomID, edit RoomEdit) (AlsoChanged, error) {
 	if err := moveRoom(&next, id, edit.Region); err != nil {
 		return AlsoChanged{}, err
 	}
+	if err := w.editShownBy(id, edit.AddShownBy, edit.RemoveShownBy, &changes); err != nil {
+		return AlsoChanged{}, err
+	}
 	w.Map = next
 	return changes, nil
+}
+
+// editShownBy puts the Room into what an Objective shows, or takes it out.
+func (w *World) editShownBy(id ident.RoomID, add, remove ident.ObjectiveKey, changes *AlsoChanged) error {
+	if add != "" {
+		if _, ok := w.Objective(add); !ok {
+			return partMissing("Objective", string(add))
+		}
+	}
+	// Only whole lists are replaced, because a version for Undo may share the old ones.
+	objectives := slices.Clone(w.Objectives)
+	for i, o := range objectives {
+		switch {
+		case o.Key == add && !slices.Contains(o.Shows, id):
+			objectives[i].Shows = with(o.Shows, id)
+		case o.Key == remove && slices.Contains(o.Shows, id):
+			objectives[i].Shows = without(o.Shows, id)
+		default:
+			continue
+		}
+		changes.Objectives = append(changes.Objectives, o.Key)
+	}
+	w.Objectives = objectives
+	return nil
 }
 
 // DeleteRoom takes a Room off the map, with the exits to it and what the Objectives say of it.

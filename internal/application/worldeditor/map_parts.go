@@ -28,6 +28,12 @@ type RoomFields struct {
 	Others []Option
 	// Unmentioned are the exits that the Description says nothing of.
 	Unmentioned []ExitField
+	// ShownBy are the Objectives that show the Room from their start, and OtherShownBy those that
+	// can be added. PlaceOf names those that show it as their Place. HasHidden says that the Room
+	// is hidden at first, by itself or by its Region.
+	ShownBy, OtherShownBy []Option
+	PlaceOf               []string
+	HasHidden             bool
 }
 
 // ExitField is the exit on one side of a Room, with To empty when there is none.
@@ -84,6 +90,22 @@ func roomFields(w world.World, room world.Room) *RoomFields {
 	}
 	if strings.TrimSpace(room.Description) == "" {
 		f.Unmentioned = nil
+	}
+	f.HasHidden = room.Hidden || slices.ContainsFunc(w.Map.Regions, func(r world.Region) bool {
+		return r.ID == room.RegionID && r.Hidden
+	})
+	for _, key := range inStoryOrder(w.Objectives) {
+		o, _ := w.Objective(key)
+		option := Option{string(key), o.DisplayName()}
+		switch {
+		case slices.Contains(o.Shows, room.ID):
+			f.ShownBy = append(f.ShownBy, option)
+		case f.HasHidden:
+			f.OtherShownBy = append(f.OtherShownBy, option)
+		}
+		if o.Place == string(room.ID) {
+			f.PlaceOf = append(f.PlaceOf, o.DisplayName())
+		}
 	}
 	return f
 }

@@ -35,7 +35,7 @@ func exitNames(exits []worldeditor.ExitField) string {
 }
 
 // roomBlocks are the fields of a Room. screen is the screen that they stand on.
-func roomBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage, screen WorldScreen) {
+func roomBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage, href func(world.PartKind) func(string) string, screen WorldScreen) {
 	r := page.Room
 	f.text("name", "Name", "", r.Name, 0)
 	if len(r.Unmentioned) > 0 {
@@ -70,8 +70,18 @@ func roomBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, imag
 	}
 
 	f.blocks = append(f.blocks, block{Check: &checkBlock{
-		blockForm: f.form("hidden"), Name: "hidden", Label: "Hidden until the player visits it or an Objective names it", On: r.Hidden,
+		blockForm: f.form("hidden"), Name: "hidden", Label: "Hidden at first", On: r.Hidden,
+		Hint: "It shows once the player has visited it, or once an Objective starts that has it as its “Place” or " +
+			"under “Shows hidden Rooms”. Writing its name in a Direction does not show it.",
 	}})
+	if len(r.ShownBy) > 0 || r.HasHidden {
+		f.parts("add_shown_by", "remove_shown_by", "Shown by Objectives",
+			"Each of these has this Room under “Shows hidden Rooms”.", "+ Objective",
+			r.ShownBy, r.OtherShownBy, href(world.PartObjective))
+		if r.HasHidden && len(r.PlaceOf) > 0 {
+			f.sentence("It is also shown by " + quoted(r.PlaceOf) + ", which has it as its “Place”.")
+		}
+	}
 	if len(r.Regions) > 1 {
 		f.choice("region", "Region", "", optionList(r.Regions, r.Region))
 	}
@@ -95,7 +105,10 @@ func regionBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, hr
 	f.choice("travel_room", "Travel Room", "The Room from which the player leaves for other Regions.",
 		append([]views.ChoiceOption{{Value: "", Label: "None", Selected: r.TravelRoom == ""}}, optionList(r.AllRooms, r.TravelRoom)...))
 	f.blocks = append(f.blocks, block{Check: &checkBlock{
-		blockForm: f.form("hidden"), Name: "hidden", Label: "Hidden until the player visits one of its Rooms or an Objective names it", On: r.Hidden,
+		blockForm: f.form("hidden"), Name: "hidden", Label: "Hidden at first", On: r.Hidden,
+		Hint: "It shows once the player has visited one of its Rooms, or once an Objective starts that has the " +
+			"Region or one of its Rooms as its “Place”, or one of its Rooms under “Shows hidden Rooms”. " +
+			"Writing its name in a Direction does not show it.",
 	}})
 	if len(r.Directions) > 0 {
 		f.blocks = append(f.blocks, block{Heading: "Travel directions"},

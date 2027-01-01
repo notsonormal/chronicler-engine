@@ -2,6 +2,7 @@ package scenarios_test
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -150,5 +151,24 @@ func TestMapOfAWorldWithOneRoomOrNoRegion(t *testing.T) {
 		if n := strings.Count(page, "data-room-id="); n != c.boxes {
 			t.Errorf("%s: the Map has %d boxes, want %d", name, n, c.boxes)
 		}
+	}
+}
+
+// [docs/specs/map.md] SCENARIO: 8
+func TestAHiddenRoomListsAndTakesTheObjectivesThatShowIt(t *testing.T) {
+	t.Parallel()
+	a := appWithMap(t)
+	page := func() string { return mapOf(t, a, "room/vault") }
+	contains(t, page(), "Hidden at first", "Shown by Objectives", "Writing its name in a Direction does not show it.")
+
+	postExpectEmpty200(t, a, "/worlds/keep/rooms/vault", url.Values{"add_shown_by": {"arrive"}})
+	o, _ := storedWorld(t, a, "keep").Objective("arrive")
+	if !slices.Contains(o.Shows, "vault") {
+		t.Fatalf("Shows = %v, want the Room", o.Shows)
+	}
+	postExpectEmpty200(t, a, "/worlds/keep/rooms/vault", url.Values{"remove_shown_by": {"arrive"}})
+	o, _ = storedWorld(t, a, "keep").Objective("arrive")
+	if slices.Contains(o.Shows, "vault") {
+		t.Fatalf("Shows = %v, want it without the Room", o.Shows)
 	}
 }
