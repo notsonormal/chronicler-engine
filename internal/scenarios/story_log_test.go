@@ -281,7 +281,6 @@ func TestANarrationShowsALinkOnlyToAWebAddress(t *testing.T) {
 	a.Run("look")
 	last := entries(storyLogHTML(a))
 	got := last[len(last)-1]
-	// data-raw-text keeps the source for the edit form; the shown text is the span.
 	if !strings.Contains(got, "[the sign](javascript:alert(document.domain)) and [the notice](https://example.com/notice)") {
 		t.Errorf("the edit form does not get the raw Markdown: %s", got)
 	}
@@ -513,11 +512,8 @@ func seedInterleavedStory(t *testing.T, a *harness.App, total int) []story.Row {
 	if rec := a.Post(fmt.Sprintf("/games/%d/switch", a.Game), url.Values{}); rec.Code != 200 {
 		t.Fatalf("switch back = %d %s", rec.Code, rec.Body)
 	}
-	msgs, err := a.Store.Story(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now, state := msgs[0].Timestamp, msgs[0].Swipes[0].State
+	rows := a.Rows()
+	now, state := harness.Now, rows[0].State
 	for n := 2; n <= total; n++ {
 		if err := a.Store.Update(ctx, g2, func(tx ports.GameTx) error {
 			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Timestamp: now, Swipe: story.NewSwipe{Text: "other", State: state}})

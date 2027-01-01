@@ -13,9 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// TwoRoomsSeed gives the World tower two Rooms, room_1 and room2, with the Persona's
-// start in room_1. The names are "Room room_1" and "Room room2", or both "Hall" when
-// sameName is true.
 func TwoRoomsSeed(sameName bool) func(*ports.Shipped) {
 	return func(s *ports.Shipped) {
 		names := [2]string{"Room room_1", "Room room2"}
@@ -31,7 +28,6 @@ func TwoRoomsSeed(sameName bool) func(*ports.Shipped) {
 	}
 }
 
-// PersonaSeed renames the Persona of the Game (amy) and gives it a background.
 func PersonaSeed(name, background string) func(*ports.Shipped) {
 	return func(s *ports.Shipped) {
 		for i := range s.Personas {
@@ -42,8 +38,6 @@ func PersonaSeed(name, background string) func(*ports.Shipped) {
 	}
 }
 
-// QuantifierResult is the answer of a Quantifier that names the Characters present and, when
-// destination is not empty, where the player went.
 func QuantifierResult(destination, description string, present ...string) mock.Reply {
 	if present == nil {
 		present = []string{}
@@ -59,8 +53,6 @@ func QuantifierResult(destination, description string, present ...string) mock.R
 	return mock.Reply{Text: string(raw)}
 }
 
-// RequestTexts are the requests that the model got for a kind of call ("narration" or
-// "quantifier"), oldest first, each as its messages joined by a blank line.
 func (a *App) RequestTexts(kind string) []string {
 	var out []string
 	for _, req := range a.Model.Requests() {
@@ -86,7 +78,20 @@ func (a *App) Last() story.Row {
 	return rows[len(rows)-1]
 }
 
-// Replaces the state of the opening Message.
+// Reads Store directly so tests can build POST forms without tripping fault-injected application reads.
+func (a *App) FirstRewriteIDs(msgID ident.MessageID) (ident.RequestID, ident.DraftID) {
+	a.T.Helper()
+	chats, err := a.Store.RewriteChats(context.Background(), a.Game)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	chat := chats[msgID]
+	if len(chat.Requests) == 0 || len(chat.Requests[0].Drafts) == 0 {
+		a.T.Fatalf("message %d has no rewrite draft: %+v", msgID, chat)
+	}
+	return chat.Requests[0].ID, chat.Requests[0].Drafts[0].ID
+}
+
 func (a *App) PutState(edit func(*story.SwipeState)) {
 	a.T.Helper()
 	opening := a.Rows()[0]

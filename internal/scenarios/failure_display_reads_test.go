@@ -1,7 +1,6 @@
 package scenarios_test
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"net/url"
@@ -297,10 +296,7 @@ func TestFailureLineFromEarlierJobsTailShowsAfterNewerJobEnds(t *testing.T) {
 	}
 
 	close(optGate)
-	a.WaitFor(func() bool {
-		g, err := a.Store.Game(context.Background(), a.Game)
-		return err == nil && g.Failure != nil
-	})
+	a.WaitForGameFailure()
 	if st := a.Status(); !strings.Contains(st, "Generating narration…") {
 		t.Fatalf("while second Job runs, status = %s, want Generating narration…", st)
 	}

@@ -3,7 +3,6 @@ package scenarios_test
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -12,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -111,7 +109,6 @@ func unpackWorldZipToDir(t *testing.T, raw []byte, dir string) {
 
 func seedRichExportableWorld(a *harness.App, key ident.WorldKey) {
 	a.T.Helper()
-	ctx := context.Background()
 	if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", "room_banner.png"), testPNGBytes, 0o644); err != nil {
 		a.T.Fatal(err)
 	}
@@ -156,7 +153,6 @@ func seedRichExportableWorld(a *harness.App, key ident.WorldKey) {
 	if rec := a.Post("/worlds/"+string(key), form); rec.Code != http.StatusOK {
 		a.T.Fatalf("update world: %d %s", rec.Code, rec.Body)
 	}
-	_ = ctx
 }
 
 // [docs/specs/worlds.md] SCENARIO: 29
@@ -253,7 +249,6 @@ func TestWorldExportUnknownWorldAnswers404(t *testing.T) {
 // [docs/specs/worlds.md] SCENARIO: 31
 func TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	w := seedWorld("export_src", "Export Source", world.ModeInteractiveFiction, world.PerspectiveSecond)
 	w.StoryFrame = "Mystery frame"
 	w.WritingStyle = "Crisp prose"
@@ -283,30 +278,31 @@ func TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically(t *testing.
 		t.Fatalf("X-Chronicler-World-Selection = %q, want world:export_src", sel)
 	}
 
-	gotW := storedWorld(t, dst, "export_src")
+	got := exportWorldShipped(t, dst, "export_src")
+	gotW := got.Worlds[0]
 	if gotW.Name != "Edited Shipped World" || gotW.StoryFrame != "Edited story frame." || gotW.WritingStyle != "Edited writing style." {
 		t.Fatalf("imported world = %+v", gotW)
 	}
 	if len(gotW.Triggers) != 1 || len(gotW.Lorebook.Entries) != 1 || len(gotW.Objectives) != 1 {
 		t.Fatalf("imported world sections missing: %+v", gotW)
 	}
-	gotChars, err := dst.Store.Characters(ctx, "export_src")
-	if err != nil || len(gotChars) != 1 || gotChars[0].ID != "hero_ally" {
-		t.Fatalf("imported chars = (%+v, %v)", gotChars, err)
+	if len(got.Characters) != 1 || got.Characters[0].ID != "hero_ally" {
+		t.Fatalf("imported chars = %+v", got.Characters)
 	}
-	if !strings.HasPrefix(gotChars[0].HeadshotImage, world.UploadedImagePrefix) {
-		t.Fatalf("imported headshot = %q, want /images/<hash>", gotChars[0].HeadshotImage)
+	charEdit := getHTML(t, dst, "/fragment/worlds/export_src/characters/hero_ally/edit")
+	if !strings.Contains(charEdit, `name="headshot_image" value="`+world.UploadedImagePrefix) {
+		t.Fatalf("imported character edit missing uploaded headshot /images/<hash>:\n%s", charEdit)
 	}
-	gotPers, err := dst.Store.Personas(ctx)
-	if err != nil || len(gotPers) != 1 || gotPers[0].Key != "wp_src" || gotPers[0].WorldKey != "export_src" {
-		t.Fatalf("imported personas = (%+v, %v)", gotPers, err)
+	if len(got.Personas) != 1 || got.Personas[0].Key != "wp_src" || got.Personas[0].WorldKey != "export_src" {
+		t.Fatalf("imported personas = %+v", got.Personas)
 	}
+	persEdit := getHTML(t, dst, "/fragment/worlds/export_src/personas/wp_src/edit")
+	contains(t, persEdit, `value="Detective"`, "World: Edited Shipped World")
 }
 
 // [docs/specs/worlds.md] SCENARIO: 32
 func TestWorldImportCollidingOrReservedKeyCreatesCopy(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	w := seedWorld("the_pk_girl", "The PK Girl", world.ModeInteractiveFiction, world.PerspectiveSecond)
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Characters = []world.Character{{WorldKey: "the_pk_girl", ID: "laurie", CardSheet: world.CardSheet{Name: "Laurie"}}}
@@ -326,32 +322,30 @@ func TestWorldImportCollidingOrReservedKeyCreatesCopy(t *testing.T) {
 		t.Fatalf("selection = %q, want world:the_pk_girl_2", sel)
 	}
 
-	orig := storedWorld(t, a, "the_pk_girl")
-	if orig.Name != "The PK Girl" {
-		t.Fatalf("original World modified: %+v", orig)
+	origShipped := exportWorldShipped(t, a, "the_pk_girl")
+	if origShipped.Worlds[0].Name != "The PK Girl" {
+		t.Fatalf("original World modified: %+v", origShipped.Worlds[0])
 	}
-	copied := storedWorld(t, a, "the_pk_girl_2")
-	if copied.Name != "The PK Girl (Copy)" {
-		t.Fatalf("copied Name = %q, want The PK Girl (Copy)", copied.Name)
+	if len(origShipped.Personas) != 1 || origShipped.Personas[0].Key != "jake_calloway" || origShipped.Personas[0].WorldKey != "the_pk_girl" {
+		t.Fatalf("original persona overwritten: %+v", origShipped.Personas)
 	}
-	copyChars, err := a.Store.Characters(ctx, "the_pk_girl_2")
-	if err != nil || len(copyChars) != 1 || copyChars[0].WorldKey != "the_pk_girl_2" {
-		t.Fatalf("copy chars = (%+v, %v)", copyChars, err)
+	copiedShipped := exportWorldShipped(t, a, "the_pk_girl_2")
+	if copiedShipped.Worlds[0].Name != "The PK Girl (Copy)" {
+		t.Fatalf("copied Name = %q, want The PK Girl (Copy)", copiedShipped.Worlds[0].Name)
 	}
-	jakeOrig, err := a.Store.Persona(ctx, "jake_calloway")
-	if err != nil || jakeOrig.WorldKey != "the_pk_girl" {
-		t.Fatalf("original persona overwritten: %+v, %v", jakeOrig, err)
+	if len(copiedShipped.Characters) != 1 || copiedShipped.Characters[0].WorldKey != "the_pk_girl_2" {
+		t.Fatalf("copy chars = %+v", copiedShipped.Characters)
 	}
-	jakeCopy, err := a.Store.Persona(ctx, "jake_calloway_2")
-	if err != nil || jakeCopy.WorldKey != "the_pk_girl_2" {
-		t.Fatalf("copy persona = (%+v, %v), want WorldKey the_pk_girl_2", jakeCopy, err)
+	if len(copiedShipped.Personas) != 1 || copiedShipped.Personas[0].Key != "jake_calloway_2" || copiedShipped.Personas[0].WorldKey != "the_pk_girl_2" {
+		t.Fatalf("copy persona = %+v, want jake_calloway_2 in the_pk_girl_2", copiedShipped.Personas)
 	}
+	contains(t, getHTML(t, a, "/fragment/worlds/the_pk_girl/personas/jake_calloway/edit"), "World: The PK Girl", `name="key" value="jake_calloway" readonly`)
+	contains(t, getHTML(t, a, "/fragment/worlds/the_pk_girl_2/personas/jake_calloway_2/edit"), "World: The PK Girl (Copy)", `name="key" value="jake_calloway_2" readonly`)
 }
 
 // [docs/specs/worlds.md] SCENARIO: 33
 func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	w := seedWorld("safe_world", "Safe World", world.ModeNovel, world.PerspectiveThird)
 	a := appWithSingleWorld(t, w)
 
@@ -479,7 +473,6 @@ func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 				var buf bytes.Buffer
 				zw := zip.NewWriter(&buf)
 				for i := range 15 {
-					// The entry lists 9 MB and holds nothing: the listed sizes alone refuse the file.
 					if _, err := zw.CreateRaw(&zip.FileHeader{
 						Name:               fmt.Sprintf("images/bomb_%d.png", i),
 						UncompressedSize64: 9 * 1024 * 1024,
@@ -513,9 +506,11 @@ func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 		},
 	}
 
-	beforeWorlds, _ := a.Store.Worlds(ctx)
-	beforePersonas, _ := a.Store.Personas(ctx)
-	beforeImages, _ := a.Store.ListImageHashes(ctx)
+	beforeWorlds := a.Screen("worlds")
+	beforeNewGame := getHTML(t, a, "/fragment/games/new")
+	beforeNewChar := getHTML(t, a, "/fragment/worlds/safe_world/characters/new")
+	beforeExport := a.Get("/worlds/safe_world/export").Body.Bytes()
+	beforeStamp, _ := changesStamp(t, a)
 
 	for _, tc := range cases {
 		rec := a.Do(tc.req)
@@ -527,10 +522,14 @@ func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 		}
 	}
 
-	afterWorlds, _ := a.Store.Worlds(ctx)
-	afterPersonas, _ := a.Store.Personas(ctx)
-	afterImages, _ := a.Store.ListImageHashes(ctx)
-	if !reflect.DeepEqual(afterWorlds, beforeWorlds) || !reflect.DeepEqual(afterPersonas, beforePersonas) || !reflect.DeepEqual(afterImages, beforeImages) {
-		t.Fatalf("hostile imports mutated store state")
+	afterWorlds := a.Screen("worlds")
+	afterNewGame := getHTML(t, a, "/fragment/games/new")
+	afterNewChar := getHTML(t, a, "/fragment/worlds/safe_world/characters/new")
+	afterExport := a.Get("/worlds/safe_world/export").Body.Bytes()
+	afterStamp, _ := changesStamp(t, a)
+	if afterWorlds != beforeWorlds || afterNewGame != beforeNewGame || afterNewChar != beforeNewChar ||
+		!bytes.Equal(afterExport, beforeExport) || afterStamp != beforeStamp ||
+		strings.Contains(afterNewChar, `data-path="`+world.UploadedImagePrefix) {
+		t.Fatalf("hostile imports mutated server state")
 	}
 }

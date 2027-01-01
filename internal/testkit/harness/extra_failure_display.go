@@ -15,14 +15,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// WithConnection edits the one Connection of the seed, which both the Narrator and the
-// Quantifier use.
 func WithConnection(edit func(*settings.Connection)) Option {
 	return WithSeed(func(s *ports.Shipped) { edit(&s.DefaultSettings.Connections[0]) })
 }
 
-// Sets the preset IDs after creation so tests can simulate pre-existing Games referencing
-// missing presets.
+// Applied after Game creation so tests can simulate pre-existing Games with missing presets.
 func WithPresetsOfNovel(system, quantifier string) Option {
 	return func(o *options) {
 		p := [2]ident.PresetID{ident.PresetID(system), ident.PresetID(quantifier)}
@@ -42,7 +39,6 @@ type Disclosure struct {
 	Outside string
 }
 
-// Splits a status-display answer; all fields are unescaped.
 func ReadDisclosure(body string) Disclosure {
 	var d Disclosure
 	if m := disclosureLine.FindStringSubmatch(body); m != nil {
@@ -133,7 +129,6 @@ func (a *App) Inputs() int {
 	return n
 }
 
-// Replaces the state of the newest Message.
 func (a *App) SaveState(edit func(*story.SwipeState)) {
 	a.T.Helper()
 	rows := a.Rows()
@@ -160,4 +155,12 @@ func (a *App) RunIntoUnknownRoom(text string, room ident.RoomID, quantifier ...m
 	a.SaveState(func(s *story.SwipeState) { s.CurrentRoomID = room })
 	close(gate)
 	a.Done()
+}
+
+func (a *App) WaitForGameFailure() {
+	a.T.Helper()
+	a.WaitFor(func() bool {
+		g, err := a.Store.Game(context.Background(), a.Game)
+		return err == nil && g.Failure != nil
+	})
 }

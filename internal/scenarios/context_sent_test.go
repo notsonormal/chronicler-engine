@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
-	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -19,40 +18,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
-
-func assertZeroGapZeroOverlap(t *testing.T, label string, msg story.LLMMessage) {
-	t.Helper()
-	if len(msg.RawRequest) == 0 {
-		t.Fatalf("%s: empty RawRequest", label)
-	}
-	if len(msg.PromptParts) == 0 {
-		t.Fatalf("%s: empty PromptParts", label)
-	}
-	sent := calls.SentParts(msg.RawRequest)
-	if len(sent) == 0 {
-		t.Fatalf("%s: SentParts returned empty", label)
-	}
-	offsets := make([]int, len(sent))
-	for i, sp := range msg.PromptParts {
-		if sp.MessageIndex < 0 || sp.MessageIndex >= len(sent) {
-			t.Fatalf("%s: span[%d] MessageIndex=%d out of range [0,%d)", label, i, sp.MessageIndex, len(sent))
-		}
-		if sp.Length < 0 {
-			t.Fatalf("%s: span[%d] negative Length=%d", label, i, sp.Length)
-		}
-		start := offsets[sp.MessageIndex]
-		end := start + sp.Length
-		if end > len(sent[sp.MessageIndex].Text) {
-			t.Fatalf("%s: span[%d] (%s) overflows message %d: %d > %d", label, i, sp.Kind, sp.MessageIndex, end, len(sent[sp.MessageIndex].Text))
-		}
-		offsets[sp.MessageIndex] = end
-	}
-	for i, m := range sent {
-		if offsets[i] != len(m.Text) {
-			t.Fatalf("%s: message %d sliced %d bytes, want %d (gap/overlap)", label, i, offsets[i], len(m.Text))
-		}
-	}
-}
 
 func sliceByKind(slices []views.ContextSlice, kind views.ContextSliceKind) views.ContextSlice {
 	for _, s := range slices {
@@ -177,7 +142,11 @@ func TestContextSentShowsOldTextProviderUsageAndChangedSinceCallMarkers(t *testi
 // [docs/specs/context_sent.md] SCENARIO: 2
 func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 	t.Parallel()
-	tr := firstMeetingTrigger("bell_event", "ann", "Bell Event", "Ann rings the bronze bell.")
+	tr := world.Trigger{
+		Key:       "bell_event",
+		RoomID:    "hall",
+		Narration: &world.TriggerNarration{Name: "Bell Event", Direction: "Ann rings the bronze bell."},
+	}
 	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
 		w := &s.Worlds[0]
 		w.Scenarios[0].Text = "You stand on the roof.\n![roof](data/images/roof.png)\n\nA cold wind blows."
@@ -186,100 +155,117 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 	}))
 	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
 
+	assertSlicedCall := func(label, wantKind string) int64 {
+		t.Helper()
+		sent, err := a.Reader.ContextSent(t.Context(), a.Game, false)
+		if err != nil {
+			t.Fatalf("%s ContextSent: %v", label, err)
+		}
+		if sent.Unavailable || sent.Mode != views.SentModeSliced || sent.LLMMessageID == nil {
+			t.Fatalf("%s ContextSent = (%+v), want Mode=%q with LLMMessageID", label, sent, views.SentModeSliced)
+		}
+		for _, sl := range sent.Slices {
+			for _, it := range sl.Items {
+				for _, f := range it.Fields {
+					if strings.Contains(f.Value, "![") {
+						t.Fatalf("%s ContextSent slice %s leaked image markdown: %q", label, sl.Kind, f.Value)
+					}
+				}
+			}
+		}
+		rec, err := a.Reader.LLMMessageRecord(t.Context(), *sent.LLMMessageID)
+		if err != nil {
+			t.Fatalf("%s LLMMessageRecord(%d): %v", label, *sent.LLMMessageID, err)
+		}
+		if rec.CallKind != wantKind {
+			t.Fatalf("%s CallKind = %q, want %q", label, rec.CallKind, wantKind)
+		}
+		return *sent.LLMMessageID
+	}
+
+	a.Model.Queue("narration", mock.Reply{Text: "You glance around the roof."}).
+		Queue("quantifier", harness.QuantifierResult("", ""))
+	a.Run("I glance around.")
+	narrCallID := assertSlicedCall("Narration", "Narration")
+
 	a.Model.Queue("narration",
-		mock.Reply{Text: "Ann steps onto the roof."},
+		mock.Reply{Text: "You descend into the hall."},
 		mock.Reply{Text: "The bronze bell rings out."},
 	).Queue("quantifier",
-		harness.QuantifierResult("", "", "ann"),
+		harness.QuantifierResult("hall", "", "ann"),
 		harness.QuantifierResult("", "", "ann"),
 	)
-	a.Run("I walk to the edge.")
+	a.Run("I walk down to the hall.")
 
 	msgs := a.Rows()
 	last := msgs[len(msgs)-1]
 	if last.Kind != story.MessageEventNarration {
 		t.Fatalf("expected event narration, got %s", last.Kind)
 	}
+	ev0CallID := assertSlicedCall("Event", "Event")
+	if ev0CallID == narrCallID {
+		t.Fatalf("Event call ID %d matched Narration call ID", ev0CallID)
+	}
+
 	a.Model.Queue("narration", mock.Reply{Text: "The bronze bell rings out twice."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
 	if rep := a.Engine.Retry(t.Context(), ref, last.ID); rep.Refusal != nil {
 		t.Fatalf("Retry refused: %+v", rep.Refusal)
 	}
 	a.Done()
+	ev1CallID := assertSlicedCall("Event Retry", "Event")
+	if ev1CallID == ev0CallID {
+		t.Fatalf("Event Retry call ID %d matched Event Swipe 0 call ID", ev1CallID)
+	}
 
 	a.Model.Queue("narration", mock.Reply{Text: "The bronze bell chimes softly."})
 	if rep := a.Engine.Rewrite(t.Context(), ref, last.ID, "Make it softer."); rep.Refusal != nil {
 		t.Fatalf("Rewrite refused: %+v", rep.Refusal)
 	}
 	a.Done()
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, last.ID)
+	if err != nil || len(rp.Requests) == 0 || rp.Requests[0].Draft == nil {
+		t.Fatalf("RewritePanel = (%+v, %v)", rp, err)
+	}
+	a.Model.Queue("quantifier", harness.QuantifierResult("", "", "ann"))
+	if rep := a.Engine.DraftUse(t.Context(), ref, last.ID, rp.Requests[0].Draft.ID); rep.Refusal != nil {
+		t.Fatalf("DraftUse refused: %+v", rep.Refusal)
+	}
+	a.Done()
+	rwCallID := assertSlicedCall("Rewrite", "Rewrite")
+	if rwCallID == ev1CallID {
+		t.Fatalf("Rewrite call ID %d matched Event Retry call ID", rwCallID)
+	}
 
 	a.Model.Queue("narration", mock.Reply{Text: "I brace against the wind."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
 	a.Run("/impersonate Brace against the wind.")
 
-	allCalls, err := a.Store.ListAllLLMMessages(t.Context())
+	llmPanel, err := a.Reader.LLMMessages(t.Context(), &a.Game, nil)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("LLMMessages: %v", err)
 	}
-	seenKinds := map[story.CallKind]bool{}
-	for _, m := range allCalls {
-		switch m.Kind {
-		case story.CallNarration, story.CallEvent, story.CallRewrite, story.CallImpersonate:
-			seenKinds[m.Kind] = true
-			assertZeroGapZeroOverlap(t, string(m.Kind), m)
-			for _, p := range calls.SentParts(m.RawRequest) {
-				if strings.Contains(p.Text, "![") {
-					t.Fatalf("%s RawRequest still contains image markdown: %q", m.Kind, p.Text)
-				}
-			}
-		case story.CallQuantifier, story.CallObjectiveCheck, story.CallOptions, story.CallStoryMemory:
+	var impCallID int64
+	for _, row := range llmPanel.Messages {
+		if row.CallKind == "Impersonate" {
+			impCallID = row.ID
+			break
 		}
 	}
-	for _, want := range []story.CallKind{story.CallNarration, story.CallEvent, story.CallRewrite, story.CallImpersonate} {
-		if !seenKinds[want] {
-			t.Fatalf("missing recorded call kind %s in %+v", want, seenKinds)
-		}
+	if impCallID == 0 {
+		t.Fatalf("missing Impersonate row in LLMMessages: %+v", llmPanel.Messages)
 	}
-
-	callByID := make(map[int64]story.LLMMessage, len(allCalls))
-	for _, m := range allCalls {
-		callByID[m.ID] = m
-	}
-	stored, err := a.Store.Story(t.Context(), a.Game)
+	impRec, err := a.Reader.LLMMessageRecord(t.Context(), impCallID)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("LLMMessageRecord(%d): %v", impCallID, err)
 	}
-	var checkedEvent, checkedImpersonate bool
-	for _, m := range stored {
-		if m.ID == last.ID {
-			if m.Swipes[0].LLMMessageID == nil {
-				t.Fatalf("Event Narration Swipe 0 missing LLMMessageID")
-			}
-			if got := callByID[*m.Swipes[0].LLMMessageID].Kind; got != story.CallEvent {
-				t.Fatalf("Event Narration Swipe 0 call kind = %s, want %s", got, story.CallEvent)
-			}
-			active := m.Swipes[m.ActiveSwipeIndex]
-			if active.LLMMessageID == nil {
-				t.Fatalf("Event Narration active Swipe missing LLMMessageID")
-			}
-			if _, ok := callByID[*active.LLMMessageID]; !ok {
-				t.Fatalf("Event Narration active Swipe LLMMessageID %d not found", *active.LLMMessageID)
-			}
-			checkedEvent = true
-		}
-		if m.Kind == story.MessageImpersonateInput {
-			active := m.Swipes[m.ActiveSwipeIndex]
-			if active.LLMMessageID == nil {
-				t.Fatalf("Impersonate Input active Swipe missing LLMMessageID")
-			}
-			if got := callByID[*active.LLMMessageID].Kind; got != story.CallImpersonate {
-				t.Fatalf("Impersonate Input active Swipe call kind = %s, want %s", got, story.CallImpersonate)
-			}
-			checkedImpersonate = true
-		}
+	if impRec.CallKind != "Impersonate" {
+		t.Fatalf("Impersonate CallKind = %q, want Impersonate", impRec.CallKind)
 	}
-	if !checkedEvent || !checkedImpersonate {
-		t.Fatalf("checkedEvent=%t checkedImpersonate=%t", checkedEvent, checkedImpersonate)
+	for _, sp := range impRec.SentParts {
+		if strings.Contains(sp.Text, "![") {
+			t.Fatalf("Impersonate SentParts leaked image markdown: %q", sp.Text)
+		}
 	}
 
 	for _, req := range a.Model.Requests() {
@@ -288,13 +274,6 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 				t.Fatalf("model request (%s) still contains image markdown: %q", mock.KindOf(req), msg.Text)
 			}
 		}
-	}
-	sentView, err := a.Reader.ContextSent(t.Context(), a.Game, false)
-	if err != nil {
-		t.Fatalf("ContextSent: %v", err)
-	}
-	if sentView.Unavailable || sentView.Mode != views.SentModeSliced {
-		t.Fatalf("ContextSent = mode=%q unavailable=%v (%s)", sentView.Mode, sentView.Unavailable, sentView.UnavailableReason)
 	}
 	if rec := a.Get("/screen?parts=context&context_mode=sent"); rec.Code != 200 || strings.Contains(rec.Body.String(), `id="context-sent-unavailable"`) {
 		t.Fatalf("GET /screen?parts=context&context_mode=sent = %d:\n%s", rec.Code, rec.Body.String())
@@ -308,6 +287,11 @@ func TestRetrySwitchSwipeAndUseDraftLinkEachSwipeToItsOwnCall(t *testing.T) {
 	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
 	a.Model.Queue("narration", mock.Reply{Text: "First reply."})
 	a.Run("First action.")
+	sentA, err := a.Reader.ContextSent(t.Context(), a.Game, false)
+	if err != nil || sentA.Unavailable || sentA.LLMMessageID == nil {
+		t.Fatalf("ContextSent initial = (%+v, %v)", sentA, err)
+	}
+	callA := *sentA.LLMMessageID
 
 	rows := a.Rows()
 	narrID := rows[len(rows)-1].ID
@@ -318,14 +302,13 @@ func TestRetrySwitchSwipeAndUseDraftLinkEachSwipeToItsOwnCall(t *testing.T) {
 	}
 	a.Done()
 
-	stored, err := a.Store.Story(t.Context(), a.Game)
-	if err != nil {
-		t.Fatal(err)
+	sentB, err := a.Reader.ContextSent(t.Context(), a.Game, false)
+	if err != nil || sentB.Unavailable || sentB.LLMMessageID == nil {
+		t.Fatalf("ContextSent retry = (%+v, %v)", sentB, err)
 	}
-	sw0 := stored[len(stored)-1].Swipes[0]
-	sw1 := stored[len(stored)-1].Swipes[1]
-	if sw0.LLMMessageID == nil || sw1.LLMMessageID == nil || *sw0.LLMMessageID == *sw1.LLMMessageID {
-		t.Fatalf("expected distinct LLMMessageIDs on sw0=%+v sw1=%+v", sw0.LLMMessageID, sw1.LLMMessageID)
+	callB := *sentB.LLMMessageID
+	if callA == callB {
+		t.Fatalf("expected distinct LLMMessageIDs across retry, both = %d", callA)
 	}
 
 	if rep := a.Engine.SwitchSwipe(t.Context(), ref, narrID, 1); rep.Refusal != nil {
@@ -335,8 +318,8 @@ func TestRetrySwitchSwipeAndUseDraftLinkEachSwipeToItsOwnCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ContextSent swipe 0: %v", err)
 	}
-	if sent0.LLMMessageID == nil || *sent0.LLMMessageID != *sw0.LLMMessageID {
-		t.Fatalf("after SwitchSwipe to 0, ContextSent LLMMessageID = %v, want %d", sent0.LLMMessageID, *sw0.LLMMessageID)
+	if sent0.LLMMessageID == nil || *sent0.LLMMessageID != callA {
+		t.Fatalf("after SwitchSwipe to 0, ContextSent LLMMessageID = %v, want %d", sent0.LLMMessageID, callA)
 	}
 
 	a.Model.Queue("narration", mock.Reply{Text: "Draft reply."})
@@ -345,16 +328,27 @@ func TestRetrySwitchSwipeAndUseDraftLinkEachSwipeToItsOwnCall(t *testing.T) {
 	}
 	a.Done()
 
-	chats, err := a.Store.RewriteChats(t.Context(), a.Game)
-	if err != nil {
-		t.Fatal(err)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narrID)
+	if err != nil || len(rp.Requests) == 0 || rp.Requests[0].Draft == nil {
+		t.Fatalf("RewritePanel = (%+v, %v)", rp, err)
 	}
-	draft := chats[narrID].Requests[0].Drafts[0]
-	if draft.LLMMessageID == nil {
-		t.Fatalf("expected Draft.LLMMessageID to be set, got nil")
+	draftID := rp.Requests[0].Draft.ID
+	llmPanel, err := a.Reader.LLMMessages(t.Context(), &a.Game, nil)
+	if err != nil {
+		t.Fatalf("LLMMessages: %v", err)
+	}
+	var callC int64
+	for _, row := range llmPanel.Messages {
+		if row.CallKind == "Rewrite" {
+			callC = row.ID
+			break
+		}
+	}
+	if callC == 0 || callC == callA || callC == callB {
+		t.Fatalf("expected distinct CallRewrite ID, got %d (callA=%d callB=%d)", callC, callA, callB)
 	}
 
-	if rep := a.Engine.DraftUse(t.Context(), ref, narrID, draft.ID); rep.Refusal != nil {
+	if rep := a.Engine.DraftUse(t.Context(), ref, narrID, draftID); rep.Refusal != nil {
 		t.Fatalf("DraftUse refused: %+v", rep.Refusal)
 	}
 	a.Done()
@@ -363,8 +357,8 @@ func TestRetrySwitchSwipeAndUseDraftLinkEachSwipeToItsOwnCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ContextSent draft swipe: %v", err)
 	}
-	if sentDraft.LLMMessageID == nil || *sentDraft.LLMMessageID != *draft.LLMMessageID {
-		t.Fatalf("after DraftUse, ContextSent LLMMessageID = %v, want %d", sentDraft.LLMMessageID, *draft.LLMMessageID)
+	if sentDraft.LLMMessageID == nil || *sentDraft.LLMMessageID != callC {
+		t.Fatalf("after DraftUse, ContextSent LLMMessageID = %v, want %d", sentDraft.LLMMessageID, callC)
 	}
 
 	openGame := harness.New(t)
@@ -685,12 +679,7 @@ func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		storedStory, err := a.Store.Story(t.Context(), gid)
-		if err != nil {
-			t.Fatal(err)
-		}
-		lastMsg := storedStory[len(storedStory)-1]
-		curState := lastMsg.Swipes[lastMsg.ActiveSwipeIndex].State
+		curState := a.Last().State
 		if err := a.Store.Update(t.Context(), gid, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,

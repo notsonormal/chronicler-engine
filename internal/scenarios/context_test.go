@@ -61,7 +61,7 @@ func TestContextMatchesThePromptSentByTheNextAction(t *testing.T) {
 			Queue("memory", sceneWithChanges([]string{"Ann"}, memFirstEntry,
 				scenarioChange("Ann", "Test scenario.", "Ann waits at the gate.", 1)))
 		a.Run("look")
-		waitForMemoryEntry(a, memFirstEntry)
+		a.WaitForMemoryEntry(memFirstEntry)
 
 		action := memInputShorterThanStandIn
 		next, err := a.StoryView.NextNarratorPrompt(t.Context(), a.Game, action)
@@ -99,7 +99,7 @@ func TestContextMatchesThePromptSentByTheNextAction(t *testing.T) {
 		a.Model.Queue("narration", mock.Reply{Text: memNearACutNarration}).
 			Queue("memory", sceneReply(memFirstEntry))
 		a.Run("look")
-		waitForMemoryEntry(a, memFirstEntry)
+		a.WaitForMemoryEntry(memFirstEntry)
 
 		action := strings.TrimSpace(inputAsLongAsStandIn())
 		next, err := a.StoryView.NextNarratorPrompt(t.Context(), a.Game, action)
@@ -173,22 +173,7 @@ func TestContextShowsStandInAsYourNextActionAfterNarrationAndOmitsItAfterInput(t
 		}
 	}
 
-	msgs, err := a.Store.Story(t.Context(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
-		_, err := tx.SaveText(story.NewMessage{
-			Kind: story.MessageTypedInput,
-			Swipe: story.NewSwipe{
-				Text:  "I check the hatch.",
-				State: msgs[0].Swipes[msgs[0].ActiveSwipeIndex].State,
-			},
-		})
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
+	a.AppendInput("I check the hatch.")
 
 	afterInput, err := a.Reader.Context(t.Context(), a.Game, false)
 	if err != nil {
@@ -225,7 +210,7 @@ func TestContextShowsOrderedSlicesCapacityAndCompanionMeters(t *testing.T) {
 	a.Model.Queue("narration", mock.Reply{Text: memNearACutNarration}).
 		Queue("memory", sceneReply(memFirstEntry))
 	a.Run("look")
-	waitForMemoryEntry(a, memFirstEntry)
+	a.WaitForMemoryEntry(memFirstEntry)
 
 	v, err := a.Reader.Context(t.Context(), a.Game, false)
 	if err != nil {
@@ -302,8 +287,8 @@ func TestContextMarksEngineCardChangesPlayerChangesAndObjectiveMaterial(t *testi
 		Queue("memory", sceneWithChanges([]string{"Ann"}, memFirstEntry,
 			scenarioChange("Ann", "Test scenario.", "Ann guards the hinge.", 1)))
 	a.Run("look")
-	if entries, err := a.Store.MemoryEntries(t.Context(), a.Game); err != nil || len(entries) == 0 {
-		t.Fatalf("expected memory entries after look, got %+v (err=%v, status=%s)", entries, err, a.Status())
+	if hist, err := a.Reader.StoryHistory(t.Context(), a.Game, 1); err != nil || len(hist.Timeline.MemoryMarkers) == 0 {
+		t.Fatalf("expected memory entries after look, got markers=%+v (err=%v, status=%s)", hist.Timeline.MemoryMarkers, err, a.Status())
 	}
 
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
@@ -407,11 +392,7 @@ func TestContextNotInPromptListsAllFiveKindsWithReasons(t *testing.T) {
 		}),
 	)
 
-	msgs, err := a.Store.Story(t.Context(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	baseState := msgs[0].Swipes[msgs[0].ActiveSwipeIndex].State
+	baseState := a.Rows()[0].State
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
 		for i := 0; i < 6; i++ {
 			kind := story.MessageTypedInput

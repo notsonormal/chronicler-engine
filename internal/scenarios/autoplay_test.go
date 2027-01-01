@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -122,14 +123,20 @@ func autoplayNarrationRequests(a *harness.App) []ports.ModelRequest {
 
 func autoplayStoryAfterOpening(t *testing.T, a *harness.App, id ident.GameID) []story.Row {
 	t.Helper()
-	msgs, err := a.Store.Story(context.Background(), id)
-	if err != nil {
-		t.Fatal(err)
+	entries := storyHistoryEntries(t, a, id)
+	rows := make([]story.Row, len(entries))
+	for i, e := range entries {
+		rows[i] = story.Row{
+			ID:          e.ID,
+			Kind:        e.Kind,
+			Text:        e.Text,
+			EventHeader: e.EventHeader,
+		}
 	}
-	if len(msgs) < 1 {
+	if len(rows) < 1 {
 		t.Fatalf("story of game %d has no opening Narration", id)
 	}
-	return story.Rows(msgs[1:])
+	return rows[1:]
 }
 
 func autoplayCheckKindsAndTexts(t *testing.T, rows []story.Row, wantKinds []story.MessageKind, wantTexts []string) {
@@ -141,20 +148,6 @@ func autoplayCheckKindsAndTexts(t *testing.T, rows []story.Row, wantKinds []stor
 		if rows[i].Kind != wantKinds[i] || rows[i].Text != wantTexts[i] {
 			t.Fatalf("row %d = (%s, %q), want (%s, %q)", i, rows[i].Kind, rows[i].Text, wantKinds[i], wantTexts[i])
 		}
-	}
-}
-
-func autoplayGameSettingsForm(g story.Game, name string) url.Values {
-	return url.Values{
-		"display_name":          {name},
-		"narrator_mode":         {string(g.Settings.NarratorMode)},
-		"narrative_perspective": {string(g.Settings.Perspective)},
-		"narrative_tense":       {string(g.Settings.Tense)},
-		"system_preset_id":      {string(g.Settings.Presets.System)},
-		"quantifier_preset_id":  {string(g.Settings.Presets.Quantifier)},
-		"impersonate_preset_id": {string(g.Settings.Presets.Impersonate)},
-		"options_preset_id":     {string(g.Settings.Presets.Options)},
-		"authors_note":          {g.Settings.AuthorsNote},
 	}
 }
 
@@ -644,11 +637,7 @@ func TestAutoplayAndActiveJobRefuseGameSettingsSaveUntilAvailable(t *testing.T) 
 	t.Parallel()
 	pause := &jobsuite.AutoplayPause{}
 	a := harness.New(t, harness.WithAutoplayPause(pause), harness.WithSeed(autoplayWithIFPresetsSeed))
-	ctx := context.Background()
-	before, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
+	before := a.GameSettingsFormValues(a.Game)
 
 	h := autoplayPauseBetween(t, a, pause, a.Game)
 	defer h.Release()
@@ -667,29 +656,24 @@ func TestAutoplayAndActiveJobRefuseGameSettingsSaveUntilAvailable(t *testing.T) 
 	if refused.Code != http.StatusConflict || !strings.Contains(refused.Body.String(), "Still thinking...") {
 		t.Fatalf("Save while Autoplay paused = %d %q, want 409 Still thinking...", refused.Code, refused.Body.String())
 	}
-	during, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if during.DisplayName != before.DisplayName || during.Settings != before.Settings {
+	during := a.GameSettingsFormValues(a.Game)
+	if !reflect.DeepEqual(during, before) {
 		t.Fatalf("settings changed despite refusal: before=%+v during=%+v", before, during)
 	}
 
 	autoplayEndPaused(t, a, h)
-	afterStopForm := autoplayGameSettingsForm(before, "Updated After Stop")
+	afterStopForm := a.GameSettingsFormValues(a.Game)
+	afterStopForm.Set("display_name", "Updated After Stop")
 	afterStopForm.Set("narrative_perspective", string(world.PerspectiveThird))
 	afterStopForm.Set("narrative_tense", string(world.TensePresent))
 	afterStopForm.Set("options_always_on", "true")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", afterStopForm); rec.Code != 200 {
 		t.Fatalf("Save after stop = %d %s", rec.Code, rec.Body.String())
 	}
-	afterStop, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if afterStop.DisplayName != "Updated After Stop" ||
-		afterStop.Settings.Perspective != world.PerspectiveThird ||
-		afterStop.Settings.Tense != world.TensePresent {
+	afterStop := a.GameSettingsFormValues(a.Game)
+	if afterStop.Get("display_name") != "Updated After Stop" ||
+		afterStop.Get("narrative_perspective") != string(world.PerspectiveThird) ||
+		afterStop.Get("narrative_tense") != string(world.TensePresent) {
 		t.Fatalf("settings did not update after stop: %+v", afterStop)
 	}
 
@@ -701,19 +685,17 @@ func TestAutoplayAndActiveJobRefuseGameSettingsSaveUntilAvailable(t *testing.T) 
 	a.Act("look")
 	<-narrating
 
-	heldForm := autoplayGameSettingsForm(afterStop, "Blocked During Narrator")
+	heldForm := a.GameSettingsFormValues(a.Game)
+	heldForm.Set("display_name", "Blocked During Narrator")
 	heldForm.Set("narrative_perspective", string(world.PerspectiveSecond))
 	heldForm.Set("options_always_on", "true")
 	refusedPlain := a.Post("/games/"+a.Game.String()+"/settings", heldForm)
 	if refusedPlain.Code != http.StatusConflict || !strings.Contains(refusedPlain.Body.String(), "Still thinking...") {
 		t.Fatalf("Save while plain Job before Send frees = %d %q, want 409", refusedPlain.Code, refusedPlain.Body.String())
 	}
-	still, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if still.DisplayName != "Updated After Stop" || still.Settings != afterStop.Settings {
-		t.Fatalf("settings changed while held: got %+v, want DisplayName %q and Settings %+v", still, "Updated After Stop", afterStop.Settings)
+	still := a.GameSettingsFormValues(a.Game)
+	if !reflect.DeepEqual(still, afterStop) {
+		t.Fatalf("settings changed while held: got %+v, want %+v", still, afterStop)
 	}
 
 	close(narrGate)
@@ -721,7 +703,8 @@ func TestAutoplayAndActiveJobRefuseGameSettingsSaveUntilAvailable(t *testing.T) 
 		<-a.Model.Started()
 	}
 
-	tailForm := autoplayGameSettingsForm(afterStop, "Saved In Tail")
+	tailForm := a.GameSettingsFormValues(a.Game)
+	tailForm.Set("display_name", "Saved In Tail")
 	tailForm.Set("narrative_perspective", string(world.PerspectiveSecond))
 	tailForm.Set("narrative_tense", string(world.TensePast))
 	tailForm.Set("options_always_on", "true")
@@ -732,13 +715,10 @@ func TestAutoplayAndActiveJobRefuseGameSettingsSaveUntilAvailable(t *testing.T) 
 	close(optGate)
 	a.Done()
 
-	finalGame, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if finalGame.DisplayName != "Saved In Tail" ||
-		finalGame.Settings.Perspective != world.PerspectiveSecond ||
-		finalGame.Settings.Tense != world.TensePast {
+	finalGame := a.GameSettingsFormValues(a.Game)
+	if finalGame.Get("display_name") != "Saved In Tail" ||
+		finalGame.Get("narrative_perspective") != string(world.PerspectiveSecond) ||
+		finalGame.Get("narrative_tense") != string(world.TensePast) {
 		t.Fatalf("settings after tail Save = %+v", finalGame)
 	}
 }
