@@ -76,7 +76,7 @@ func checkRoutes(routes []server.RouteInfo, serverFiles map[string][]byte, allow
 		seen[key] = true
 		switch r.Scope {
 		case server.ScopeGameBound:
-			if r.Words.Noun == "" || r.Words.Predicate == "" {
+			if r.Words.Subject == "" || r.Words.Predicate == "" {
 				problems = append(problems, fmt.Sprintf("GameBound route %s has empty Words", key))
 			}
 		case server.ScopeGlobal:

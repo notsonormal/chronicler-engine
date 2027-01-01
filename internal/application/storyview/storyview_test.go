@@ -54,7 +54,7 @@ func TestHistoryStartMessageIDMatchesNextNarratorPromptAfterNarrationAndInputWit
 			}
 			batch = append(batch, story.NewMessage{
 				Kind:  kind,
-				Swipe: story.NewSwipe{Text: fmt.Sprintf("Turn %d %s", i, strings.Repeat("lantern ", 40)), State: baseState},
+				Swipe: story.NewSwipe{Text: fmt.Sprintf("Message %d %s", i, strings.Repeat("lantern ", 40)), State: baseState},
 			})
 		}
 		_, err := tx.SaveText(batch...)

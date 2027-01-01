@@ -154,12 +154,12 @@ test("the panel locks its controls while writing and keeps the new request and D
   await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
 
   const part = page.locator("#rewrite-panel .rewrite-scroll");
-  const turns = page.locator("#rewrite-panel .rewrite-turn");
+  const entries = page.locator("#rewrite-panel .rewrite-entry");
   const requestInput = page.locator("#rewrite-request");
   const sendButton = page.locator("#rewrite-send");
 
   await sendRewriteRequest(page, "First request");
-  await pollUntilVisible(page, turns.nth(0).locator(".rewrite-draft"));
+  await pollUntilVisible(page, entries.nth(0).locator(".rewrite-draft"));
   await pollUntilReady(page);
 
   await expect.poll(() => part.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -178,7 +178,7 @@ test("the panel locks its controls while writing and keeps the new request and D
   await expect(sendButton).toHaveAttribute("aria-disabled", "true");
 
   await heldRewrite.release();
-  await pollUntilVisible(page, turns.nth(1).locator(".rewrite-pending"));
+  await pollUntilVisible(page, entries.nth(1).locator(".rewrite-pending"));
 
   await expect(requestInput).toHaveValue("");
   await expect(requestInput).toHaveJSProperty("readOnly", true);
@@ -199,13 +199,13 @@ test("the panel locks its controls while writing and keeps the new request and D
     await expect(btn).toBeDisabled();
   }
 
-  const pendingReqMetrics = await scrollMetrics(part, turns.nth(1).locator(".rewrite-request"));
-  const pendingLineMetrics = await scrollMetrics(part, turns.nth(1).locator(".rewrite-pending"));
+  const pendingReqMetrics = await scrollMetrics(part, entries.nth(1).locator(".rewrite-request"));
+  const pendingLineMetrics = await scrollMetrics(part, entries.nth(1).locator(".rewrite-pending"));
   expect(pendingReqMetrics.targetTop).toBeGreaterThanOrEqual(pendingReqMetrics.partTop - 2);
   expect(pendingLineMetrics.targetBottom).toBeLessThanOrEqual(pendingLineMetrics.partBottom + 2);
 
   await engine.release("narration");
-  await pollUntilVisible(page, turns.nth(1).locator(".rewrite-draft"));
+  await pollUntilVisible(page, entries.nth(1).locator(".rewrite-draft"));
   await pollUntilReady(page);
 
   await expect(requestInput).toHaveValue("");
@@ -216,15 +216,15 @@ test("the panel locks its controls while writing and keeps the new request and D
     await expect(btn).toBeEnabled();
   }
 
-  const draftReqMetrics = await scrollMetrics(part, turns.nth(1).locator(".rewrite-request"));
-  const draftStartMetrics = await scrollMetrics(part, turns.nth(1).locator(".rewrite-draft"));
+  const draftReqMetrics = await scrollMetrics(part, entries.nth(1).locator(".rewrite-request"));
+  const draftStartMetrics = await scrollMetrics(part, entries.nth(1).locator(".rewrite-draft"));
   expect(draftReqMetrics.targetTop).toBeGreaterThanOrEqual(draftReqMetrics.partTop - 2);
   expect(draftReqMetrics.targetTop).toBeLessThanOrEqual(draftReqMetrics.partTop + 36);
   expect(draftStartMetrics.targetTop).toBeGreaterThanOrEqual(draftStartMetrics.partTop);
   expect(draftStartMetrics.targetTop).toBeLessThan(draftStartMetrics.partBottom);
 
-  await turns.nth(1).locator(".rewrite-draft-new").click();
-  await pollUntilVisible(page, turns.nth(1).locator(".rewrite-pending"));
+  await entries.nth(1).locator(".rewrite-draft-new").click();
+  await pollUntilVisible(page, entries.nth(1).locator(".rewrite-pending"));
 
   await expect(arrowButtons.first()).toBeDisabled();
   for (const btn of await useButtons.all()) {
@@ -234,26 +234,26 @@ test("the panel locks its controls while writing and keeps the new request and D
     await expect(btn).toBeDisabled();
   }
 
-  const newPendingMetrics = await scrollMetrics(part, turns.nth(1).locator(".rewrite-pending"));
+  const newPendingMetrics = await scrollMetrics(part, entries.nth(1).locator(".rewrite-pending"));
   expect(newPendingMetrics.targetTop).toBeGreaterThanOrEqual(newPendingMetrics.partTop - 2);
   expect(newPendingMetrics.targetBottom).toBeLessThanOrEqual(newPendingMetrics.partBottom + 2);
 
   await engine.release("narration");
-  await pollUntilContainText(page, turns.nth(1).locator(".rewrite-draft-counter"), "2 / 2");
+  await pollUntilContainText(page, entries.nth(1).locator(".rewrite-draft-counter"), "2 / 2");
   await pollUntilReady(page);
 
-  const altReqMetrics = await scrollMetrics(part, turns.nth(1).locator(".rewrite-request"));
-  const altStartMetrics = await scrollMetrics(part, turns.nth(1).locator(".rewrite-draft"));
+  const altReqMetrics = await scrollMetrics(part, entries.nth(1).locator(".rewrite-request"));
+  const altStartMetrics = await scrollMetrics(part, entries.nth(1).locator(".rewrite-draft"));
   expect(altReqMetrics.targetTop).toBeGreaterThanOrEqual(altReqMetrics.partTop - 2);
   expect(altReqMetrics.targetTop).toBeLessThanOrEqual(altReqMetrics.partTop + 36);
   expect(altStartMetrics.targetTop).toBeGreaterThanOrEqual(altStartMetrics.partTop);
   expect(altStartMetrics.targetTop).toBeLessThan(altStartMetrics.partBottom);
 
-  const prevArrow = turns.nth(1).locator(".rewrite-draft-prev");
+  const prevArrow = entries.nth(1).locator(".rewrite-draft-prev");
   await prevArrow.scrollIntoViewIfNeeded();
   const scrollBeforePrev = await part.evaluate((el) => el.scrollTop);
   await prevArrow.click();
-  await pollUntilContainText(page, turns.nth(1).locator(".rewrite-draft-counter"), "1 / 2");
+  await pollUntilContainText(page, entries.nth(1).locator(".rewrite-draft-counter"), "1 / 2");
   expect(await part.evaluate((el) => el.scrollTop)).toBe(scrollBeforePrev);
 
   await bumpRevision(page, engine);
@@ -261,22 +261,22 @@ test("the panel locks its controls while writing and keeps the new request and D
   expect(await part.evaluate((el) => el.scrollTop)).toBe(scrollBeforePrev);
 
   await sendRewriteRequest(page, "Third request");
-  await pollUntilVisible(page, turns.nth(2).locator(".rewrite-failed"));
+  await pollUntilVisible(page, entries.nth(2).locator(".rewrite-failed"));
   await pollUntilVisible(page, page.locator('#status-display [data-status="failed"]'));
 
-  await turns.nth(2).locator(".rewrite-try-again").click();
-  await pollUntilVisible(page, turns.nth(2).locator(".rewrite-pending"));
+  await entries.nth(2).locator(".rewrite-try-again").click();
+  await pollUntilVisible(page, entries.nth(2).locator(".rewrite-pending"));
 
-  const retryPendingMetrics = await scrollMetrics(part, turns.nth(2).locator(".rewrite-pending"));
+  const retryPendingMetrics = await scrollMetrics(part, entries.nth(2).locator(".rewrite-pending"));
   expect(retryPendingMetrics.targetTop).toBeGreaterThanOrEqual(retryPendingMetrics.partTop - 2);
   expect(retryPendingMetrics.targetBottom).toBeLessThanOrEqual(retryPendingMetrics.partBottom + 2);
 
   await engine.release("narration");
-  await pollUntilVisible(page, turns.nth(2).locator(".rewrite-draft"));
+  await pollUntilVisible(page, entries.nth(2).locator(".rewrite-draft"));
   await pollUntilReady(page);
 
-  const retryReqMetrics = await scrollMetrics(part, turns.nth(2).locator(".rewrite-request"));
-  const retryDraftMetrics = await scrollMetrics(part, turns.nth(2).locator(".rewrite-draft"));
+  const retryReqMetrics = await scrollMetrics(part, entries.nth(2).locator(".rewrite-request"));
+  const retryDraftMetrics = await scrollMetrics(part, entries.nth(2).locator(".rewrite-draft"));
   expect(retryReqMetrics.targetTop).toBeGreaterThanOrEqual(retryReqMetrics.partTop - 2);
   expect(retryReqMetrics.targetTop).toBeLessThanOrEqual(retryReqMetrics.partTop + 36);
   expect(retryDraftMetrics.targetTop).toBeGreaterThanOrEqual(retryDraftMetrics.partTop);
@@ -306,7 +306,7 @@ test("a blank request cannot be sent", async ({ page, launch }) => {
   await askNow(page);
 
   expect(rewriteRequests).toBe(0);
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(0);
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 5
@@ -320,30 +320,30 @@ test("only the last Draft has the Draft arrows, and the right arrow of the newes
   await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
   await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
 
-  const turns = page.locator("#rewrite-panel .rewrite-turn");
+  const entries = page.locator("#rewrite-panel .rewrite-entry");
   await sendRewriteRequest(page, "First request");
-  await pollUntilCount(page, turns, 1);
-  await pollUntilVisible(page, turns.nth(0).locator(".rewrite-draft"));
+  await pollUntilCount(page, entries, 1);
+  await pollUntilVisible(page, entries.nth(0).locator(".rewrite-draft"));
   await pollUntilReady(page);
 
   await sendRewriteRequest(page, "Second request");
-  await pollUntilCount(page, turns, 2);
-  await pollUntilVisible(page, turns.nth(1).locator(".rewrite-draft"));
+  await pollUntilCount(page, entries, 2);
+  await pollUntilVisible(page, entries.nth(1).locator(".rewrite-draft"));
   await pollUntilReady(page);
 
-  await expect(turns.nth(0).locator(".rewrite-arrows")).toHaveCount(0);
-  await expect(turns.nth(1).locator(".rewrite-arrows")).toHaveCount(1);
-  await expect(turns.nth(1).locator(".rewrite-draft-counter")).toHaveText("1 / 1");
-  await expect(turns.nth(1).locator(".rewrite-draft-text")).toHaveText("Draft B1.");
+  await expect(entries.nth(0).locator(".rewrite-arrows")).toHaveCount(0);
+  await expect(entries.nth(1).locator(".rewrite-arrows")).toHaveCount(1);
+  await expect(entries.nth(1).locator(".rewrite-draft-counter")).toHaveText("1 / 1");
+  await expect(entries.nth(1).locator(".rewrite-draft-text")).toHaveText("Draft B1.");
 
-  await turns.nth(1).locator(".rewrite-draft-new").click();
-  await pollUntilContainText(page, turns.nth(1).locator(".rewrite-draft-counter"), "2 / 2");
+  await entries.nth(1).locator(".rewrite-draft-new").click();
+  await pollUntilContainText(page, entries.nth(1).locator(".rewrite-draft-counter"), "2 / 2");
   await pollUntilReady(page);
-  await expect(turns.nth(1).locator(".rewrite-draft-text")).toHaveText("Draft B2.");
+  await expect(entries.nth(1).locator(".rewrite-draft-text")).toHaveText("Draft B2.");
 
-  await turns.nth(1).locator(".rewrite-draft-prev").click();
-  await pollUntilContainText(page, turns.nth(1).locator(".rewrite-draft-counter"), "1 / 2");
-  await expect(turns.nth(1).locator(".rewrite-draft-text")).toHaveText("Draft B1.");
+  await entries.nth(1).locator(".rewrite-draft-prev").click();
+  await pollUntilContainText(page, entries.nth(1).locator(".rewrite-draft-counter"), "1 / 2");
+  await expect(entries.nth(1).locator(".rewrite-draft-text")).toHaveText("Draft B1.");
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 6
@@ -574,7 +574,7 @@ test("Use this makes the Draft the active Swipe, and the panel stays open on the
   await expect(page.locator("#rewrite-panel")).toBeVisible();
   await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite · Swipe 2 of 2");
   await expect(page.locator("#rewrite-panel .rewrite-current")).toHaveText("Rewritten narration.");
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(0);
   await expect(page.locator("#rewrite-panel .rewrite-draft")).toHaveCount(0);
   await expect(page.locator("#rewrite-panel .rewrite-clear")).toBeHidden();
 
@@ -625,7 +625,7 @@ test("a Retry, a Swipe switch or an edit keeps the panel on each Swipe's own cha
   await expect(page.locator("#rewrite-panel")).toBeVisible();
   await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite · Swipe 3 of 3");
   await expect(page.locator("#rewrite-panel .rewrite-current")).toHaveText("Retry text.");
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(0);
 
   await sendRewriteRequest(page, "Darker");
   await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
@@ -643,7 +643,7 @@ test("a Retry, a Swipe switch or an edit keeps the panel on each Swipe's own cha
   await lastEntry.locator('.swipe-controls .swipe-btn[title="Previous swipe"]').click();
   await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "1 / 3");
   await pollUntilContainText(page, page.locator("#rewrite-panel .rewrite-title"), "Rewrite · Swipe 1 of 3");
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(0);
   await expect(page.locator("#rewrite-panel .rewrite-current")).toHaveText("First narration.");
 
   await lastEntry.locator(".edit-btn").click();
@@ -652,11 +652,11 @@ test("a Retry, a Swipe switch or an edit keeps the panel on each Swipe's own cha
   await pollUntilContainText(page, lastEntry.locator(".text"), "Edited text.");
   await expect(page.locator("#rewrite-panel")).toBeVisible();
   await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite · Swipe 1 of 3");
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(0);
   await expect(page.locator("#rewrite-panel .rewrite-current")).toHaveText("Edited text.");
 
   await sendRewriteRequest(page, "Darker");
-  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-turn"), 1);
+  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-entry"), 1);
   await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
   await pollUntilReady(page);
   await expect(page.locator("#rewrite-panel .rewrite-draft-text")).toHaveText("Darker after edit.");
@@ -692,7 +692,7 @@ test("an Action leaves the panel open on the old Message, and its next request i
   const slot = page.locator("#rewrite-panel .rewrite-refusal");
   await expect(slot).toBeVisible();
   await expect(slot.locator(".error-disclosure-text")).toHaveText("The last Message changed, so the Draft was not started.");
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(1);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(1);
   await expect(page.locator("#rewrite-panel .rewrite-request")).toHaveText("First");
   await expect(page.locator("#rewrite-panel .rewrite-draft-text")).toHaveText("Draft one.");
 });
@@ -958,11 +958,11 @@ test("Clear chat and the remove control act at once on the active Swipe's chat",
 
   await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
   await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
-  const turns = page.locator("#rewrite-panel .rewrite-turn");
+  const entries = page.locator("#rewrite-panel .rewrite-entry");
   for (const [index, request] of ["First", "Second", "Third"].entries()) {
     await sendRewriteRequest(page, request);
-    await pollUntilCount(page, turns, index + 1);
-    await pollUntilVisible(page, turns.nth(index).locator(".rewrite-draft"));
+    await pollUntilCount(page, entries, index + 1);
+    await pollUntilVisible(page, entries.nth(index).locator(".rewrite-draft"));
     await pollUntilReady(page);
   }
   const entriesBefore = await page.locator(ENTRIES).count();
@@ -973,8 +973,8 @@ test("Clear chat and the remove control act at once on the active Swipe's chat",
     await expect(remove).toHaveAttribute("aria-label", "Remove this request and everything after it");
   }
 
-  await turns.filter({ hasText: "Second" }).locator(".rewrite-remove").click();
-  await pollUntilCount(page, turns, 1);
+  await entries.filter({ hasText: "Second" }).locator(".rewrite-remove").click();
+  await pollUntilCount(page, entries, 1);
   await expect(page.locator("#rewrite-panel .rewrite-request")).toHaveText("First");
   await expect(page.locator("#rewrite-panel .rewrite-draft-text")).toHaveText("Draft one.");
   await expect(page.locator(ENTRIES)).toHaveCount(entriesBefore);
@@ -983,7 +983,7 @@ test("Clear chat and the remove control act at once on the active Swipe's chat",
 
   await page.locator("#rewrite-panel .rewrite-diff-toggle").focus();
   await page.locator("#rewrite-panel .rewrite-clear").click();
-  await pollUntilCount(page, turns, 0);
+  await pollUntilCount(page, entries, 0);
   await expect(page.locator("#rewrite-panel .rewrite-clear")).toHaveCount(0);
   await expect(page.locator("#rewrite-request")).toBeFocused();
   await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite");
@@ -1003,14 +1003,14 @@ test("every Draft has a label and shows its full text", needsLayout, async ({ pa
 
   await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
   await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
-  const turns = page.locator("#rewrite-panel .rewrite-turn");
+  const entries = page.locator("#rewrite-panel .rewrite-entry");
   await sendRewriteRequest(page, "First");
-  await pollUntilCount(page, turns, 1);
-  await pollUntilVisible(page, turns.nth(0).locator(".rewrite-draft"));
+  await pollUntilCount(page, entries, 1);
+  await pollUntilVisible(page, entries.nth(0).locator(".rewrite-draft"));
   await pollUntilReady(page);
   await sendRewriteRequest(page, "Second");
-  await pollUntilCount(page, turns, 2);
-  await pollUntilVisible(page, turns.nth(1).locator(".rewrite-draft"));
+  await pollUntilCount(page, entries, 2);
+  await pollUntilVisible(page, entries.nth(1).locator(".rewrite-draft"));
   await pollUntilReady(page);
 
   const labels = page.locator("#rewrite-panel .rewrite-draft-label");
@@ -1026,8 +1026,8 @@ test("every Draft has a label and shows its full text", needsLayout, async ({ pa
   }
 
   for (let i = 0; i < 2; i += 1) {
-    const request = (await turns.nth(i).locator(".rewrite-request-row").boundingBox())!;
-    const draft = (await turns.nth(i).locator(".rewrite-draft").boundingBox())!;
+    const request = (await entries.nth(i).locator(".rewrite-request-row").boundingBox())!;
+    const draft = (await entries.nth(i).locator(".rewrite-draft").boundingBox())!;
     expect(request.x + request.width, "the request stands at the right side").toBeGreaterThan(draft.x + draft.width);
     expect(draft.x, "the Draft stands at the left side").toBeLessThan(request.x);
   }
@@ -1091,7 +1091,7 @@ test("after Use this and after a swipe switch, the panel shows the top of the ne
   await use.click();
   await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "2 / 2");
   await pollUntilReady(page);
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(0);
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
 
   await lastEntry.locator('.swipe-controls .swipe-btn[title="Previous swipe"]').click();
@@ -1137,7 +1137,7 @@ test("after a Reset, the panel moves to the opening Narration of the new Game", 
   await page.locator('[data-tab="game"]').click();
 
   await pollUntilCount(page, page.locator(ENTRIES), 1);
-  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-turn"), 0);
+  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-entry"), 0);
   await expect(page.locator("#rewrite-panel")).toBeVisible();
   const newTarget = await page.locator("#rewrite-panel .rewrite-body").getAttribute("data-message");
   expect(newTarget).not.toBe(oldTarget);
@@ -1178,7 +1178,7 @@ test("after a Game switch, the panel shows the last Message of the active Game",
   await page.locator('#edit-dialog .game-settings-form button[type="submit"]').click();
   await expect(page.locator("#edit-dialog")).toBeHidden();
   await page.locator('[data-tab="game"]').click();
-  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-turn"), 0);
+  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-entry"), 0);
   await expect(page.locator("#rewrite-request")).toHaveValue("");
   await expect(page.locator("#rewrite-panel")).toBeVisible();
   const targetB = await page.locator("#rewrite-panel .rewrite-body").getAttribute("data-message");
@@ -1191,7 +1191,7 @@ test("after a Game switch, the panel shows the last Message of the active Game",
   await page.locator('[data-tab="games"]').click();
   await page.locator(`.games-list button[hx-post="/games/${gameA}/switch"]`).click();
   await page.locator('[data-tab="game"]').click();
-  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-turn"), 1);
+  await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-entry"), 1);
   await expect(page.locator("#rewrite-panel .rewrite-body")).toHaveAttribute("data-message", targetA ?? "");
   await expect(page.locator("#rewrite-panel .rewrite-request")).toHaveText("Shorter");
   await expect(page.locator("#rewrite-panel .rewrite-draft-text")).toHaveText("Draft A.");
@@ -1284,7 +1284,7 @@ test("a slow answer for the old Message does not overwrite the panel after it op
   releaseNew();
   await pollUntilContainText(page, page.locator("#rewrite-panel .rewrite-current"), "New narration.");
   await expect(page.locator("#rewrite-panel .rewrite-body")).toHaveAttribute("data-message", newId ?? "");
-  await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
+  await expect(page.locator("#rewrite-panel .rewrite-entry")).toHaveCount(0);
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 26

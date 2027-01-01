@@ -20,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-var rewriteTurnRe = regexp.MustCompile(`(?s)<li class="rewrite-turn"[^>]*>(.*?)</li>`)
+var rewriteEntryRe = regexp.MustCompile(`(?s)<li class="rewrite-entry"[^>]*>(.*?)</li>`)
 
 func rewritePanelHTML(t *testing.T, a *harness.App, msgID ident.MessageID) string {
 	t.Helper()
@@ -54,8 +54,8 @@ func drainStarted(a *harness.App) {
 	}
 }
 
-func rewriteTurns(panel string) []string {
-	matches := rewriteTurnRe.FindAllStringSubmatch(panel, -1)
+func rewriteEntries(panel string) []string {
+	matches := rewriteEntryRe.FindAllStringSubmatch(panel, -1)
 	out := make([]string, len(matches))
 	for i, m := range matches {
 		out[i] = m[1]
@@ -225,15 +225,15 @@ func TestRewriteSecondRequestRevisesShownDraft(t *testing.T) {
 	}
 	assertInOrder(t, chatBlock, "<Request>Make it longer</Request>", "<Draft>Draft one.</Draft>", "<Request>Less dialogue</Request>")
 
-	turns := rewriteTurns(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
-	if len(turns) != 2 {
-		t.Fatalf("turns = %d, want 2", len(turns))
+	entries := rewriteEntries(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
+	if len(entries) != 2 {
+		t.Fatalf("entries = %d, want 2", len(entries))
 	}
-	if !strings.Contains(turns[0], "Make it longer") || !strings.Contains(turns[0], "Draft one.") {
-		t.Errorf("turn 0 = %s", turns[0])
+	if !strings.Contains(entries[0], "Make it longer") || !strings.Contains(entries[0], "Draft one.") {
+		t.Errorf("entry 0 = %s", entries[0])
 	}
-	if !strings.Contains(turns[1], "Less dialogue") || !strings.Contains(turns[1], "Draft two.") {
-		t.Errorf("turn 1 = %s", turns[1])
+	if !strings.Contains(entries[1], "Less dialogue") || !strings.Contains(entries[1], "Draft two.") {
+		t.Errorf("entry 1 = %s", entries[1])
 	}
 	if lastSwipeCount(t, a) != 1 {
 		t.Fatalf("swipes = %d, want 1", lastSwipeCount(t, a))
@@ -340,18 +340,18 @@ func TestRewritePanelOffersArrowsOnlyOnLastRequestAndUseOnEveryDraft(t *testing.
 	postRewriteOK(t, a, narr.ID, "Second")
 	postNewDraftOK(t, a, narr.ID)
 
-	turns := rewriteTurns(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
-	if len(turns) != 2 {
-		t.Fatalf("turns = %d, want 2", len(turns))
+	entries := rewriteEntries(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
+	if len(entries) != 2 {
+		t.Fatalf("entries = %d, want 2", len(entries))
 	}
-	if strings.Contains(turns[0], "rewrite-arrows") || strings.Contains(turns[0], "R1 D1.") || !strings.Contains(turns[0], "R1 D2.") {
-		t.Errorf("first request turn wrong: %s", turns[0])
+	if strings.Contains(entries[0], "rewrite-arrows") || strings.Contains(entries[0], "R1 D1.") || !strings.Contains(entries[0], "R1 D2.") {
+		t.Errorf("first request entry wrong: %s", entries[0])
 	}
-	if !strings.Contains(turns[0], "rewrite-use") {
-		t.Errorf("first request missing Use control: %s", turns[0])
+	if !strings.Contains(entries[0], "rewrite-use") {
+		t.Errorf("first request missing Use control: %s", entries[0])
 	}
-	if !strings.Contains(turns[1], "rewrite-arrows") || !strings.Contains(turns[1], `<span class="rewrite-draft-counter">2 / 2</span>`) || !strings.Contains(turns[1], "rewrite-use") {
-		t.Errorf("second request turn wrong: %s", turns[1])
+	if !strings.Contains(entries[1], "rewrite-arrows") || !strings.Contains(entries[1], `<span class="rewrite-draft-counter">2 / 2</span>`) || !strings.Contains(entries[1], "rewrite-use") {
+		t.Errorf("second request entry wrong: %s", entries[1])
 	}
 }
 
@@ -873,14 +873,14 @@ func TestRewriteAfterUseRevisesFromUsedDraftText(t *testing.T) {
 	if !ok || strings.TrimSpace(cur) != "Draft one." {
 		t.Fatalf("<CurrentText> = %q, want Draft one.", cur)
 	}
-	turns := rewriteTurns(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
-	if len(turns) != 1 || strings.Contains(turns[0], "rewrite-used") {
-		t.Fatalf("new Swipe chat after use should hold only the new Draft: %+v", turns)
+	entries := rewriteEntries(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
+	if len(entries) != 1 || strings.Contains(entries[0], "rewrite-used") {
+		t.Fatalf("new Swipe chat after use should hold only the new Draft: %+v", entries)
 	}
 	switchSwipe(t, a, narr.ID, 0)
-	oldTurns := rewriteTurns(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
-	if len(oldTurns) != 1 || !strings.Contains(oldTurns[0], "rewrite-used") {
-		t.Fatalf("first Swipe lost its used Draft mark: %+v", oldTurns)
+	oldEntries := rewriteEntries(html.UnescapeString(rewritePanelHTML(t, a, narr.ID)))
+	if len(oldEntries) != 1 || !strings.Contains(oldEntries[0], "rewrite-used") {
+		t.Fatalf("first Swipe lost its used Draft mark: %+v", oldEntries)
 	}
 }
 

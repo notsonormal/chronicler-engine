@@ -103,7 +103,7 @@ When the client checks #clear_api_key and saves
 Then opening Edit again no longer shows "API key stored" or #clear_api_key
 ```
 
-#### Scenario 8: With no Connection the dashboard asks for one and the first Connection fills both roles and runs a turn
+#### Scenario 8: With no Connection the dashboard asks for one and the first Connection fills both roles and runs a Job
 
 ```gherkin
 Given a fresh engine whose Settings hold no Connection
@@ -115,5 +115,5 @@ When the client adds a Connection with the Add Connection dialog and the Custom 
 Then the Narrator and Quantifier role rows appear without a page load
 And the Narrator and Quantifier role selects show the new Connection selected
 When the client sends Action "look"
-Then the status shows Ready and the turn does not fail
+Then the status shows Ready and the Job does not fail
 ```

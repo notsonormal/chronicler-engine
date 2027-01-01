@@ -214,17 +214,17 @@ func TestNudgeMatchesStartRoomAndWithoutEveryShowsOnce(t *testing.T) {
 			t.Fatalf("narration calls = %d, want 4", len(narrs))
 		}
 		if strings.Contains(reqUserPrompt(narrs[0]), "<Nudge>") {
-			t.Fatalf("turn 1 prompt held <Nudge> before entering hall:\n%s", reqUserPrompt(narrs[0]))
+			t.Fatalf("narration 1 prompt held <Nudge> before entering hall:\n%s", reqUserPrompt(narrs[0]))
 		}
 		if !strings.Contains(reqUserPrompt(narrs[1]), "Offer tea.") {
-			t.Fatalf("turn 2 prompt lacked <Nudge>:\n%s", reqUserPrompt(narrs[1]))
+			t.Fatalf("narration 2 prompt lacked <Nudge>:\n%s", reqUserPrompt(narrs[1]))
 		}
 		if len(eventHeadersOf(a.Rows())) != 0 {
 			t.Fatalf("nudge wrote an event Narration: %+v", eventHeadersOf(a.Rows()))
 		}
 		for _, idx := range []int{2, 3} {
 			if strings.Contains(reqUserPrompt(narrs[idx]), "<Nudge>") {
-				t.Fatalf("turn %d prompt re-showed one-shot nudge:\n%s", idx+1, reqUserPrompt(narrs[idx]))
+				t.Fatalf("narration %d prompt re-showed one-shot nudge:\n%s", idx+1, reqUserPrompt(narrs[idx]))
 			}
 		}
 	})
@@ -313,7 +313,7 @@ func TestRepeatingNudgeCountsObjectiveOrGameNarrations(t *testing.T) {
 			if n == 6 {
 				room = "gate"
 			}
-			a.Model.Queue("narration", mock.Reply{Text: fmt.Sprintf("Turn %d.", n)}).
+			a.Model.Queue("narration", mock.Reply{Text: fmt.Sprintf("Message %d.", n)}).
 				Queue("quantifier", harness.QuantifierResult(room, ""))
 		}
 		for range 12 {
@@ -353,13 +353,13 @@ func TestRepeatingNudgeLoadsEntriesOnlyWhenDue(t *testing.T) {
 	a.Run("one")
 	st1 := readNudgeDebugState(t, a)
 	if _, ok := st1.LoadedEntries.Lore["fatigue"]; !ok || len(st1.HeldByRepeatingTriggers) != 1 || st1.HeldByRepeatingTriggers[0].Lore != "fatigue" {
-		t.Fatalf("after due turn: loaded=%+v held=%+v", st1.LoadedEntries, st1.HeldByRepeatingTriggers)
+		t.Fatalf("after due Message: loaded=%+v held=%+v", st1.LoadedEntries, st1.HeldByRepeatingTriggers)
 	}
 
 	a.Run("two")
 	st2 := readNudgeDebugState(t, a)
 	if len(st2.HeldByRepeatingTriggers) != 0 {
-		t.Fatalf("after non-due turn: held=%+v, want empty", st2.HeldByRepeatingTriggers)
+		t.Fatalf("after non-due Message: held=%+v, want empty", st2.HeldByRepeatingTriggers)
 	}
 }
 

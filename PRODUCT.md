@@ -26,7 +26,7 @@ Chronicler belongs to the same family as SillyTavern and Marinara Engine. The au
 ## Operating Context
 
 - The server runs locally. The player opens the dashboard in a desktop browser.
-- Each model call goes to a Connection: a provider, an address and a model. A turn costs money and takes several seconds.
+- Each model call goes to a Connection: a provider, an address and a model. A Job costs money and takes several seconds.
 - Play is a long reading session. The story log grows to many Messages in one Game.
 - An Autoplay run plays the Persona by itself for a set number of Cycles while the player watches.
 

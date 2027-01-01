@@ -854,7 +854,7 @@ func TestHistoryCutReshowsMaterialOfCurrentObjectiveAlone(t *testing.T) {
 			s.Worlds[0].Triggers = []world.Trigger{{Key: "t_first", Objective: "first"}}
 		}),
 	)
-	a.Model.Queue("narration", mock.Reply{Text: "First turn."}, mock.Reply{Text: "Second turn."}).
+	a.Model.Queue("narration", mock.Reply{Text: "First Message."}, mock.Reply{Text: "Second Message."}).
 		Queue("quantifier", objReport(), objReport()).
 		Queue("memory", sceneReply("Earlier events."))
 

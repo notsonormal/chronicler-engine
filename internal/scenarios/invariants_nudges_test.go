@@ -53,8 +53,8 @@ func TestNudgeScheduleThroughHTTPServer(t *testing.T) {
 	}
 
 	var users []string
-	labels := []string{"turn 1", "turn 2", "turn 3", "turn 4", "turn 4 retry"}
-	turn := func(label string, act func()) {
+	labels := []string{"action 1", "action 2", "action 3", "action 4", "action 4 retry"}
+	submit := func(label string, act func()) {
 		before := len(a.RequestTexts("narration"))
 		act()
 		after := a.RequestTexts("narration")
@@ -63,26 +63,26 @@ func TestNudgeScheduleThroughHTTPServer(t *testing.T) {
 		}
 		users = append(users, after[len(after)-1])
 	}
-	turn("turn 1", func() { a.Run("action one") })
-	turn("turn 2", func() { a.Run("action two") })
-	turn("turn 3", func() { a.Run("action three") })
-	turn("turn 4", func() { a.Run("action four") })
+	submit("action 1", func() { a.Run("action one") })
+	submit("action 2", func() { a.Run("action two") })
+	submit("action 3", func() { a.Run("action three") })
+	submit("action 4", func() { a.Run("action four") })
 	if got := a.Last().State.NarrationCount; got != 5 {
-		t.Fatalf("after turn 4 narration_count = %d, want 5", got)
+		t.Fatalf("after action 4 narration_count = %d, want 5", got)
 	}
-	turn("turn 4 retry", func() { retryLast(t, a) })
+	submit("action 4 retry", func() { retryLast(t, a) })
 	if got := a.Last().State.NarrationCount; got != 5 {
 		t.Fatalf("after Retry narration_count = %d, want 5 (Retry must not count twice)", got)
 	}
 	if got := a.Last().SwipeCount; got != 2 {
-		t.Fatalf("turn 4 SwipeCount = %d, want 2", got)
+		t.Fatalf("action 4 SwipeCount = %d, want 2", got)
 	}
 	want := []struct{ one, every bool }{
-		{true, true},   // turn 1: count 1, both first show
-		{false, false}, // turn 2: count 2
-		{false, false}, // turn 3: count 3
-		{false, true},  // turn 4: count 4, 4-1 is a multiple of 3
-		{false, true},  // Retry turn 4: same starting state count 4
+		{true, true},   // action 1: count 1, both first show
+		{false, false}, // action 2: count 2
+		{false, false}, // action 3: count 3
+		{false, true},  // action 4: count 4, 4-1 is a multiple of 3
+		{false, true},  // Retry action 4: same starting state count 4
 	}
 	for i, user := range users {
 		gotOne := strings.Contains(user, "One-shot nudge.")
@@ -92,7 +92,7 @@ func TestNudgeScheduleThroughHTTPServer(t *testing.T) {
 				labels[i], gotOne, gotEvery, want[i].one, want[i].every, user)
 		}
 	}
-	// The next turn would start from the Retry's Swipe, so it keeps the first count of the nudge.
+	// The next Message would start from the Retry's Swipe, so it keeps the first count of the nudge.
 	if got := a.Last().State.NudgeFirstShown["every_three_nudge"]; got != 1 {
 		t.Fatalf("after Retry nudge_first_shown = %d, want 1", got)
 	}

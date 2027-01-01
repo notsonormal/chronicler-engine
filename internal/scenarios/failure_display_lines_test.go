@@ -302,7 +302,7 @@ func TestAFailedCallRecordWriteKeepsTheOriginalFailureLine(t *testing.T) {
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 34
-func TestARefusedTurnWithNoConnectionNamesSettings(t *testing.T) {
+func TestARefusedJobWithNoConnectionNamesSettings(t *testing.T) {
 	t.Parallel()
 	a := appWithSettings(t, zeroConnectionSettings())
 	rec := a.Post("/action", harness.Command("look"))

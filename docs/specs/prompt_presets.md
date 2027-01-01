@@ -424,7 +424,7 @@ And the Quantifier call carries an output token limit of 9,000 tokens, a tempera
 And the Options call carries an output token limit of 8,000 tokens
 ```
 
-### Create with one mode, and the four lists of the panel
+### Create with one mode, and the lists of the panel
 
 #### Scenario 35: A create that checks one mode saves the preset for that mode only
 
@@ -443,10 +443,11 @@ Then the stored preset allows both modes
 #### Scenario 36: Each list of the panel shows the presets of its own type
 
 ```gherkin
-Given a created System, Quantifier, Impersonate and Options preset, each with its own name
+Given a created System, Quantifier, Objective Check, Impersonate and Options preset, each with its own name
 When the client GET /screen?parts=prompt-presets
 Then the "System Prompts" section shows the name of the System preset
 And the "Quantifier Prompts" section shows the name of the Quantifier preset
+And the "Objective Check Prompts" section shows the name of the Objective Check preset
 And the "Impersonate Prompts" section shows the name of the Impersonate preset
 And the "Options Prompts" section shows the name of the Options preset
 ```

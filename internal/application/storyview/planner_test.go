@@ -121,9 +121,9 @@ func TestWindowedStoryLoadsOpeningAndTailLeavingMiddleAsOutlineStubs(t *testing.
 		baseState := msgs[0].Swipes[msgs[0].ActiveSwipeIndex].State
 		storetest.WantOK(t, "seed", e.store.Update(t.Context(), e.gid, func(tx ports.GameTx) error {
 			_, err := tx.SaveText(
-				story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Turn 2", State: baseState}},
-				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Turn 3", State: baseState}},
-				story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Turn 4", State: baseState}},
+				story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Message 2", State: baseState}},
+				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Message 3", State: baseState}},
+				story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Message 4", State: baseState}},
 			)
 			return err
 		}))
@@ -134,7 +134,7 @@ func TestWindowedStoryLoadsOpeningAndTailLeavingMiddleAsOutlineStubs(t *testing.
 		if winStart != 2 || len(rows) != 4 || len(hist) != 4 {
 			t.Fatalf("winStart=%d rows=%d hist=%d", winStart, len(rows), len(hist))
 		}
-		if rows[0].Text == "" || rows[1].Text != "" || rows[2].Text != "Turn 3" || rows[3].Text != "Turn 4" {
+		if rows[0].Text == "" || rows[1].Text != "" || rows[2].Text != "Message 3" || rows[3].Text != "Message 4" {
 			t.Fatalf("unexpected loaded texts: [%q, %q, %q, %q]", rows[0].Text, rows[1].Text, rows[2].Text, rows[3].Text)
 		}
 	})
@@ -161,7 +161,7 @@ func TestPlanWindowedCutsEdgeCasesAndBackfill(t *testing.T) {
 				}
 				batch = append(batch, story.NewMessage{
 					Kind:  kind,
-					Swipe: story.NewSwipe{Text: fmt.Sprintf("Turn %d %s", i, strings.Repeat("lantern ", 20)), State: baseState},
+					Swipe: story.NewSwipe{Text: fmt.Sprintf("Message %d %s", i, strings.Repeat("lantern ", 20)), State: baseState},
 				})
 			}
 			_, err := tx.SaveText(batch...)

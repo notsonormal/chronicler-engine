@@ -414,7 +414,7 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 		`<div class="rewrite-body" data-message="5" data-swipe="2" data-busy="false">`,
 		`<h2 class="rewrite-title" id="rewrite-title">Rewrite · Swipe 2 of 3</h2>`,
 		`<button type="button" class="rewrite-clear" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Clear the requests and Drafts of this Swipe">Clear chat</button>`,
-		`<li class="rewrite-turn" id="rewrite-turn-2">`,
+		`<li class="rewrite-entry" id="rewrite-entry-2">`,
 		`<div class="rewrite-request">Make it longer</div>`,
 		`<button type="button" class="rewrite-remove" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Remove this request and everything after it" aria-label="Remove this request and everything after it">`,
 		`<div class="rewrite-current">Old &lt;text&gt;.</div>`,
@@ -797,12 +797,12 @@ func TestContextMarkup(t *testing.T) {
 			{
 				Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Tokens: 400, Count: 1,
 				Items: []views.ContextItem{{
-					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on · Engine Card change · Edited",
+					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on · Card change · Edited",
 					EditTargetKind: story.CardCharacter, EditTargetID: "ann",
 					HasCardChange: true, HasPlayerChange: true, Tokens: 400,
 					Fields: []views.ContextField{{
 						Label: "Scenario / Background", Value: "Ann guards the gate.",
-						CardChange: true, CardChangeNote: "Engine Card change (from Message #1)",
+						CardChange: true, CardChangeNote: "Card change (from Message #1)",
 						PlayerChange: true,
 					}},
 				}},
@@ -846,7 +846,7 @@ func TestContextMarkup(t *testing.T) {
 		`World &amp; State`,
 		`Recent Messages sent verbatim`,
 		`Summaries of older Messages`,
-		`Engine Card change (from Message #1)`,
+		`Card change (from Message #1)`,
 		`Too large`,
 		`Key word did not match`,
 		`id="context-edit-character-ann"`,
