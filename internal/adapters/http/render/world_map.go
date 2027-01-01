@@ -74,7 +74,10 @@ func (r *Renderer) WorldMap(v worldeditor.MapScreen, images []views.PickableImag
 	}
 	for _, m := range v.Moments {
 		label := "At “" + m.Name + "”"
-		if m.Tag != "" {
+		switch {
+		case m.Ref.Kind == world.PartScenario:
+			label = "At the start: “" + m.Name + "”"
+		case m.Tag != "":
 			label = "At the " + m.Tag + " “" + m.Name + "”"
 		}
 		data.Moments = append(data.Moments, views.ChoiceOption{Value: MomentAddress(v.Key, m.Ref).String(), Label: label, Selected: m.Ref == v.Moment})

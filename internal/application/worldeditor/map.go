@@ -25,7 +25,7 @@ type MapScreen struct {
 
 	Regions []Option
 	Rooms   []Option
-	// Moments are the Objectives, Events and Nudges at which the map can be seen as the player sees
+	// Moments are the starting scenarios, Objectives, Events and Nudges at which the map can be seen as the player sees
 	// it, and Moment the chosen one.
 	Moments []Moment
 	Moment  world.PartRef
@@ -39,8 +39,8 @@ type MapScreen struct {
 	Links    []LinkGroup
 }
 
-// Moment is a point of the story: an Objective, or an Event or a Nudge that happens in a Place. Tag
-// says which of the last two, as Item.Tag does.
+// Moment is a point of the story: a start of a Game, an Objective, or an Event or a Nudge that
+// happens in a Place. Tag says which of the last two, as Item.Tag does.
 type Moment struct {
 	Ref       world.PartRef
 	Name, Tag string
@@ -82,6 +82,9 @@ func mapScreen(c world.Contents, selected, moment world.PartRef) MapScreen {
 	for _, region := range w.Map.Regions {
 		names[region.ID] = region.Name
 		screen.Regions = append(screen.Regions, Option{string(region.ID), region.Name})
+	}
+	for _, s := range w.Scenarios {
+		screen.Moments = append(screen.Moments, Moment{Ref: world.PartRef{Kind: world.PartScenario, Key: string(s.ID)}, Name: s.Name})
 	}
 	for _, k := range inStoryOrder(w.Objectives) {
 		o, _ := w.Objective(k)
@@ -127,7 +130,8 @@ func mapScreen(c world.Contents, selected, moment world.PartRef) MapScreen {
 	return screen
 }
 
-// playerMap is the Room map of a Game that starts at the moment: at its Objective, or the one that an
+// playerMap is the Room map of a Game that starts at the moment: with its starting scenario, at its
+// Objective, or at the one that an
 // Event or a Nudge belongs to, with the player in its Place. A moment without a Place of its own
 // takes the one of its Objective, and standing says which. found is false when the World does not
 // say where the player is.
@@ -138,6 +142,11 @@ func playerMap(w world.World, moment world.PartRef) (drawn roommap.Map, standing
 		i := slices.IndexFunc(w.Triggers, func(t world.Trigger) bool { return string(t.Key) == moment.Key })
 		key, standing.Place = w.Triggers[i].Objective, w.Triggers[i].Place()
 		found = w.PlaceName(standing.Place) != ""
+	}
+	if moment.Kind == world.PartScenario {
+		i := slices.IndexFunc(w.Scenarios, func(s world.Scenario) bool { return string(s.ID) == moment.Key })
+		scenario = w.Scenarios[i]
+		standing.Place, found = string(scenario.StartingRoomID), true
 	}
 	if o, ok := w.Objective(key); ok {
 		scenario.Objectives = []ident.ObjectiveKey{o.Key}

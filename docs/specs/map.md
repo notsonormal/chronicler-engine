@@ -38,6 +38,7 @@ When the client opens the Map at the Event
 Then the hidden Room is not on the picture
 When the client opens the Map at the Objective
 Then the picture has it
+And "Show" also offers each starting scenario, with what the player sees when a Game starts with it
 ```
 
 #### Scenario 4: A Room warns when its Description does not mention an exit

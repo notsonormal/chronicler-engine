@@ -85,12 +85,14 @@ func TestARoomAddedOnTheMapGetsAnExitAndAWayBack(t *testing.T) {
 func TestMapAtAMomentHasOnlyWhatThePlayerKnows(t *testing.T) {
 	t.Parallel()
 	a := appWithMap(t)
-	contains(t, mapOf(t, a), "At “Arrive”", "At the Event “The bell”")
+	contains(t, mapOf(t, a), "At “Arrive”", "At the Event “The bell”", "At the start: “")
 	atEvent := mapOf(t, a, "trigger/bell")
 	contains(t, atEvent, "What the player sees", "Great Hall")
 	if strings.Contains(atEvent, `data-room-id="vault"`) {
 		t.Error("the picture shows a Room that the player does not know")
 	}
+	start := storedWorld(t, a, "keep").Scenarios[0]
+	contains(t, mapOf(t, a, "scenario/"+string(start.ID)), "What the player sees")
 	loot := mapOf(t, a, "objective/loot")
 	contains(t, loot, `data-room-id="vault"`, "“Loot” has no Place. The player is put in", "Keep Gate", "which it needs.")
 }
