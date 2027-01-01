@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { needsLayout } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
+import { openWorldEditor } from "./support/worlds";
 import { askNow, pollUntilReady, slowTheTimer } from "./support/screen";
 
 function seedManualEventsOnDeathFlag(dataDir: string): void {
@@ -56,12 +57,6 @@ async function setGameEventsMode(page: Page, activeId: string, eventsMode: "manu
   await waitForScreen(page);
 }
 
-async function openWorldsTab(page: Page): Promise<void> {
-  await page.locator('[data-tab="worlds"]').click();
-  await expect(page.locator("#world-new-open")).toBeVisible();
-  await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy", "");
-}
-
 // [docs/specs/browser_triggers.md] SCENARIO: 1
 test("creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the tree and preview", needsLayout, async ({
   page,
@@ -70,10 +65,9 @@ test("creating, editing, reordering, and deleting a Trigger from the Worlds tab 
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
+  await openWorldEditor(page, "redmist_estate");
 
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await page.locator('[data-worlds-sel="world:redmist_estate:triggers"]').click();
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:triggers"]').click();
   await expect(page.locator("#trigger-new-open-redmist_estate")).toBeVisible();
 
   await page.locator("#trigger-new-open-redmist_estate").click();
@@ -143,10 +137,9 @@ test("typing a Trigger name auto-fills the key until the author edits it", needs
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
+  await openWorldEditor(page, "redmist_estate");
 
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await page.locator('[data-worlds-sel="world:redmist_estate:triggers"]').click();
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:triggers"]').click();
   await page.locator("#trigger-new-open-redmist_estate").click();
 
   const dialog = page.locator("#edit-dialog");

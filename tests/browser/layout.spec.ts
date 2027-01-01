@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { needsLayout, needsPseudoElementStyle } from "./support/chromium";
 import { expect, gameOf, openDashboard, sendAction, test } from "./support/fixtures";
+import { openWorldEditor } from "./support/worlds";
 import { dataDir, repoRoot } from "./support/paths";
 import { keepTheTimer } from "./support/screen";
 
@@ -736,8 +737,7 @@ test("checkboxes keep their checked fill in dialogs and World forms", needsLayou
   await page.keyboard.press("Escape");
   await expect(page.locator("#edit-dialog")).not.toHaveAttribute("open", "");
 
-  await page.locator('[data-tab="worlds"]').click();
-  await page.locator('[data-worlds-sel="world:redmist_estate"]').click();
+  await openWorldEditor(page, "redmist_estate");
   await page.locator("#world-edit-open-redmist_estate").click();
   const worldBox = '.world-form-container input[name="options_always_on"]';
   await expect(page.locator(worldBox)).toBeVisible();

@@ -5,6 +5,7 @@ import { needsLayout, needsRealClicks } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
 import { askNow, bumpRevision, holdScreenLoads, slowTheTimer } from "./support/screen";
+import { openWorldEditor } from "./support/worlds";
 
 async function openWorldsTab(page: Page): Promise<void> {
   await page.locator('[data-tab="worlds"]').click();
@@ -39,9 +40,8 @@ test("updating a World saves Narrator Mode, Perspective and Tense together, and 
 
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
+  await openWorldEditor(page, "test");
 
-  await page.locator('[data-worlds-sel="world:test"]').click();
   const editButton = page.locator("#world-edit-open-test");
   await expect(editButton).toBeVisible();
   await editButton.click();
@@ -103,42 +103,10 @@ test("the tree selection and open nodes survive a screen load, a tab change and 
   page,
   launch,
 }) => {
-  const engine = await launch(
-    {},
-    {
-      prepareData(dataDir) {
-        rmSync(join(dataDir, "worlds", "the_pk_girl"), { recursive: true, force: true });
-        rmSync(join(dataDir, "characters", "the_pk_girl"), { recursive: true, force: true });
-        rmSync(join(dataDir, "personas", "the_pk_girl"), { recursive: true, force: true });
-        writeFileSync(
-          join(dataDir, "personas", "wanderer.json"),
-          JSON.stringify({
-            name: "Wanderer",
-            description: "Free persona for tree test.",
-            personality: "Observant",
-            scenario: "",
-            secrets: "",
-            example_dialogue: "",
-            inventory: [],
-          }),
-        );
-      },
-    },
-  );
-
+  const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
-
-  await expect(page.locator("#world-death_flag")).toBeVisible();
-  await expect(page.locator("#world-redmist_estate")).toBeVisible();
-  await expect(worldDetails(page, "death_flag")).toHaveAttribute("open", "");
-  await expect(worldDetails(page, "redmist_estate")).not.toHaveAttribute("open", "");
-
-  await page.locator("#world-death_flag summary.world-tree-chev").click();
-  await expect(worldDetails(page, "death_flag")).not.toHaveAttribute("open", "");
-
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
+  await openWorldEditor(page, "redmist_estate");
   await expect(worldDetails(page, "redmist_estate")).toHaveAttribute("open", "");
 
   await page.locator('[data-worlds-sel="world:redmist_estate:character:gabriella"]').click();
@@ -151,29 +119,30 @@ test("the tree selection and open nodes survive a screen load, a tab change and 
   const triggerName = ((await triggerLink.textContent()) ?? "").trim();
   await triggerLink.click();
 
-  await expect(page.locator(`.world-tree [data-worlds-sel="${triggerSel}"]`)).toHaveAttribute("aria-current", "true");
+  const leaf = page.locator(`.world-tree [data-worlds-sel="${triggerSel}"]`);
+  await expect(leaf).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".world-pane-head h2")).toHaveText(triggerName);
+  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
+  await expect(worldDetails(page, "redmist_estate")).not.toHaveAttribute("open", "");
+
+  const stillThere = async () => {
+    await expect(leaf).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(".world-pane-head h2")).toHaveText(triggerName);
+    await expect(worldDetails(page, "redmist_estate")).not.toHaveAttribute("open", "");
+  };
 
   await bumpRevision(page, engine);
   await askNow(page);
-  await expect(page.locator(`.world-tree [data-worlds-sel="${triggerSel}"]`)).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".world-pane-head h2")).toHaveText(triggerName);
+  await stillThere();
 
   await page.locator('[data-tab="games"]').click();
   await expect(page.locator("#game-new-open")).toBeVisible();
-  await openWorldsTab(page);
-
-  await expect(page.locator(`.world-tree [data-worlds-sel="${triggerSel}"]`)).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".world-pane-head h2")).toHaveText(triggerName);
-  await expect(worldDetails(page, "death_flag")).not.toHaveAttribute("open", "");
-  await expect(worldDetails(page, "redmist_estate")).toHaveAttribute("open", "");
+  await page.locator('[data-tab="worlds"]').click();
+  await stillThere();
 
   await page.reload();
   await waitForScreen(page);
-  await expect(page.locator(`.world-tree [data-worlds-sel="${triggerSel}"]`)).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".world-pane-head h2")).toHaveText(triggerName);
-  await expect(worldDetails(page, "death_flag")).not.toHaveAttribute("open", "");
-  await expect(worldDetails(page, "redmist_estate")).toHaveAttribute("open", "");
+  await stillThere();
 });
 
 // [docs/specs/browser_worlds.md] SCENARIO: 3
@@ -181,8 +150,8 @@ test("a selection click during a screen load drops the stale answer", async ({ p
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Death Flag: Your Family's Full of Villains");
+  await openWorldEditor(page, "redmist_estate");
+  await expect(page.locator(".world-pane-head h2")).toHaveText("Redmist Estate");
 
   const held = holdScreenLoads(page, { times: 1 });
   await held.start();
@@ -191,52 +160,62 @@ test("a selection click during a screen load drops the stale answer", async ({ p
   const initialAsk = page.evaluate(() => (window as unknown as { askNow(): Promise<void> }).askNow());
   await held.waitForHeld(1);
 
-  await page.locator('[data-worlds-sel="free"]').click();
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
   await held.release();
   await initialAsk;
 
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Free Personas");
-  await expect(page.locator(".world-pane-head h2")).not.toHaveText("Death Flag: Your Family's Full of Villains");
+  await expect(page.locator(".world-pane-head h2")).toHaveText("Characters of Redmist Estate");
 });
 
 // [docs/specs/browser_worlds.md] SCENARIO: 4
-test("creating, editing and deleting a World from the tree updates the tree and preview", needsRealClicks, async ({ page, launch }) => {
+test("a World made with the Quick setup opens its editor, plays a Game and can be deleted", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
   await openWorldsTab(page);
 
   await page.locator("#world-new-open").click();
+  const form = page.locator("#world-quick-setup");
+  await form.locator('input[name="name"]').fill("The Quiet Harbour");
+  await form.locator('input[name="room"]').fill("Harbour Office");
+  await form.locator('input[name="character"]').fill("Mara");
+  await form.locator('input[name="persona"]').fill("Ilan");
+  await form.locator('textarea[name="opening"]').fill("The bell on the quay rings once.");
+
+  // What was typed stays through a screen load.
+  await bumpRevision(page, engine);
+  await askNow(page);
+  await expect(form.locator('input[name="name"]')).toHaveValue("The Quiet Harbour");
+
+  let posts = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/quick-setup") posts += 1;
+  });
+  await form.locator('button[type="submit"]').dblclick();
+
+  await expect(page).toHaveURL(/#world\/the_quiet_harbour[^/]*\/edit$/);
+  await expect(page.locator(".world-pane-head h2")).toHaveText("The Quiet Harbour");
+  expect(posts).toBe(1);
+
+  await page.goBack();
+  await expect(page.locator("#world-new-open")).toBeVisible();
+  await expect(page.locator("ul.world-rows a", { hasText: "The Quiet Harbour" })).toHaveCount(1);
+
+  await page.locator("ul.world-rows a", { hasText: "The Quiet Harbour" }).click();
+  await page.locator('[id^="world-game-new-open-"]').click();
   const dialog = page.locator("#edit-dialog");
-  const form = dialog.locator("#world-form-container form");
-  await expect(form).toBeVisible();
-
-  await form.locator('input[name="key"]').fill("browser_world");
-  await form.locator('input[name="name"]').fill("Browser Created World");
-  await form.locator('textarea[name="description"]').fill("Initial browser description.");
-  await form
-    .locator('textarea[name="map_json"]')
-    .fill('{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}');
-  await form.locator('textarea[name="scenarios_json"]').fill("[]");
-  await form.locator('button[type="submit"]').click();
+  await expect(dialog.locator('select[name="persona_key"]')).toContainText("Ilan");
+  await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
+  await expect(page.locator("#story-log")).toContainText("The bell on the quay rings once.");
+  await page.locator("#command-input").fill("I look around.");
+  await page.locator("#command-input").press("Enter");
+  await expect(page.locator("#story-log .log-entry")).toHaveCount(3);
 
-  const createdNode = page.locator("#world-browser_world");
-  await expect(createdNode).toBeVisible();
-  await createdNode.locator('[data-worlds-sel="world:browser_world"]').click();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Browser Created World");
-
-  await page.locator("#world-edit-open-browser_world").click();
-  await expect(form).toBeVisible();
-  await form.locator('textarea[name="description"]').fill("Updated browser description.");
-  await form.locator('button[type="submit"]').click();
-  await expect(dialog).toBeHidden();
-  await expect(page.locator(".world-pane")).toContainText("Updated browser description.");
-
+  await page.locator('[data-tab="worlds"]').click();
   await acceptDialogs(page, { once: true });
-  await page.locator("#world-delete-browser_world").click();
-  await expect(createdNode).toHaveCount(0);
-  await expect(page.locator(".world-pane-head h2")).toHaveText("Death Flag: Your Family's Full of Villains");
+  await page.locator('[id^="world-delete-"]').click();
+  await expect(page.locator("#notice")).toContainText("Cannot delete world with 1 game");
 });
 
 // [docs/specs/browser_worlds.md] SCENARIO: 5
@@ -249,8 +228,8 @@ test("exporting a World downloads a World file and importing adds it and imports
   await openDashboard(page, engine);
   await openWorldsTab(page);
 
-  await page.locator('[data-worlds-sel="world:the_pk_girl"]').click();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("The PK Girl");
+  await page.locator('ul.world-rows a[href="#world/the_pk_girl"]').click();
+  await expect(page.locator("#worlds-tab h2")).toHaveText("The PK Girl");
 
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#world-export-the_pk_girl").click();
@@ -261,6 +240,7 @@ test("exporting a World downloads a World file and importing adds it and imports
   const zipBuffer = readFileSync(downloadedPath!);
   expect(zipBuffer.subarray(0, 2).toString()).toBe("PK");
 
+  await page.locator('#worlds-tab nav a[href="#worlds"]').click();
   await page.locator("#world-import-open").click();
   const dialog = page.locator("#edit-dialog");
   const form = dialog.locator("#world-import-form-container form");
@@ -274,9 +254,8 @@ test("exporting a World downloads a World file and importing adds it and imports
   await form.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  const copiedNode = page.locator("#world-the_pk_girl_2");
-  await expect(copiedNode).toBeVisible();
-  await expect(page.locator(".world-pane-head h2")).toHaveText("The PK Girl (Copy)");
+  await expect(page).toHaveURL(/#world\/the_pk_girl_2$/);
+  await expect(page.locator("#worlds-tab h2")).toHaveText("The PK Girl (Copy)");
 });
 
 // [docs/specs/browser_worlds.md] SCENARIO: 6
@@ -289,7 +268,9 @@ test("importing an invalid World file shows an inline error and leaves the tree 
   await openDashboard(page, engine);
   await openWorldsTab(page);
 
-  const initialWorldCount = await page.locator(".world-tree-world").count();
+  const worlds = page.locator('ul.world-rows li[id^="world-"]');
+  await expect(worlds.first()).toBeVisible();
+  const initialWorldCount = await worlds.count();
   await page.locator("#world-import-open").click();
   const dialog = page.locator("#edit-dialog");
   const form = dialog.locator("#world-import-form-container form");
@@ -305,5 +286,41 @@ test("importing an invalid World file shows an inline error and leaves the tree 
   await expect(dialog).toBeVisible();
   await expect(form.locator('[data-error-slot="world-import-form"]')).toBeVisible();
   await expect(form.locator('[data-error-slot="world-import-form"]')).toContainText("not a valid zip");
-  await expect(page.locator(".world-tree-world")).toHaveCount(initialWorldCount);
+  await expect(worlds).toHaveCount(initialWorldCount);
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 7
+test("the page of a World shows spoilers on request, and Back and a reload keep the screen", needsRealClicks, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+
+  await page.locator('ul.world-rows a[href="#world/the_pk_girl"]').click();
+  const screen = page.locator("#worlds-tab");
+  await expect(screen.locator("h2")).toHaveText("The PK Girl");
+  await expect(screen).not.toContainText("Katryn");
+
+  await page.locator("#world-spoilers").click();
+  await expect(screen).toContainText("Katryn");
+  await page.locator("#world-spoilers").click();
+  await expect(screen).not.toContainText("Katryn");
+
+  await page.locator("#world-edit-the_pk_girl").click();
+  await expect(page).toHaveURL(/#world\/the_pk_girl\/edit$/);
+  await expect(page.locator("#world-the_pk_girl")).toBeVisible();
+
+  await page.goBack();
+  await expect(screen.locator("h2")).toHaveText("The PK Girl");
+  await expect(page.locator("#world-edit-the_pk_girl")).toBeVisible();
+
+  await page.reload();
+  await waitForScreen(page);
+  await expect(page.locator("#world-edit-the_pk_girl")).toBeVisible();
+
+  await page.goBack();
+  await expect(page.locator("#world-new-open")).toBeVisible();
 });

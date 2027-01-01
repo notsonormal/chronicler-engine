@@ -4,10 +4,10 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 1: Creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the tree and preview
+#### Scenario 1: Creating, editing, reordering, and deleting a Trigger in the editor of a World updates the tree and preview
 
 ```gherkin
-Given the Worlds tab is open and the client selects the Triggers group of the test World
+Given the editor of the test World is open and the client selects its Triggers group
 When the client activates New Trigger and types the name "Merchant Warning"
 Then the key field fills with "merchant_warning"
 When the client selects a Character, condition, Room, repeat state, and direction, and submits

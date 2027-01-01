@@ -29,28 +29,26 @@ When editing an existing Persona
 Then the Key input is readOnly and typing into Name does not change Key
 ```
 
-#### Scenario 3: Creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates the tree and preview
+#### Scenario 3: Creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates what shows them
 
 ```gherkin
-Given the Worlds tab is open in a live app with an active Game using Free Persona "test_player"
-When the user tries to delete "test_player" from the Free Personas preview
+Given the list of Worlds is open in a live app with an active Game using Free Persona "test_player"
+When the user tries to delete "test_player" from the Free Personas on the list
 Then the delete is refused and #notice names the active Game
-When the user opens Free Personas, clicks New Free Persona, fills Card, Inventory, and picks a seed portrait, and submits
-Then the new Free Persona appears in the tree and her preview renders the chosen portrait image
+When the user clicks New Free Persona, fills Card, Inventory, and picks a seed portrait, and submits
+Then the new Free Persona appears on the list with the chosen portrait image
 When the user edits that Free Persona's description and saves, then deletes her
-Then the preview updates after edit and the Free Persona leaves the tree after delete, falling back to Free Personas
-When the user opens World Personas of a World, clicks New World Persona, creates, edits, and deletes a World Persona
+Then her row updates after the edit and leaves the list after the delete
+When the user opens the editor of a World, opens its World Personas, clicks New World Persona, creates, edits, and deletes a World Persona
 Then the tree and preview update at each step and fall back to her World after delete
 ```
 
-#### Scenario 4: Copying a Persona selects the copy and opens its editor
+#### Scenario 4: Copying a Persona shows the copy and opens its editor
 
 ```gherkin
-Given the Worlds tab is open in a live app with World Persona "test_resident"
-When the user folds the Free Personas node and scrolls the preview pane down
+Given the editor of a World is open in a live app with World Persona "test_resident"
+When the user scrolls the preview pane down
 And the user opens Copy…, sees only the allowed targets, chooses Free Personas, and submits
-Then the copy "test_resident_2" appears under Free Personas as the selected item
-And the folded Free Personas node opens, so the copy is visible in the tree
-And the preview pane is scrolled to its top
+Then the list of Worlds opens, with the copy "test_resident_2" under Free Personas
 And the copy's editor opens with its copied fields and the screen converges without another reload
 ```

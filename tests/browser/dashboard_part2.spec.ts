@@ -3,6 +3,7 @@ import { needsPlaceholderShown, needsRealClicks } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import type { Engine } from "./support/engine";
 import { expect, gameOf, openDashboard, sendAction, submitCommand, test, waitForScreen } from "./support/fixtures";
+import { openWorldEditor } from "./support/worlds";
 import {
   askNow,
   bumpRevision,
@@ -293,9 +294,7 @@ test("the close control of the notice hides it", needsRealClicks, async ({ page,
     route.fulfill({ status: 500, body: 'The World "Redmist Estate" was not deleted.\nStub delete error' }),
   );
 
-  await page.locator('[data-tab="worlds"]').click();
-  await expect(page.locator("#world-redmist_estate")).toBeVisible();
-  await page.locator('[data-worlds-sel="world:redmist_estate"]').click();
+  await openWorldEditor(page, "redmist_estate");
   await expect(page.locator("#world-delete-redmist_estate")).toBeVisible();
   await page.locator("#world-delete-redmist_estate").click();
 
@@ -386,9 +385,7 @@ test("request answers route by status and context and format line one and detail
     (route) => route.fulfill({ status: 400, body: 'The World "Redmist Estate" was not deleted: World still has games.' }),
     { times: 1 },
   );
-  await page.locator('[data-tab="worlds"]').click();
-  await expect(page.locator("#world-redmist_estate")).toBeVisible();
-  await page.locator('[data-worlds-sel="world:redmist_estate"]').click();
+  await openWorldEditor(page, "redmist_estate");
   await expect(page.locator("#world-delete-redmist_estate")).toBeVisible();
   await page.locator("#world-delete-redmist_estate").click();
   await expect(page.locator("#notice .error-disclosure-text")).toHaveText(
@@ -457,9 +454,7 @@ test("a notice stays until the next request, until a failing screen load works a
     route.fulfill({ status: 500, body: 'The World "Redmist Estate" was not deleted.\nStub error' }),
   );
 
-  await page.locator('[data-tab="worlds"]').click();
-  await expect(page.locator("#world-redmist_estate")).toBeVisible();
-  await page.locator('[data-worlds-sel="world:redmist_estate"]').click();
+  await openWorldEditor(page, "redmist_estate");
   await expect(page.locator("#world-delete-redmist_estate")).toBeVisible();
   await page.locator("#world-delete-redmist_estate").click();
   const notice = page.locator("#notice");
@@ -479,7 +474,7 @@ test("a notice stays until the next request, until a failing screen load works a
   await page.locator("#edit-dialog [data-close-dialog]").first().click();
   await expect(page.locator("#edit-dialog")).not.toHaveAttribute("open", "");
 
-  await page.locator('[data-tab="worlds"]').click();
+  await openWorldEditor(page, "redmist_estate");
   await page.locator("#world-delete-redmist_estate").click();
   await expect(notice).toBeVisible();
 
@@ -544,9 +539,7 @@ test("no answer raises the unreachable banner and nothing else", async ({ page, 
 
   const abortChanges = (route: Route) => route.abort("failed");
 
-  await page.locator('[data-tab="worlds"]').click();
-  await expect(page.locator("#world-redmist_estate")).toBeVisible();
-  await page.locator('[data-worlds-sel="world:redmist_estate"]').click();
+  await openWorldEditor(page, "redmist_estate");
   await expect(page.locator("#world-delete-redmist_estate")).toBeVisible();
   const abortWorldDelete = (route: Route) => route.abort("failed");
   await page.route("**/worlds/redmist_estate/delete", abortWorldDelete);

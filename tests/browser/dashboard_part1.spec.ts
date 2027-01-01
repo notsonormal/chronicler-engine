@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import { acceptDialogs } from "./support/dialogs";
 import type { Engine } from "./support/engine";
 import { expect, gameOf, openDashboard, sendAction, submitCommand, test, waitForScreen } from "./support/fixtures";
+import { openWorldEditor } from "./support/worlds";
 import {
   askNow,
   bumpRevision,
@@ -438,9 +439,7 @@ test("an invalid or failed row button keeps its row untouched and reports in the
     { times: 1 },
   );
 
-  await page.locator('[data-tab="worlds"]').click();
-  await expect(page.locator("#world-redmist_estate")).toBeVisible();
-  await page.locator('[data-worlds-sel="world:redmist_estate"]').click();
+  await openWorldEditor(page, "redmist_estate");
   const worldDel = page.locator("#world-delete-redmist_estate");
   await expect(worldDel).toBeVisible();
   await page.evaluate(() => {

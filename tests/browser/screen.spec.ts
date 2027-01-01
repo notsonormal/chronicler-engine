@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { acceptDialogs } from "./support/dialogs";
 import type { Engine } from "./support/engine";
 import { expect, createGame, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
+import { openWorldEditor } from "./support/worlds";
 import {
   askNow,
   bumpRevision,
@@ -1184,7 +1185,8 @@ test("Settings and Worlds stay shared across tabs", async ({ page, context, laun
   await expect(tab2.locator("#check_mode")).toHaveValue("spell");
 
   await page.locator('[data-tab="worlds"]').click();
-  const editWorld = page.locator('#worlds-tab button[hx-get^="/worlds/"][hx-get$="/edit"]').first();
+  await openWorldEditor(page, "redmist_estate");
+  const editWorld = page.locator("#world-edit-open-redmist_estate");
   await expect(editWorld).toBeVisible();
   await editWorld.click();
   await expect(page.locator("#edit-dialog form")).toBeVisible();

@@ -56,10 +56,10 @@ When the user clicks Remove
 Then the hidden input and preview clear and aria-disabled on Remove becomes "true"
 ```
 
-#### Scenario 5: Creating, editing, and deleting a Character from the Worlds tab updates the tree and preview
+#### Scenario 5: Creating, editing, and deleting a Character in the editor of a World updates the tree and preview
 
 ```gherkin
-Given the Worlds tab is open in a live app
+Given the editor of a World is open in a live app
 When the user opens Characters of a World, clicks New Character, fills Card, Relationships, Inventory, and picks a seed portrait on the Portrait tab, and submits
 Then the new Character appears in the tree and group list and her preview renders the chosen portrait image
 When the user opens that Character's preview, clicks Edit, updates her description and secrets, and saves

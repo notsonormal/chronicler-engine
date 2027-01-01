@@ -1,13 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Engine } from "./support/engine";
 import { expect, openDashboard, test } from "./support/fixtures";
+import { openWorldEditor } from "./support/worlds";
 import { askNow, slowTheTimer } from "./support/screen";
 
 async function openStory(page: Page, engine: Engine, objective?: string): Promise<void> {
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await page.locator('[data-tab="worlds"]').click();
-  await page.locator('[data-worlds-sel="world:the_pk_girl"]').click();
+  await openWorldEditor(page, "the_pk_girl");
   await page.locator('[data-worlds-sel="world:the_pk_girl:story"]').first().click();
   await expect(page.locator(".story-editor")).toBeVisible();
   if (!objective) return;

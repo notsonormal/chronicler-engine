@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { needsFileInputReset, needsLayout, needsRealClicks } from "./support/chromium";
 import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
+import { openWorldEditor } from "./support/worlds";
 import { slowTheTimer } from "./support/screen";
 
 const TINY_PNG = Buffer.from([
@@ -11,14 +12,7 @@ const TINY_PNG = Buffer.from([
   0x44, 0xae, 0x42, 0x60, 0x82,
 ]);
 
-async function openWorldsTab(page: Page): Promise<void> {
-  await page.locator('[data-tab="worlds"]').click();
-  await expect(page.locator("#world-new-open")).toBeVisible();
-  await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy", "");
-}
-
 async function expandRedmistAndSelectGabriella(page: Page): Promise<void> {
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
   await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:character:gabriella"]').click();
   await expect(page.locator(".world-pane-head h2")).toHaveText("Gabriella");
 }
@@ -36,7 +30,7 @@ test("tabbed Character editor switches ARIA tabs cleanly across all four section
   await page.setViewportSize({ width: 1280, height: 500 });
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
+  await openWorldEditor(page, "redmist_estate");
   await expandRedmistAndSelectGabriella(page);
 
   await page.locator("#character-edit-open-redmist_estate-gabriella").click();
@@ -89,7 +83,7 @@ test("tabbed Character editor switches ARIA tabs cleanly across all four section
   page.off("request", countSave);
   expect(saveRequests).toBe(0);
 
-  await page.locator('[data-worlds-sel="world:redmist_estate:characters"]').click();
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
   await page.locator("#character-new-open-redmist_estate").click();
   await expect(dialog.locator("#character-name")).toBeVisible();
   const scrollTop = await dialog.evaluate((el) => el.scrollTop);
@@ -111,9 +105,8 @@ test("key auto-fills from Name on create until manually edited and stays read-on
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await page.locator('[data-worlds-sel="world:redmist_estate:characters"]').click();
+  await openWorldEditor(page, "redmist_estate");
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
   await page.locator("#character-new-open-redmist_estate").click();
 
   const dialog = page.locator("#edit-dialog");
@@ -145,9 +138,8 @@ test("relationship rows can be added and removed and only remaining row is poste
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await page.locator('[data-worlds-sel="world:redmist_estate:characters"]').click();
+  await openWorldEditor(page, "redmist_estate");
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
   await page.locator("#character-new-open-redmist_estate").click();
   const dialog = page.locator("#edit-dialog");
   await dialog.locator("#character-name").fill("Elara");
@@ -186,9 +178,8 @@ test("portrait slot picks an existing seed image, shows preview and path, and Re
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await page.locator('[data-worlds-sel="world:redmist_estate:characters"]').click();
+  await openWorldEditor(page, "redmist_estate");
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
   await page.locator("#character-new-open-redmist_estate").click();
 
   const dialog = page.locator("#edit-dialog");
@@ -224,9 +215,8 @@ test("creating, editing, and deleting a Character from the Worlds tab updates th
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await page.locator('[data-worlds-sel="world:redmist_estate:characters"]').click();
+  await openWorldEditor(page, "redmist_estate");
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
 
   await page.locator("#character-new-open-redmist_estate").click();
   const dialog = page.locator("#edit-dialog");
@@ -282,9 +272,8 @@ test("a file chosen in a portrait slot previews and picking a seed image or Remo
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldsTab(page);
-  await page.locator("#world-redmist_estate summary.world-tree-chev").click();
-  await page.locator('[data-worlds-sel="world:redmist_estate:characters"]').click();
+  await openWorldEditor(page, "redmist_estate");
+  await page.locator('.world-tree [data-worlds-sel="world:redmist_estate:characters"]').click();
   await page.locator("#character-new-open-redmist_estate").click();
 
   const dialog = page.locator("#edit-dialog");

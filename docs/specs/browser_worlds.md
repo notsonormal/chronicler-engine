@@ -25,54 +25,79 @@ Then the Narrator Mode, Perspective and Tense selects show "interactive_fiction"
 #### Scenario 2: The tree selection and open nodes survive a screen load, a tab change and a reload
 
 ```gherkin
-Given the Worlds tab is open with two Worlds and Free Personas
-When the client collapses the first World, expands the second World, and selects a Character in the second World
+Given the editor of a World is open
+When the client selects a Character
 And the client clicks a Trigger link in that Character's preview
+And the client collapses the World's node
 And the revision moves and the screen loads
 And the client switches to the Games tab and back to the Worlds tab
 And the client reloads the page
 Then the selected Trigger stays selected in the tree and preview pane
-And the collapsed first World stays collapsed while the expanded second World stays open
+And the collapsed World stays collapsed
 ```
 
 #### Scenario 3: A selection click during a screen load drops the stale answer
 
 ```gherkin
-Given the Worlds tab is open and quiet
+Given the editor of a World is open and quiet
 And a load of the Worlds part is held in flight for the initial selection
-When the client clicks Free Personas in the tree while the load is in flight
+When the client clicks Characters in the tree while the load is in flight
 And the held load answer arrives
-Then the preview pane shows Free Personas and not the stale selection
+Then the preview pane shows the Characters and not the stale selection
 ```
 
-#### Scenario 4: Creating, editing and deleting a World from the tree updates the tree and preview
+#### Scenario 4: A World made with the Quick setup opens its editor, plays a Game and can be deleted
 
 ```gherkin
-Given the Worlds tab is open
-When the client activates Create New World and submits a new World
-Then the new World appears in the tree
-When the client selects the new World and activates Edit World in the preview pane header
-And the client saves a changed description
-Then the preview pane shows the updated description
-When the client deletes the new World from the preview pane header and confirms
-Then the deleted World leaves the tree and the preview falls back to the remaining World
+Given the list of Worlds is open
+When the client activates Create New World, fills the Quick setup, and the screen loads
+Then what was typed stays
+When the client double-clicks "Create World"
+Then the browser POSTs /quick-setup once and the editor of the new World opens
+When the client goes back
+Then the list of Worlds shows and holds the new World once
+When the client opens the page of the new World, activates New Game, and creates the Game
+Then the story starts with the opening text
+When the client sends an Input
+Then the Narration arrives
+When the client returns to the Worlds tab, activates Delete, and confirms
+Then the notice says that the World has 1 Game
 ```
 
 #### Scenario 5: Exporting a World downloads a World file and importing adds it and imports a copy on collision
 
 ```gherkin
-Given the Worlds tab is open with a World
-When the client activates Export in the World preview pane header
+Given the page of a World is open
+When the client activates Export
 Then the browser downloads a ".zip" World file
 When the client activates Import World, chooses the downloaded World file, and submits
-Then the edit dialog closes and the imported copy appears in the tree with a clear copy name and is selected in the preview pane
+Then the edit dialog closes and the page of the imported copy opens with a clear copy name
 ```
 
-#### Scenario 6: Importing an invalid World file shows an inline error and leaves the tree unchanged
+#### Scenario 6: Importing an invalid World file shows an inline error and leaves the list unchanged
 
 ```gherkin
-Given the Worlds tab is open
+Given the list of Worlds is open
 When the client activates Import World, chooses a non-zip file, and submits
 Then the edit dialog stays open and shows an inline error message
-And the Worlds tree stays unchanged
+And the list of Worlds stays unchanged
+```
+
+#### Scenario 7: The page of a World shows spoilers on request, and Back and a reload keep the screen
+
+```gherkin
+Given the page of "The PK Girl" is open
+Then it does not name Katryn
+When the client activates "Show spoilers"
+Then the page names Katryn
+When the client activates "Hide spoilers"
+Then it does not name Katryn
+When the client activates Edit World
+Then the address names the editor of the World and the editor shows
+When the client goes back
+Then the page of the World shows
+When the client reloads
+Then the page of the World shows
+When the client goes back again
+Then the list of Worlds shows
 ```
