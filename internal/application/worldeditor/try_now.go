@@ -14,7 +14,7 @@ import (
 )
 
 // now is the panel "Now". What it says of why an Event or a Nudge waits comes from the rules.
-func (t tryRun) now(state story.SwipeState) TryNow {
+func (t tryWorld) now(state story.SwipeState) TryNow {
 	w := t.w
 	now := TryNow{
 		Room:    TryNamed{Part: world.PartRef{Kind: world.PartRoom, Key: string(state.CurrentRoomID)}, Name: w.PlaceName(string(state.CurrentRoomID))},
@@ -62,7 +62,7 @@ func (t tryRun) now(state story.SwipeState) TryNow {
 
 // over says that the Objective of a Trigger is not current. With a status, it says that one of its
 // Objectives still has it.
-func (t tryRun) over(reasons []rules.Reason, progress story.ObjectiveProgress, status story.ObjectiveStatus) bool {
+func (t tryWorld) over(reasons []rules.Reason, progress story.ObjectiveProgress, status story.ObjectiveStatus) bool {
 	i := slices.IndexFunc(reasons, func(r rules.Reason) bool { return r.Kind == rules.ReasonObjective && !r.Met })
 	if i < 0 {
 		return false
@@ -71,7 +71,7 @@ func (t tryRun) over(reasons []rules.Reason, progress story.ObjectiveProgress, s
 }
 
 // reason words one condition. It is "" for one that needs no words while it is met.
-func (t tryRun) reason(tr world.Trigger, r rules.Reason) string {
+func (t tryWorld) reason(tr world.Trigger, r rules.Reason) string {
 	w := t.w
 	switch r.Kind {
 	case rules.ReasonObjective:
@@ -105,12 +105,12 @@ func (t tryRun) reason(tr world.Trigger, r rules.Reason) string {
 			return ""
 		}
 		return "It came before, and comes again every " + Narrations(r.Want)
-	case rules.ReasonTurn:
+	case rules.ReasonBehind:
 		return "“" + t.trigger(r.Other).DisplayName() + "” comes first"
 	case rules.ReasonBroken:
 		return "A condition of it is broken: see Check this World"
 	case rules.ReasonOnce, rules.ReasonByHand, rules.ReasonSwitchedOff, rules.ReasonNewObjective:
-		// Once it has happened it is listed as that. The others cannot hold in a run of a new Game
+		// Once it has happened it is listed as that. The others cannot hold in a new Game
 		// before its next Narration.
 	}
 	return ""

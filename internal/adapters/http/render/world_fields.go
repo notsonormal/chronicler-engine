@@ -35,8 +35,8 @@ type block struct {
 	Heading string
 	// Sentences are what the engine does with the fields above them.
 	Sentences []string
-	// Draft is a condition that has no value yet. It saves when a value is chosen.
-	Draft *draftBlock
+	// Offer is a condition that has no value yet. It saves when a value is chosen.
+	Offer *offerBlock
 	// Events are parts that belong to this one, each a link, with the buttons that add one.
 	Events *eventList
 }
@@ -52,9 +52,9 @@ type eventList struct {
 	Actions      []partAction
 }
 
-// draftBlock offers a condition that the part does not have. Open says that its field is shown,
+// offerBlock offers a condition that the part does not have. Open says that its field is shown,
 // with nothing chosen.
-type draftBlock struct {
+type offerBlock struct {
 	ID, Label string
 	Choice    *choiceBlock
 }

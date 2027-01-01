@@ -14,24 +14,24 @@ import (
 // "Try it" runs the rules of a Game without a model: the author says what the AI would say. Nothing
 // is stored. The Event and Nudge settings are those of a new Game.
 
-// MaxTrySteps is the number of Narrations after which "Try it" asks for a new start.
-const MaxTrySteps = 200
+// MaxTryNarrations is the number of Narrations after which "Try it" asks for a new start.
+const MaxTryNarrations = 200
 
-// quietSteps is the number of Narrations without anything from the World after which a real player
+// quietNarrations is the number of Narrations without anything from the World after which a real player
 // can feel stuck.
-const quietSteps = 3
+const quietNarrations = 3
 
-// TryWay is a start and what the author said for each Narration after it. The browser holds it.
-type TryWay struct {
+// TryPlay is a start and what the author said for each Narration after it. The browser holds it.
+type TryPlay struct {
 	// A start is a starting scenario or an Objective. With neither, it is the default starting scenario.
 	Scenario  ident.ScenarioID   `json:"scenario,omitempty"`
 	Objective ident.ObjectiveKey `json:"objective,omitempty"`
-	Steps     []TryStep          `json:"steps,omitempty"`
+	Answers   []TryAnswer        `json:"answers,omitempty"`
 }
 
-// TryStep is one Narration: what the player types, where the player is then, who is there, and which
+// TryAnswer is one Narration: what the player types, where the player is then, who is there, and which
 // end conditions are met.
-type TryStep struct {
+type TryAnswer struct {
 	Text    string               `json:"text,omitempty"`
 	Room    ident.RoomID         `json:"room,omitempty"`
 	Present []ident.CharacterID  `json:"present,omitempty"`
@@ -46,14 +46,14 @@ type TryHappened struct {
 	Text  string
 }
 
-// TryNamed is a part that the run says something about.
+// TryNamed is a part that "Try it" says something about.
 type TryNamed struct {
 	Part world.PartRef
 	Name string
 }
 
-// TryTurn is what follows from one step.
-type TryTurn struct {
+// TryResult is what follows from one Narration.
+type TryResult struct {
 	Text string
 	// MovedTo is set when the player is in another Room than before.
 	MovedTo *TryNamed
@@ -89,11 +89,11 @@ type TryCurrent struct {
 	DoneWhen string
 }
 
-// TryNow is where the run stands.
+// TryNow is where the story stands.
 type TryNow struct {
 	Room       TryNamed
 	Objectives []TryCurrent
-	// Ends are the Objectives whose end condition the author can say is met with the next step.
+	// Ends are the Objectives whose end condition the author can say is met with the next Narration.
 	Ends []TryCurrent
 	// AllEnded says that the World has Objectives and none is left.
 	AllEnded bool
@@ -113,13 +113,13 @@ type TryPage struct {
 	CanRedo bool
 	Tally   Tally
 
-	// Way is what was played: a step that could not be played is not in it.
-	Way TryWay
+	// Play is what was played: an answer that could not be played is not in it.
+	Play TryPlay
 	// Opening is the text of the starting scenario.
 	Opening string
 	Started []TryNamed
-	Turns   []TryTurn
-	// Stopped says why the run ends before the last step, and Full that no more steps are taken.
+	Results []TryResult
+	// Stopped says why the story ends before the last answer, and Full that no more are taken.
 	Stopped string
 	Full    bool
 	Now     TryNow
@@ -133,14 +133,14 @@ type TryPage struct {
 	Reason string
 }
 
-// tryRun is a run of a World: the World with its cards, and who plays it.
-type tryRun struct {
+// tryWorld is the World that is tried, with its cards, and who plays it.
+type tryWorld struct {
 	w       world.World
 	persona world.Persona
 }
 
-// Try plays a way through a World. found is false when there is no such World.
-func (r *Reader) Try(ctx context.Context, key ident.WorldKey, way TryWay) (page TryPage, found bool, err error) {
+// Try plays through a World. found is false when there is no such World.
+func (r *Reader) Try(ctx context.Context, key ident.WorldKey, play TryPlay) (page TryPage, found bool, err error) {
 	c, found, err := r.contents(ctx, key)
 	if err != nil || !found {
 		return TryPage{}, found, err
@@ -149,23 +149,23 @@ func (r *Reader) Try(ctx context.Context, key ident.WorldKey, way TryWay) (page 
 	if err != nil {
 		return TryPage{}, false, err
 	}
-	run := tryRun{w: c.World}
-	run.w.Characters = c.CharacterList()
+	tried := tryWorld{w: c.World}
+	tried.w.Characters = c.CharacterList()
 	if personas := c.PersonaList(); len(personas) > 0 {
-		run.persona = personas[0]
+		tried.persona = personas[0]
 	}
-	page = run.play(way)
+	page = tried.play(play)
 	page.Key, page.Name, page.CanUndo, page.CanRedo, page.Tally = c.World.Key, c.World.Name, undo, redo, checked(c).Tally
 	return page, true, nil
 }
 
-func (t tryRun) play(way TryWay) TryPage {
+func (t tryWorld) play(play TryPlay) TryPage {
 	w := t.w
 	page := TryPage{
-		Way: TryWay{Scenario: way.Scenario, Objective: way.Objective}, Scenarios: w.Scenarios, Objectives: w.Objectives,
+		Play: TryPlay{Scenario: play.Scenario, Objective: play.Objective}, Scenarios: w.Scenarios, Objectives: w.Objectives,
 		Rooms: w.Map.Regions, Characters: w.Characters,
 	}
-	state, opening, reason := t.start(way)
+	state, opening, reason := t.start(play)
 	if reason != "" {
 		page.Reason = reason
 		return page
@@ -174,26 +174,26 @@ func (t tryRun) play(way TryWay) TryPage {
 	page.Started = t.objectives(nil, state.Objectives, story.ObjectiveCurrent)
 	var message ident.MessageID
 	quiet := 0
-	for _, step := range way.Steps {
-		if len(page.Turns) == MaxTrySteps {
+	for _, answer := range play.Answers {
+		if len(page.Results) == MaxTryNarrations {
 			break
 		}
-		turn, next, stopped := t.step(state, step, &message)
+		result, next, stopped := t.narrate(state, answer, &message)
 		if stopped != "" {
 			page.Stopped = stopped
 			break
 		}
-		if turn.Event == nil && len(turn.Nudges) == 0 && len(turn.Started) == 0 && len(turn.Ended) == 0 {
+		if result.Event == nil && len(result.Nudges) == 0 && len(result.Started) == 0 && len(result.Ended) == 0 {
 			quiet++
 		} else {
 			quiet = 0
 		}
-		turn.Stuck = quiet == quietSteps
+		result.Stuck = quiet == quietNarrations
 		state = next
-		page.Turns = append(page.Turns, turn)
-		page.Way.Steps = append(page.Way.Steps, step)
+		page.Results = append(page.Results, result)
+		page.Play.Answers = append(page.Play.Answers, answer)
 	}
-	page.Full = len(page.Turns) == MaxTrySteps
+	page.Full = len(page.Results) == MaxTryNarrations
 	page.Now = t.now(state)
 	if room, ok := state.Room(w.Map); ok {
 		page.Exits = room.Exits
@@ -201,11 +201,11 @@ func (t tryRun) play(way TryWay) TryPage {
 	return page
 }
 
-// start is the first state of the run, as a new Game has it.
-func (t tryRun) start(way TryWay) (state story.SwipeState, opening, reason string) {
+// start is the first state of the story, as a new Game has it.
+func (t tryWorld) start(play TryPlay) (state story.SwipeState, opening, reason string) {
 	w := t.w
-	if way.Objective != "" {
-		o, ok := w.Objective(way.Objective)
+	if play.Objective != "" {
+		o, ok := w.Objective(play.Objective)
 		if !ok {
 			return story.SwipeState{}, "", "That Objective is not in this World any more."
 		}
@@ -224,7 +224,7 @@ func (t tryRun) start(way TryWay) (state story.SwipeState, opening, reason strin
 		story.RecordObjectiveStartLoads(&state, w)
 		return t.stands(state, "")
 	}
-	chosen := way.Scenario
+	chosen := play.Scenario
 	if chosen == "" {
 		usual, ok := w.DefaultScenario()
 		if !ok {
@@ -240,53 +240,53 @@ func (t tryRun) start(way TryWay) (state story.SwipeState, opening, reason strin
 	return t.stands(swipes[i].State, swipes[i].Text)
 }
 
-func (t tryRun) stands(state story.SwipeState, opening string) (story.SwipeState, string, string) {
+func (t tryWorld) stands(state story.SwipeState, opening string) (story.SwipeState, string, string) {
 	if _, ok := state.Room(t.w.Map); !ok {
 		return story.SwipeState{}, "", "The start is in a Room that is not on the map."
 	}
 	return state, opening, ""
 }
 
-// step is what a Game does with one typed message: the message, the Narration, and the scene of an
+// narrate is what a Game does with one typed message: the message, the Narration, and the scene of an
 // Event when one comes.
-func (t tryRun) step(state story.SwipeState, step TryStep, message *ident.MessageID) (turn TryTurn, next story.SwipeState, stopped string) {
+func (t tryWorld) narrate(state story.SwipeState, answer TryAnswer, message *ident.MessageID) (result TryResult, next story.SwipeState, stopped string) {
 	w := t.w
-	if _, ok := w.Map.Room(step.Room); !ok {
-		return turn, state, "A step goes to a Room that is not on the map any more."
+	if _, ok := w.Map.Room(answer.Room); !ok {
+		return result, state, "One of your answers goes to a Room that is not on the map any more."
 	}
-	for _, key := range step.Done {
+	for _, key := range answer.Done {
 		if _, ok := w.Objective(key); !ok {
-			return turn, state, "A step ends an Objective that is not in this World any more."
+			return result, state, "One of your answers ends an Objective that is not in this World any more."
 		}
 	}
 	before := story.CloneSwipeState(state)
 	before.Objectives.Join(w.Objectives)
 	state = story.CloneSwipeState(state)
 	state.EventRecord = nil
-	if step.Text != "" {
+	if answer.Text != "" {
 		*message++
-		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, step.Text, *message)
+		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, answer.Text, *message)
 	}
 	var done []story.CompletedObjective
 	for _, o := range objectivecheck.Askable(w.Objectives, state.Objectives) {
-		if slices.Contains(step.Done, o.Key) {
+		if slices.Contains(answer.Done, o.Key) {
 			done = append(done, story.CompletedObjective{Key: o.Key})
 		}
 	}
 	*message++
-	answer := rules.QuantifierResult{Destination: string(step.Room), Present: step.Present}
-	outcome, err := t.apply(rules.KindNarration, state, answer, done, "", *message)
+	quantified := rules.QuantifierResult{Destination: string(answer.Room), Present: answer.Present}
+	outcome, err := t.apply(rules.KindNarration, state, quantified, done, "", *message)
 	if err != nil {
-		return turn, state, "The rules cannot take this step: " + err.Error()
+		return result, state, "The rules cannot play this Narration: " + err.Error()
 	}
 	next = outcome.State
 	for _, tr := range outcome.Nudges {
-		turn.Nudges = append(turn.Nudges, t.happened(tr))
+		result.Nudges = append(result.Nudges, t.happened(tr))
 	}
 	if record := outcome.Fired; record != nil {
 		came := t.happened(t.trigger(record.TriggerKey))
 		came.Text = record.Direction
-		turn.Event = &came
+		result.Event = &came
 		*message++
 		scene := story.CloneSwipeState(next)
 		scene.EventRecord, scene.PlayerChosenRoom = nil, false
@@ -294,29 +294,29 @@ func (t tryRun) step(state story.SwipeState, step TryStep, message *ident.Messag
 		rules.ApplyEventNarration(&scene, record, w, "", *message, 0)
 		after, err := t.apply(rules.KindEvent, scene, rules.Keeping(scene), nil, record.TriggerKey, *message)
 		if err != nil {
-			return turn, state, "The rules cannot take this step: " + err.Error()
+			return result, state, "The rules cannot play this Narration: " + err.Error()
 		}
 		next = after.State
 	}
-	turn.Text, turn.State = step.Text, next
+	result.Text, result.State = answer.Text, next
 	if next.CurrentRoomID != before.CurrentRoomID {
-		turn.MovedTo = &TryNamed{Part: world.PartRef{Kind: world.PartRoom, Key: string(next.CurrentRoomID)}, Name: w.PlaceName(string(next.CurrentRoomID))}
+		result.MovedTo = &TryNamed{Part: world.PartRef{Kind: world.PartRoom, Key: string(next.CurrentRoomID)}, Name: w.PlaceName(string(next.CurrentRoomID))}
 	}
-	turn.Ended = t.objectives(before.Objectives, next.Objectives, story.ObjectiveDone)
-	turn.Started = t.objectives(before.Objectives, next.Objectives, story.ObjectiveCurrent)
-	turn.Loaded = t.loaded(before.LoadedEntries, next.LoadedEntries)
-	return turn, next, ""
+	result.Ended = t.objectives(before.Objectives, next.Objectives, story.ObjectiveDone)
+	result.Started = t.objectives(before.Objectives, next.Objectives, story.ObjectiveCurrent)
+	result.Loaded = t.loaded(before.LoadedEntries, next.LoadedEntries)
+	return result, next, ""
 }
 
-func (t tryRun) apply(kind rules.Kind, state story.SwipeState, answer rules.QuantifierResult,
+func (t tryWorld) apply(kind rules.Kind, state story.SwipeState, answer rules.QuantifierResult,
 	done []story.CompletedObjective, event ident.TriggerKey, message ident.MessageID,
 ) (rules.Outcome, error) {
 	return rules.Apply(kind, state, answer, done, event, t.w, t.persona, t.w.Perspective, t.w.Tense,
 		story.NudgesNormal, story.EventsNormal, message, 0)
 }
 
-// objectives are those that have the status after a step and had not before it.
-func (t tryRun) objectives(before, after story.ObjectiveProgress, status story.ObjectiveStatus) []TryNamed {
+// objectives are those that have the status after a Narration and had not before it.
+func (t tryWorld) objectives(before, after story.ObjectiveProgress, status story.ObjectiveStatus) []TryNamed {
 	var out []TryNamed
 	for _, o := range t.w.Objectives {
 		if after[o.Key].Status == status && before[o.Key].Status != status {
@@ -327,7 +327,7 @@ func (t tryRun) objectives(before, after story.ObjectiveProgress, status story.O
 }
 
 // loaded are the entries that after holds and before does not.
-func (t tryRun) loaded(before, after story.LoadedEntries) []TryNamed {
+func (t tryWorld) loaded(before, after story.LoadedEntries) []TryNamed {
 	var out []TryNamed
 	for _, card := range t.w.Characters {
 		_, was := before.Characters[card.ID]
@@ -344,12 +344,12 @@ func (t tryRun) loaded(before, after story.LoadedEntries) []TryNamed {
 	return out
 }
 
-func (t tryRun) trigger(key ident.TriggerKey) world.Trigger {
+func (t tryWorld) trigger(key ident.TriggerKey) world.Trigger {
 	i := slices.IndexFunc(t.w.Triggers, func(tr world.Trigger) bool { return tr.Key == key })
 	return t.w.Triggers[i]
 }
 
-func (t tryRun) happened(tr world.Trigger) TryHappened {
+func (t tryWorld) happened(tr world.Trigger) TryHappened {
 	return TryHappened{
 		Part: world.PartRef{Kind: world.PartTrigger, Key: string(tr.Key)}, Name: tr.DisplayName(),
 		Nudge: tr.Nudge != "", Text: tr.Text(),

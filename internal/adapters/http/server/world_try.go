@@ -12,19 +12,19 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// tryWorld plays one step of "Try it" and answers the screen below its head. The browser holds the
-// way so far, so nothing is stored.
+// tryWorld plays one Narration of "Try it" and answers the screen below its head. The browser holds the
+// answers so far, so nothing is stored.
 func (s *server) tryWorld(w http.ResponseWriter, r *http.Request) {
 	fail := func(err error) { s.writeHTTPError(w, r.Method, tryWorldWords, "", err, true) }
 	if !s.parseForm(w, r, tryWorldWords) {
 		return
 	}
-	way, err := nextWay(r)
+	play, err := nextPlay(r)
 	if err != nil {
 		fail(err)
 		return
 	}
-	page, found, err := s.Editor.Try(r.Context(), ident.WorldKey(r.PathValue("world_key")), way)
+	page, found, err := s.Editor.Try(r.Context(), ident.WorldKey(r.PathValue("world_key")), play)
 	if err != nil {
 		fail(err)
 		return
@@ -42,36 +42,36 @@ func (s *server) tryWorld(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, html)
 }
 
-// nextWay is the way that the form holds, changed as its button says.
-func nextWay(r *http.Request) (worldeditor.TryWay, error) {
-	var way worldeditor.TryWay
-	if held := r.PostFormValue("way"); held != "" && r.PostFormValue("do") != "start" {
-		if err := json.Unmarshal([]byte(held), &way); err != nil {
-			return way, fmt.Errorf("%w: The run cannot be read. Start again", errtext.ErrInvalidInput)
+// nextPlay is what the form holds, changed as its button says.
+func nextPlay(r *http.Request) (worldeditor.TryPlay, error) {
+	var play worldeditor.TryPlay
+	if held := r.PostFormValue("play"); held != "" && r.PostFormValue("do") != "start" {
+		if err := json.Unmarshal([]byte(held), &play); err != nil {
+			return play, fmt.Errorf("%w: What was played cannot be read. Start again", errtext.ErrInvalidInput)
 		}
 	}
 	switch r.PostFormValue("do") {
 	case "start":
-		way = worldeditor.TryWay{}
+		play = worldeditor.TryPlay{}
 		kind, key, _ := strings.Cut(r.PostFormValue("start"), ":")
 		if kind == "o" {
-			way.Objective = ident.ObjectiveKey(key)
+			play.Objective = ident.ObjectiveKey(key)
 		} else {
-			way.Scenario = ident.ScenarioID(key)
+			play.Scenario = ident.ScenarioID(key)
 		}
 	case "again":
-		way.Steps = nil
+		play.Answers = nil
 	case "back":
-		way.Steps = way.Steps[:max(0, len(way.Steps)-1)]
+		play.Answers = play.Answers[:max(0, len(play.Answers)-1)]
 	case "next":
-		step := worldeditor.TryStep{Text: strings.TrimSpace(r.PostFormValue("text")), Room: ident.RoomID(r.PostFormValue("room"))}
+		answer := worldeditor.TryAnswer{Text: strings.TrimSpace(r.PostFormValue("text")), Room: ident.RoomID(r.PostFormValue("room"))}
 		for _, id := range r.PostForm["present"] {
-			step.Present = append(step.Present, ident.CharacterID(id))
+			answer.Present = append(answer.Present, ident.CharacterID(id))
 		}
 		for _, key := range r.PostForm["done"] {
-			step.Done = append(step.Done, ident.ObjectiveKey(key))
+			answer.Done = append(answer.Done, ident.ObjectiveKey(key))
 		}
-		way.Steps = append(way.Steps, step)
+		play.Answers = append(play.Answers, answer)
 	}
-	return way, nil
+	return play, nil
 }

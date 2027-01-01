@@ -124,7 +124,7 @@ const saveQueue = [];
 // whether they are typing, waiting in the queue, sent or failed. Screen loads,
 // Undo, navigation and notices read the record, not the page. A save that is not typed, such as a
 // choice or a button, has a record without fields while it runs.
-const drafts = new Map();
+const unsavedForms = new Map();
 
 const TYPED_FIELD = "textarea, input[type=text], input[type=number]";
 
@@ -146,36 +146,36 @@ function nameOfSave(element) {
   return field.trim() + " of “" + part.trim() + "”";
 }
 
-const draftKey = (address, id) => address + "\n" + id;
+const unsavedKey = (address, id) => address + "\n" + id;
 
 // The record of a form, made if it has none. A form that the screen dropped still has its own.
 function recordOf(element) {
   const address = screenRoot.dataset.worldsAddress;
-  const own = Array.from(drafts.values()).find(
-    (draft) => draft.form === element && (draft.address === address || !element.isConnected),
+  const own = Array.from(unsavedForms.values()).find(
+    (unsaved) => unsaved.form === element && (unsaved.address === address || !element.isConnected),
   );
   if (own) return own;
-  const key = draftKey(address, element.id);
-  let draft = drafts.get(key);
-  if (!draft) {
-    draft = { key: key, id: element.id, address: address, name: nameOfSave(element), fields: new Map(), state: "typing" };
-    drafts.set(key, draft);
+  const key = unsavedKey(address, element.id);
+  let unsaved = unsavedForms.get(key);
+  if (!unsaved) {
+    unsaved = { key: key, id: element.id, address: address, name: nameOfSave(element), fields: new Map(), state: "typing" };
+    unsavedForms.set(key, unsaved);
   }
-  draft.form = element;
-  return draft;
+  unsaved.form = element;
+  return unsaved;
 }
 
-const hasText = (draft) => draft.fields.size > 0;
-const textWasLost = () => Array.from(drafts.values()).some((draft) => draft.state === "failed" && hasText(draft));
-const queued = (draft) => saveQueue.some((save) => save.draft === draft);
-const dropDraft = (draft) => drafts.get(draft.key) === draft && drafts.delete(draft.key);
+const hasText = (unsaved) => unsaved.fields.size > 0;
+const textWasLost = () => Array.from(unsavedForms.values()).some((unsaved) => unsaved.state === "failed" && hasText(unsaved));
+const queued = (unsaved) => saveQueue.some((save) => save.unsaved === unsaved);
+const dropUnsaved = (unsaved) => unsavedForms.get(unsaved.key) === unsaved && unsavedForms.delete(unsaved.key);
 
 // A screen load leaves the form alone while its record is for the screen that shows.
-function holdsDraft(node) {
+function holdsUnsaved(node) {
   if (node.nodeType !== 1 || !node.id) return false;
-  const draft = drafts.get(draftKey(screenRoot.dataset.worldsAddress, node.id));
-  if (!draft) return false;
-  return hasText(draft) || (draft.state !== "failed" && node.matches("[data-autosave]"));
+  const unsaved = unsavedForms.get(unsavedKey(screenRoot.dataset.worldsAddress, node.id));
+  if (!unsaved) return false;
+  return hasText(unsaved) || (unsaved.state !== "failed" && node.matches("[data-autosave]"));
 }
 
 function noteTyping(evt) {
@@ -183,129 +183,129 @@ function noteTyping(evt) {
   const form = field.closest("form[data-keeps-typing]");
   if (!form || !field.name || !field.matches(TYPED_FIELD + ", select")) return;
   flagSaved(form, false);
-  const draft = recordOf(form);
-  // A field that is back at what the server has is no draft, unless a save is still under way.
-  const saving = queued(draft);
-  if (!saving && draft.state !== "failed" && !differsFromRendered(field)) draft.fields.delete(field.name);
-  else draft.fields.set(field.name, field.value);
+  const unsaved = recordOf(form);
+  // A field that is back at what the server has holds no unsaved text, unless a save is still under way.
+  const saving = queued(unsaved);
+  if (!saving && unsaved.state !== "failed" && !differsFromRendered(field)) unsaved.fields.delete(field.name);
+  else unsaved.fields.set(field.name, field.value);
   if (saving) return;
-  if (hasText(draft)) draft.state = "typing";
-  else dropDraft(draft);
+  if (hasText(unsaved)) unsaved.state = "typing";
+  else dropUnsaved(unsaved);
 }
 
 document.addEventListener("input", noteTyping);
 
 window.addEventListener("beforeunload", function (evt) {
-  if (saveQueue.length || Array.from(drafts.values()).some(hasText)) evt.preventDefault();
+  if (saveQueue.length || Array.from(unsavedForms.values()).some(hasText)) evt.preventDefault();
 });
 
 // Before the person leaves a screen. A field that saves when it is left saves now, because a move
 // of the browser, such as Back, takes the field away without that.
-function sendDrafts() {
-  drafts.forEach((draft) => {
-    const form = document.getElementById(draft.id);
-    if (draft.state !== "typing" || !form?.getAttribute("hx-trigger")?.includes("change, submit")) return;
+function sendUnsaved() {
+  unsavedForms.forEach((unsaved) => {
+    const form = document.getElementById(unsaved.id);
+    if (unsaved.state !== "typing" || !form?.getAttribute("hx-trigger")?.includes("change, submit")) return;
     htmx.trigger(form, "submit");
   });
 }
 
 // Undo and Redo replace what is typed and not yet sent with what they bring back.
-function dropUnsentDrafts() {
-  drafts.forEach((draft) => {
-    if (draft.state === "typing" || draft.state === "failed") dropDraft(draft);
+function dropUnsent() {
+  unsavedForms.forEach((unsaved) => {
+    if (unsaved.state === "typing" || unsaved.state === "failed") dropUnsaved(unsaved);
   });
 }
 
 // Puts the text of a record into its form, where the screen has it without one.
-function fillDraft(form, draft) {
-  draft.fields.forEach((value, name) => {
+function fillUnsaved(form, unsaved) {
+  unsaved.fields.forEach((value, name) => {
     const field = form.querySelector('[name="' + name + '"]');
     // A text that the person has typed since is newer than that of the record.
     if (field && !differsFromRendered(field)) field.value = value;
   });
 }
 
-function showDraft(draft) {
-  if (draft.address !== screenRoot.dataset.worldsAddress) return false;
-  const form = document.getElementById(draft.id);
+function showUnsaved(unsaved) {
+  if (unsaved.address !== screenRoot.dataset.worldsAddress) return false;
+  const form = document.getElementById(unsaved.id);
   if (!form) return false;
-  draft.form = form;
-  fillDraft(form, draft);
-  if (draft.state !== "failed") return true;
+  unsaved.form = form;
+  fillUnsaved(form, unsaved);
+  if (unsaved.state !== "failed") return true;
   const slot = anySlotOf(form);
   if (!slot) return false;
-  renderInlineError(slot, draft.message, draft.detail);
+  renderInlineError(slot, unsaved.message, unsaved.detail);
   return true;
 }
 
 // Shows typed text in the notice, to copy, when there is no field left for it.
-function showTextToCopy(draft) {
+function showTextToCopy(unsaved) {
   const box = document.createElement("textarea");
   box.className = "notice-text";
   box.readOnly = true;
   box.rows = 3;
   box.setAttribute("aria-label", "Your text");
-  box.value = Array.from(draft.fields.values()).join("\n");
+  box.value = Array.from(unsaved.fields.values()).join("\n");
   noticeElement().querySelector("[data-report]").append(box);
 }
 
 function tellFailedSave(save, xhr, late) {
-  const { draft } = save;
-  drafts.set(draft.key, draft);
+  const { unsaved } = save;
+  unsavedForms.set(unsaved.key, unsaved);
   const [sentence, ...engineLines] = xhr && xhr.status ? plainResponseText(xhr.responseText).split("\n") : [];
-  draft.state = "failed";
-  draft.message = sentence || (late
+  unsaved.state = "failed";
+  unsaved.message = sentence || (late
     ? "The engine did not answer in time, so it is not known whether this was saved."
     : "The engine is unreachable, so this was not saved.");
-  draft.detail = engineLines.join("\n").trim();
+  unsaved.detail = engineLines.join("\n").trim();
   // What was not found is gone from the screen with its form, after the load that follows.
   const gone = xhr?.status === NOT_FOUND_STATUS;
   // The reason stays at the field through the screen loads that follow.
-  if (!gone && showDraft(draft)) return;
-  showNotice(draft.name + ": " + draft.message, draft.detail, "save");
-  noticedDraft = draft.key;
+  if (!gone && showUnsaved(unsaved)) return;
+  showNotice(unsaved.name + ": " + unsaved.message, unsaved.detail, "save");
+  noticedUnsaved = unsaved.key;
   if (gone) {
-    dropDraft(draft);
-    if (hasText(draft)) showTextToCopy(draft);
+    dropUnsaved(unsaved);
+    if (hasText(unsaved)) showTextToCopy(unsaved);
     return;
   }
-  if (!hasText(draft)) return;
+  if (!hasText(unsaved)) return;
   const link = document.createElement("a");
-  link.href = "#" + draft.address;
+  link.href = "#" + unsaved.address;
   link.textContent = "Open it, with your text";
   noticeElement().querySelector("[data-report]").append(link);
 }
 
-// The draft whose failure the notice tells, when a screen has no field to tell it at.
-let noticedDraft = "";
+// The unsaved text whose failure the notice tells, when a screen has no field to tell it at.
+let noticedUnsaved = "";
 
 function endNoticeOf(key) {
-  if (noticedDraft !== key || noticeElement().dataset.source !== "save") return;
-  noticedDraft = "";
+  if (noticedUnsaved !== key || noticeElement().dataset.source !== "save") return;
+  noticedUnsaved = "";
   clearNotice();
 }
 
 // A refusal with no text to give back, such as that of a delete, ends when the person goes on to a
 // dialog, which would show it under its buttons.
 document.addEventListener("dialog:opening", function () {
-  const draft = drafts.get(noticedDraft);
-  if (draft && hasText(draft)) return;
-  if (draft) dropDraft(draft);
-  endNoticeOf(noticedDraft);
+  const unsaved = unsavedForms.get(noticedUnsaved);
+  if (unsaved && hasText(unsaved)) return;
+  if (unsaved) dropUnsaved(unsaved);
+  endNoticeOf(noticedUnsaved);
 });
 
 // The server has what save sent. The record ends unless the person has typed since.
-function settleDraft(save) {
-  const { element, draft } = save;
-  if (JSON.stringify([...draft.fields]) === save.typed) {
+function settleSent(save) {
+  const { element, unsaved } = save;
+  if (JSON.stringify([...unsaved.fields]) === save.typed) {
     settleSavedFields(element);
-    dropDraft(draft);
+    dropUnsaved(unsaved);
     return;
   }
   editFieldsOf(element).forEach((field) => {
     if (field.matches(TYPED_FIELD) && field.name in save.values) field.defaultValue = save.values[field.name];
   });
-  draft.state = queued(draft) ? "waiting" : "typing";
+  unsaved.state = queued(unsaved) ? "waiting" : "typing";
 }
 
 function finishSave(save, xhr, late) {
@@ -313,8 +313,8 @@ function finishSave(save, xhr, late) {
   const done = outcomeOfStatus(xhr ? xhr.status : 0) === "done";
   fireSaveEvent("save:answered", { element: element, xhr: xhr, done: done });
   if (done) {
-    endNoticeOf(save.draft.key);
-    settleDraft(save);
+    endNoticeOf(save.unsaved.key);
+    settleSent(save);
     afterScreenShows(xhr.getResponseHeader("X-Revision")).then(() => {
       const flag = element.getAttribute("data-saved-flag");
       if (flag && !saveQueue.length && !textWasLost() && (savedFlagVersions.get(flag) || 0) === save.version) {
@@ -347,7 +347,7 @@ async function sendSaves() {
     source.setAttribute("hx-request", JSON.stringify({ timeout: patience }));
     source.addEventListener("htmx:beforeSend", takeRequest);
     source.addEventListener("htmx:timeout", takeTimeout);
-    save.draft.state = "sent";
+    save.unsaved.state = "sent";
     // A request that does not arrive rejects, and its status says so.
     await htmx.ajax("POST", save.path, { source: source, values: save.values, swap: "none" }).catch(() => {});
     source.removeEventListener("htmx:beforeSend", takeRequest);
@@ -368,21 +368,21 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
   const files = element.querySelector("input[type=file]");
   if (element.tagName === "FORM" && !files && last && last.element === element && last.key === key) return;
   clearInlineError(anySlotOf(element));
-  const draft = recordOf(element);
-  draft.state = "waiting";
+  const unsaved = recordOf(element);
+  unsaved.state = "waiting";
   if (element.matches("[data-keeps-typing]")) {
     element.querySelectorAll(TYPED_FIELD + ", select").forEach((field) => {
-      if (field.name && (draft.fields.has(field.name) || differsFromRendered(field))) draft.fields.set(field.name, field.value);
+      if (field.name && (unsaved.fields.has(field.name) || differsFromRendered(field))) unsaved.fields.set(field.name, field.value);
     });
   }
   saveQueue.push({
     element: element,
-    draft: draft,
+    unsaved: unsaved,
     path: path,
     values: values,
     key: key,
     encoding: files ? "multipart/form-data" : "application/x-www-form-urlencoded",
-    typed: JSON.stringify([...draft.fields]),
+    typed: JSON.stringify([...unsaved.fields]),
     version: flagSaved(element, false),
   });
   fireSaveEvent("save:queued", { element: element });
@@ -390,28 +390,28 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
 });
 
 document.addEventListener("screen:loaded", function () {
-  drafts.forEach((draft) => {
+  unsavedForms.forEach((unsaved) => {
     // Without a text to give back, a failure ends when the person leaves its page.
-    if (draft.state === "failed" && !hasText(draft) && draft.address !== screenRoot.dataset.worldsAddress) dropDraft(draft);
-    else if (draft.state === "typing" || draft.state === "failed") {
-      if (showDraft(draft) && draft.state === "failed" && noticeElement().dataset.source === "save") clearNotice();
+    if (unsaved.state === "failed" && !hasText(unsaved) && unsaved.address !== screenRoot.dataset.worldsAddress) dropUnsaved(unsaved);
+    else if (unsaved.state === "typing" || unsaved.state === "failed") {
+      if (showUnsaved(unsaved) && unsaved.state === "failed" && noticeElement().dataset.source === "save") clearNotice();
     }
   });
 });
 
-function dropDraftsOf(id) {
-  drafts.forEach((draft) => {
-    if (draft.id === id) dropDraft(draft);
+function dropUnsavedOf(id) {
+  unsavedForms.forEach((unsaved) => {
+    if (unsaved.id === id) dropUnsaved(unsaved);
   });
 }
 
 // The screen shows another address than the asked one: what was there is gone. A text that was
 // typed there and not sent has no field left.
-function tellOrphanedDrafts(asked) {
-  drafts.forEach((draft) => {
-    if (draft.address !== asked || draft.state !== "typing" || document.getElementById(draft.id)) return;
-    dropDraft(draft);
-    showNotice(draft.name + ": it is no longer in this World, so this was not saved.", "", "save");
-    showTextToCopy(draft);
+function tellOrphaned(asked) {
+  unsavedForms.forEach((unsaved) => {
+    if (unsaved.address !== asked || unsaved.state !== "typing" || document.getElementById(unsaved.id)) return;
+    dropUnsaved(unsaved);
+    showNotice(unsaved.name + ": it is no longer in this World, so this was not saved.", "", "save");
+    showTextToCopy(unsaved);
   });
 }

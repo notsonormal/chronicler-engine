@@ -162,7 +162,7 @@ func (s *server) worldsPart(ctx context.Context, opts screenOptions) (string, er
 			return s.worldMap(ctx, screen)
 		}
 	case render.ScreenTry:
-		var way worldeditor.TryWay
+		var way worldeditor.TryPlay
 		if start := address.SelectedPart(); start.Kind == world.PartScenario {
 			way.Scenario = ident.ScenarioID(start.Key)
 		} else if start.Kind == world.PartObjective {

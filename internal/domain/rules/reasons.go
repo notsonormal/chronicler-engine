@@ -36,8 +36,8 @@ const (
 	ReasonSwitchedOff
 	// ReasonNewObjective is unmet when the Objective that it ends only began with this Narration.
 	ReasonNewObjective
-	// ReasonTurn is unmet when Other, which stands before it, got the scene of this Narration.
-	ReasonTurn
+	// ReasonBehind is unmet when Other, which stands before it, got the scene of this Narration.
+	ReasonBehind
 )
 
 type Reason struct {

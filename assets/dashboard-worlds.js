@@ -45,7 +45,7 @@ function adoptWorldsAddress(address) {
   }
   const before = screenRoot.dataset.worldsAddress || "";
   if (before === address) return false;
-  sendDrafts();
+  sendUnsaved();
   screenRoot.dataset.worldsAddress = address;
   if (worldOfAddress(before) !== worldOfAddress(address)) {
     delete screenRoot.dataset.worldFind;
@@ -65,7 +65,7 @@ function showWorldsTab() {
 // A move of the person ends what the head said. A move of the dashboard does not fire this.
 window.addEventListener("hashchange", function () {
   const address = worldsHashAddress();
-  if (!address) sendDrafts();
+  if (!address) sendUnsaved();
   if (!address || !adoptWorldsAddress(address)) return;
   forgetScreenStamp();
   writeWorldNote("");
@@ -143,7 +143,7 @@ document.addEventListener("screen:loaded", function (evt) {
   if (address !== asked) {
     adoptWorldsAddress(address);
     writeWorldsHash(address);
-    tellOrphanedDrafts(asked);
+    tellOrphaned(asked);
     const note = screen.querySelector(".frame-note");
     if (note && !note.hasAttribute("data-note") && asked.startsWith(address + "/")) {
       writeWorldNote("That part is no longer in this World.");
@@ -174,7 +174,7 @@ let stepHadFocus = false;
 document.addEventListener("save:queued", function (evt) {
   const { element } = evt.detail;
   writeWorldNote("");
-  if (element.matches("[data-world-step]")) dropUnsentDrafts();
+  if (element.matches("[data-world-step]")) dropUnsent();
   // Before the screen loads, because they disable the pressed button.
   stepHadFocus = element.matches("button") && element.contains(document.activeElement);
 });
@@ -209,14 +209,14 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
 // What was typed in the Quick setup stays, through other tabs and screens, until the World is made
 // or the person presses Cancel.
 document.addEventListener("click", function (evt) {
-  if (evt.target.closest("[data-quick-cancel]")) dropDraftsOf("world-quick-setup");
+  if (evt.target.closest("[data-quick-cancel]")) dropUnsavedOf("world-quick-setup");
 });
 
 // A refused Quick setup keeps what was typed. A made World opens, and Back skips the empty form.
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const { elt: element, xhr } = evt.detail;
   if (!element.matches("[data-quick-setup]") || requestAnswer(evt).outcome !== "done") return;
-  dropDraftsOf(element.id);
+  dropUnsavedOf(element.id);
   element.querySelector("button[type=submit]").disabled = true;
   window.location.replace("#" + xhr.getResponseHeader("X-Chronicler-World-Address"));
 });

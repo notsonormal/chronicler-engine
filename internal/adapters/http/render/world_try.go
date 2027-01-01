@@ -40,7 +40,7 @@ type tryHappened struct {
 	Href, Kind string
 }
 
-type tryTurn struct {
+type tryResult struct {
 	Text    string
 	MovedTo *link
 	Cards   []tryHappened
@@ -56,29 +56,29 @@ type tryWaiting struct {
 	Reasons []worldeditor.TryReason
 }
 
-// tryStart is the part that the address of a run names: its start, when one was asked.
-func tryStart(way worldeditor.TryWay) world.PartRef {
+// tryStart is the part that the address names: its start, when one was asked.
+func tryStart(play worldeditor.TryPlay) world.PartRef {
 	switch {
-	case way.Objective != "":
-		return world.PartRef{Kind: world.PartObjective, Key: string(way.Objective)}
-	case way.Scenario != "":
-		return world.PartRef{Kind: world.PartScenario, Key: string(way.Scenario)}
+	case play.Objective != "":
+		return world.PartRef{Kind: world.PartObjective, Key: string(play.Objective)}
+	case play.Scenario != "":
+		return world.PartRef{Kind: world.PartScenario, Key: string(play.Scenario)}
 	}
 	return world.PartRef{}
 }
 
-// tryBody is all of the screen below its head. A step of the run draws it anew.
+// tryBody is all of the screen below its head. Each Narration draws it anew.
 type tryBody struct {
-	Key, URL, Way string
-	// Played says that the run has a step.
+	Key, URL, Held string
+	// Played says that a Narration was played.
 	Played, Fresh            bool
 	Reason, Opening, Stopped string
 	Full, AllEnded           bool
-	// FromObjective is a run that starts at an Objective, which knows nothing of what came before.
+	// FromObjective is a start at an Objective, which knows nothing of what came before.
 	FromObjective    bool
 	Starts           []tryChoiceGroup
 	Started          []link
-	Turns            []tryTurn
+	Results          []tryResult
 	Rooms            []tryChoiceGroup
 	Characters, Ends []tryChoice
 	Room             link
@@ -92,20 +92,20 @@ type tryBody struct {
 // WorldTry draws the screen "Try it".
 func (r *Renderer) WorldTry(v worldeditor.TryPage) (string, error) {
 	return r.run("worlds", worldsData{Try: &worldTryData{
-		Address: TryAddress(v.Key, tryStart(v.Way)).String(),
+		Address: TryAddress(v.Key, tryStart(v.Play)).String(),
 		Head:    newFrameHead(v.Key, v.Name, ScreenTry, v.CanUndo, v.CanRedo, v.Tally),
 		Body:    screenTryBody(v),
 	}})
 }
 
-// screenTryBody is the body as the screen opens it, before a step was sent.
+// screenTryBody is the body as the screen opens it, before an answer was sent.
 func screenTryBody(v worldeditor.TryPage) tryBody {
 	body := newTryBody(v)
-	body.Fresh = len(v.Way.Steps) == 0 && v.Way.Scenario == "" && v.Way.Objective == ""
+	body.Fresh = len(v.Play.Answers) == 0 && v.Play.Scenario == "" && v.Play.Objective == ""
 	return body
 }
 
-// WorldTryBody draws what a step of the run changes.
+// WorldTryBody draws what a Narration changes.
 func (r *Renderer) WorldTryBody(v worldeditor.TryPage) (string, error) {
 	return r.run("world-try-body", newTryBody(v))
 }
@@ -128,27 +128,27 @@ func newTryBody(v worldeditor.TryPage) tryBody {
 		}
 		return tryHappened{TryHappened: h, Href: "#" + PartAddress(v.Key, h.Part).String(), Kind: kind}
 	}
-	way, _ := json.Marshal(v.Way)
+	held, _ := json.Marshal(v.Play)
 	body := tryBody{
-		Key: string(v.Key), URL: "/worlds/" + url.PathEscape(string(v.Key)) + "/try", Way: string(way),
-		Played: len(v.Way.Steps) > 0,
+		Key: string(v.Key), URL: "/worlds/" + url.PathEscape(string(v.Key)) + "/try", Held: string(held),
+		Played: len(v.Play.Answers) > 0,
 		Reason: v.Reason, Opening: v.Opening, Stopped: v.Stopped, Full: v.Full, AllEnded: v.Now.AllEnded,
-		FromObjective: v.Way.Objective != "",
+		FromObjective: v.Play.Objective != "",
 		Starts:        tryStarts(v), Started: parts(v.Started), Later: v.Now.Later,
 	}
-	for _, t := range v.Turns {
-		turn := tryTurn{Text: t.Text, Ended: parts(t.Ended), Started: parts(t.Started), Loaded: parts(t.Loaded), Stuck: t.Stuck}
+	for _, t := range v.Results {
+		result := tryResult{Text: t.Text, Ended: parts(t.Ended), Started: parts(t.Started), Loaded: parts(t.Loaded), Stuck: t.Stuck}
 		if t.MovedTo != nil {
 			to := part(t.MovedTo.Part, t.MovedTo.Name)
-			turn.MovedTo = &to
+			result.MovedTo = &to
 		}
 		for _, n := range t.Nudges {
-			turn.Cards = append(turn.Cards, happened(n))
+			result.Cards = append(result.Cards, happened(n))
 		}
 		if t.Event != nil {
-			turn.Cards = append(turn.Cards, happened(*t.Event))
+			result.Cards = append(result.Cards, happened(*t.Event))
 		}
-		body.Turns = append(body.Turns, turn)
+		body.Results = append(body.Results, result)
 	}
 	if v.Reason != "" {
 		return body
@@ -181,9 +181,9 @@ func newTryBody(v worldeditor.TryPage) tryBody {
 }
 
 func tryStarts(v worldeditor.TryPage) []tryChoiceGroup {
-	chosen := "s:" + string(v.Way.Scenario)
-	if v.Way.Objective != "" {
-		chosen = "o:" + string(v.Way.Objective)
+	chosen := "s:" + string(v.Play.Scenario)
+	if v.Play.Objective != "" {
+		chosen = "o:" + string(v.Play.Objective)
 	}
 	var scenarios, objectives tryChoiceGroup
 	scenarios.Label, objectives.Label = "Starting scenarios", "At an Objective"

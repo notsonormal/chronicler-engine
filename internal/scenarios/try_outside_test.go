@@ -20,27 +20,27 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
-// nextTryStep walks a story: to the Place of the current Objective, with the end conditions met now
+// nextTryAnswer walks a story: to the Place of the current Objective, with the end conditions met now
 // and then.
-func nextTryStep(w world.World, now worldeditor.TryNow, n int) worldeditor.TryStep {
+func nextTryAnswer(w world.World, now worldeditor.TryNow, n int) worldeditor.TryAnswer {
 	texts := []string{"I look around.", "I ask Laurie about Cassie and Monika.", "I wait for Ethan.", "I talk about R.O.S.A. and the mall."}
-	step := worldeditor.TryStep{Text: texts[n%len(texts)], Room: ident.RoomID(now.Room.Part.Key), Present: slices.Clone(now.Present)}
+	answer := worldeditor.TryAnswer{Text: texts[n%len(texts)], Room: ident.RoomID(now.Room.Part.Key), Present: slices.Clone(now.Present)}
 	if len(now.Objectives) > 0 && n%2 == 1 {
 		if standing, found := w.ObjectiveStanding(ident.ObjectiveKey(now.Objectives[0].Part.Key)); found {
 			if room, ok := w.PlaceRoom(standing.Place); ok {
-				step.Room = room
+				answer.Room = room
 			}
 		}
 	}
 	if n%7 == 4 && len(w.Characters) > 0 {
-		step.Present = []ident.CharacterID{w.Characters[n%len(w.Characters)].ID}
+		answer.Present = []ident.CharacterID{w.Characters[n%len(w.Characters)].ID}
 	}
 	if n%3 == 2 {
 		for _, o := range now.Ends {
-			step.Done = append(step.Done, ident.ObjectiveKey(o.Part.Key))
+			answer.Done = append(answer.Done, ident.ObjectiveKey(o.Part.Key))
 		}
 	}
-	return step
+	return answer
 }
 
 func comparedState(s story.SwipeState) string {
@@ -102,10 +102,10 @@ func playBoth(t *testing.T, scenario ident.ScenarioID, persona world.Persona) {
 		s.Worlds[i].DefaultScenarioID = scenario
 	}), harness.WithGame("the_pk_girl", persona.Key))
 	reader := worldeditor.NewReader(a.Store, a.Worlds)
-	way := worldeditor.TryWay{Scenario: scenario}
+	play := worldeditor.TryPlay{Scenario: scenario}
 	came := 0
 	for n := range 30 {
-		page, found, err := reader.Try(context.Background(), "the_pk_girl", way)
+		page, found, err := reader.Try(context.Background(), "the_pk_girl", play)
 		if err != nil || !found || page.Reason != "" || page.Stopped != "" {
 			t.Fatalf("try: %v %v %q %q", found, err, page.Reason, page.Stopped)
 		}
@@ -114,23 +114,23 @@ func playBoth(t *testing.T, scenario ident.ScenarioID, persona world.Persona) {
 			t.Fatal(err)
 		}
 		w.Characters = page.Characters
-		step := nextTryStep(w, page.Now, n)
-		way.Steps = append(way.Steps, step)
-		page, _, err = reader.Try(context.Background(), "the_pk_girl", way)
-		if err != nil || len(page.Turns) != n+1 {
-			t.Fatalf("step %d: %v %q, %d turns", n, err, page.Stopped, len(page.Turns))
+		answer := nextTryAnswer(w, page.Now, n)
+		play.Answers = append(play.Answers, answer)
+		page, _, err = reader.Try(context.Background(), "the_pk_girl", play)
+		if err != nil || len(page.Results) != n+1 {
+			t.Fatalf("Narration %d: %v %q, %d results", n, err, page.Stopped, len(page.Results))
 		}
-		turn := page.Turns[n]
+		result := page.Results[n]
 
-		present := make([]string, len(step.Present))
-		for i, id := range step.Present {
+		present := make([]string, len(answer.Present))
+		for i, id := range answer.Present {
 			present[i] = string(id)
 		}
 		a.Model.Queue("narration", mock.Reply{Text: "The story goes on.", MayStay: true}, mock.Reply{Text: "The story goes on.", MayStay: true}).
-			Queue("quantifier", harness.QuantifierResult(string(step.Room), "", present...))
-		if len(step.Done) > 0 {
+			Queue("quantifier", harness.QuantifierResult(string(answer.Room), "", present...))
+		if len(answer.Done) > 0 {
 			var done []map[string]any
-			for _, key := range step.Done {
+			for _, key := range answer.Done {
 				done = append(done, map[string]any{"key": key, "done": true})
 			}
 			raw, err := json.Marshal(done)
@@ -140,10 +140,10 @@ func playBoth(t *testing.T, scenario ident.ScenarioID, persona world.Persona) {
 			a.Model.Queue("objective_check", mock.Reply{Text: string(raw)})
 		}
 		before, asked := len(a.Rows()), len(a.RequestTexts("narration"))
-		a.Run(step.Text)
+		a.Run(answer.Text)
 		rows := a.Rows()
 
-		if got, want := comparedState(turn.State), comparedState(rows[len(rows)-1].State); got != want {
+		if got, want := comparedState(result.State), comparedState(rows[len(rows)-1].State); got != want {
 			t.Fatalf("Narration %d:\nTry it:\n%s\nthe Game:\n%s", n+1, got, want)
 		}
 		var gameEvent, tryEvent string
@@ -152,8 +152,8 @@ func playBoth(t *testing.T, scenario ident.ScenarioID, persona world.Persona) {
 				gameEvent = row.EventHeader
 			}
 		}
-		if turn.Event != nil {
-			tryEvent = turn.Event.Name
+		if result.Event != nil {
+			tryEvent = result.Event.Name
 			came++
 		}
 		if !strings.Contains(gameEvent, tryEvent) || (gameEvent == "") != (tryEvent == "") {
@@ -161,7 +161,7 @@ func playBoth(t *testing.T, scenario ident.ScenarioID, persona world.Persona) {
 		}
 		prompt := a.RequestTexts("narration")[asked]
 		var nudges []string
-		for _, h := range turn.Nudges {
+		for _, h := range result.Nudges {
 			nudges = append(nudges, h.Name)
 		}
 		for _, tr := range w.Triggers {
@@ -174,7 +174,7 @@ func playBoth(t *testing.T, scenario ident.ScenarioID, persona world.Persona) {
 				t.Fatalf("Narration %d: Nudge %q is in the Game %v, in Try it %v", n+1, tr.DisplayName(), inGame, !inGame)
 			}
 		}
-		came += len(turn.Nudges)
+		came += len(result.Nudges)
 	}
 	if came < 3 {
 		t.Fatalf("only %d Events and Nudges came: the walk proves too little", came)

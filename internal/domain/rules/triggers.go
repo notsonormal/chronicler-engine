@@ -154,7 +154,7 @@ func evaluateTriggers(
 				if first == "" {
 					first = tr.Key
 				} else {
-					reasons = append(reasons, Reason{Kind: ReasonTurn, Other: first})
+					reasons = append(reasons, Reason{Kind: ReasonBehind, Other: first})
 				}
 			}
 		}

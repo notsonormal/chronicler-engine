@@ -14,7 +14,7 @@ When Try it gets the same answers of the AI and the same typed messages as the G
 Then the Events, the Nudges, the Objectives and the loaded entries are the same after every Narration
 ```
 
-#### Scenario 2: A step shows what follows and why the rest waits
+#### Scenario 2: A Narration shows what follows and why the rest waits
 
 ```gherkin
 Given the screen "Try it" of a World
@@ -23,13 +23,13 @@ Then the screen shows what came, and what already happened
 And nothing is stored and no model is called
 ```
 
-#### Scenario 3: A run stops at a step that the World no longer allows, and at its limit
+#### Scenario 3: Try it stops at an answer that the World no longer allows, and at its limit
 
 ```gherkin
-Given a run with a step into a Room that the World no longer has
+Given answers with one into a Room that the World no longer has
 When the screen plays it
-Then the run stops before that step and says why
-Given a run of more Narrations than one run takes
+Then it stops before that answer and says why
+Given more Narrations than Try it takes
 Then the screen asks for a new start
 And a row of Narrations without anything from the World is pointed out
 ```

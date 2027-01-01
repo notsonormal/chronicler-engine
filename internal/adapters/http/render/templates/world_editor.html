@@ -273,7 +273,7 @@
 </form>{{end}}
 {{with .Choice}}{{template "world-choice" .}}{{end}}
 {{with .Exit}}<div class="frame-exit">{{template "world-choice" .Choice}}{{with .Add}}{{template "world-action" .}}{{end}}{{if .Note}}<p class="world-flag-chip">{{.Note}}</p>{{end}}</div>{{end}}
-{{with .Draft}}<details class="frame-draft" id="{{.ID}}" data-keep="open"><summary class="btn-cyan">{{.Label}}</summary>{{template "world-choice" .Choice}}</details>{{end}}
+{{with .Offer}}<details class="frame-offer" id="{{.ID}}" data-keep="open"><summary class="btn-cyan">{{.Label}}</summary>{{template "world-choice" .Choice}}</details>{{end}}
 {{range .Sentences}}<p class="frame-sentence">{{.}}</p>{{end}}
 {{with .Events}}<div class="frame-list-field">
 {{if .Label}}<p class="frame-label">{{.Label}}</p>{{end}}

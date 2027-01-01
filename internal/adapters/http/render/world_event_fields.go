@@ -140,7 +140,7 @@ func (f *fieldSet) place(e *worldeditor.EventFields) {
 	choice.Prompt = "Choose a place"
 	choice.Groups = placeGroups(e.Places, e.Place)
 	if e.Place == "" {
-		f.blocks = append(f.blocks, block{Draft: &draftBlock{ID: choice.ID + "-add", Label: "+ Place condition", Choice: &choice}})
+		f.blocks = append(f.blocks, block{Offer: &offerBlock{ID: choice.ID + "-add", Label: "+ Place condition", Choice: &choice}})
 		return
 	}
 	choice.Prompt = ""
@@ -165,10 +165,10 @@ func (f *fieldSet) meeting(e *worldeditor.EventFields) {
 	who := f.choiceOf("character", "Character", "", optionList(e.Characters, e.Character))
 	who.Prompt = "Choose a Character"
 	if e.Character == "" {
-		draft := who
-		draft.Label = "The player has met"
+		offer := who
+		offer.Label = "The player has met"
 		if len(e.Characters) > 0 {
-			f.blocks = append(f.blocks, block{Draft: &draftBlock{ID: who.ID + "-add", Label: "+ Meeting condition", Choice: &draft}})
+			f.blocks = append(f.blocks, block{Offer: &offerBlock{ID: who.ID + "-add", Label: "+ Meeting condition", Choice: &offer}})
 		}
 		return
 	}

@@ -7,19 +7,19 @@
 
 {{define "world-try-body"}}
 <form class="try-body" id="world-try" data-try="{{.Key}}" data-keeps-typing data-reads-only{{if .Fresh}} data-try-fresh{{end}} hx-post="{{.URL}}" hx-target="this" hx-swap="outerHTML">
-<input type="hidden" name="way" value="{{.Way}}">
+<input type="hidden" name="play" value="{{.Held}}">
 <div class="inline-error-slot" data-error-slot="try" hidden></div>
-<div class="try-run">
+<div class="try-main">
 <h2 tabindex="-1">Try it</h2>
 {{if .Starts}}<label class="try-start">Start <select name="start" id="try-start" hx-post="{{.URL}}" hx-include="closest form" hx-vals='{"do":"start"}' hx-target="#world-try" hx-swap="outerHTML">
 {{range .Starts}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
 </select></label>{{end}}
 {{if .Reason}}<p class="try-warn">{{.Reason}}</p>{{else}}
-<p class="form-field-hint">This runs the rules of your World without the AI. You say what the AI says in a Game: where the player goes, who is there and which end conditions are met. One step is one Narration, a reply of the AI. It cannot know what the words of the narrator load.</p>
+<p class="form-field-hint">This runs the rules of your World without the AI. You say what the AI says in a Game: where the player goes, who is there and which end conditions are met. Next Narration plays one Narration, a reply of the AI. It cannot know what the words of the narrator load.</p>
 {{if .FromObjective}}<p class="form-field-hint">A start at an Objective also cannot know whom the player has met, or what earlier Events loaded.</p>{{end}}
 {{if .Opening}}<p class="try-opening">{{.Opening}}</p>{{end}}
 {{range .Started}}<p class="try-beat">Objective started: <a href="{{.Href}}">{{.Name}}</a></p>{{end}}
-<ol class="try-turns">{{range .Turns}}<li>
+<ol class="try-results">{{range .Results}}<li>
 {{if .Text}}<p class="try-you">{{.Text}}</p>{{end}}
 {{with .MovedTo}}<p class="form-field-hint">The player is now in <a href="{{.Href}}">{{.Name}}</a></p>{{end}}
 {{range .Cards}}<div class="try-card is-{{.Kind}}"><p><a href="{{.Href}}">{{.Name}}</a> <span>{{.Kind}}</span></p><p>{{.Text}}</p></div>{{end}}
@@ -33,7 +33,7 @@
 {{if .Stopped}}<p class="try-warn" role="alert">{{.Stopped}}</p>{{end}}
 <fieldset class="try-next">
 <legend>Next Narration</legend>
-{{if .Full}}<p class="try-warn">That is the most Narrations that one run takes. Start again.</p>{{else}}
+{{if .Full}}<p class="try-warn">That is the most Narrations that Try it takes. Start again.</p>{{else}}
 <label>What the player does <textarea name="text" id="try-text" rows="2"></textarea></label>
 <label>Where the player is then <select name="room" id="try-room">{{range .Rooms}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select></label>
 {{if .Characters}}<div class="try-checks" role="group" aria-label="Who is there"><span>Who is there</span>{{range .Characters}}<label><input type="checkbox" name="present" value="{{.Value}}"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}</div>{{end}}
