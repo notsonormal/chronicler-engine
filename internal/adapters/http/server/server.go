@@ -704,7 +704,7 @@ func (s *server) partRenderers() map[string]partRenderer {
 			return s.Renderer.PromptPresets(view)
 		}),
 		"worlds": plain(func(ctx context.Context, reader *views.Reader, _ *ident.GameID, opts screenOptions) (string, error) {
-			return s.worldsPart(ctx, reader, opts)
+			return s.worldsPart(ctx, opts)
 		}),
 		"games": plain(func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
 			view, err := reader.GamesPanel(ctx, game, opts.gamesPage, opts.missingGame)

@@ -122,7 +122,7 @@ func parseQuickSetupForm(form url.Values) world.QuickSetup {
 }
 
 // worldsPart shows the screen that address names, and the list of Worlds when its World is gone.
-func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts screenOptions) (string, error) {
+func (s *server) worldsPart(ctx context.Context, opts screenOptions) (string, error) {
 	address := render.ParseWorldAddress(opts.worldAddress)
 	switch address.Screen {
 	case render.ScreenQuickSetup:
