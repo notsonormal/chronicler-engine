@@ -1,4 +1,4 @@
-{{define "worlds"}}{{with .List}}{{template "world-list" .}}{{end}}{{with .Page}}{{template "world-page" .}}{{end}}{{with .Quick}}{{template "quick-setup" .}}{{end}}{{with .Frame}}{{template "world-frame" .}}{{end}}{{with .Lines}}{{template "world-lines" .}}{{end}}{{end}}
+{{define "worlds"}}{{with .List}}{{template "world-list" .}}{{end}}{{with .Page}}{{template "world-page" .}}{{end}}{{with .Quick}}{{template "quick-setup" .}}{{end}}{{with .Frame}}{{template "world-frame" .}}{{end}}{{with .Lines}}{{template "world-lines" .}}{{end}}{{with .Map}}{{template "world-map" .}}{{end}}{{end}}
 {{define "world-list"}}
 <div class="world-screen world-sheet" data-world-address="{{.Address}}">
 <div class="world-column">
@@ -54,11 +54,16 @@
 {{template "world-hint" .Hint}}
 <form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded" data-new-part>
 {{with .Objective}}<input type="hidden" name="objective" value="{{.}}" />{{end}}
+{{with .Screen}}<input type="hidden" name="screen" value="{{.}}" />{{end}}
+{{if .From}}<input type="hidden" name="from" value="{{.From}}" /><input type="hidden" name="side" value="{{.Side}}" />{{end}}
 <label>Name
 <input type="text" name="name" autocomplete="off" required />
 </label>
 {{with .TextLabel}}<label>{{.}}
 <textarea name="text" rows="4" required></textarea>
+</label>{{end}}
+{{if .Regions}}<label>Region
+<select name="region" required>{{template "world-options" .Regions}}</select>
 </label>{{end}}
 {{if .WantsRoom}}<label>Starting Room
 <select name="room" required>{{template "world-options" .Rooms}}</select>
@@ -66,22 +71,6 @@
 <div class="inline-error-slot" data-error-slot="part-new" hidden></div>
 <div class="form-actions">
 <button type="submit" class="btn-primary">Add</button>
-<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
-</div>
-</form>
-</div>
-{{end}}
-{{define "map-form"}}
-<div class="world-form-container" data-dialog-form>
-<h2 id="edit-dialog-title">Edit Map JSON of {{.Name}}</h2>
-<form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded" data-map>
-<label>Map JSON:
-<textarea name="map_json" class="json-editor">
-{{.JSON}}</textarea>
-</label>
-<div class="inline-error-slot" data-error-slot="map-form" hidden></div>
-<div class="form-actions">
-<button type="submit" class="btn-primary">Save map</button>
 <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
 </div>
 </form>
@@ -281,6 +270,7 @@
 {{end}}{{template "world-slot" .}}
 </form>{{end}}
 {{with .Choice}}{{template "world-choice" .}}{{end}}
+{{with .Exit}}<div class="frame-exit">{{template "world-choice" .Choice}}{{with .Add}}{{template "world-action" .}}{{end}}{{if .Note}}<p class="world-flag-chip">{{.Note}}</p>{{end}}</div>{{end}}
 {{with .Draft}}<details class="frame-draft" id="{{.ID}}" data-keep="open"><summary class="btn-cyan">{{.Label}}</summary>{{template "world-choice" .Choice}}</details>{{end}}
 {{range .Sentences}}<p class="frame-sentence">{{.}}</p>{{end}}
 {{with .Events}}<div class="frame-list-field">
@@ -342,6 +332,5 @@
 {{if .Blocks}}{{template "world-blocks" .Blocks}}{{end}}
 {{range .Flags}}<p class="world-flag-banner"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span>Kept, but never fires: {{.KindLabel}}{{if .MissingKey}} <code>{{.MissingKey}}</code>{{end}} {{.PlaceLabel}}.</span></p>{{end}}
 {{range .Facts}}<p class="world-meta">{{.}}</p>{{end}}
-{{range .Texts}}<section class="frame-block"><h3>{{.Label}}</h3>{{if .Text}}<p class="world-text">{{.Text}}</p>{{else}}<p class="frame-empty">Empty.</p>{{end}}</section>{{end}}
 </div>
 {{end}}

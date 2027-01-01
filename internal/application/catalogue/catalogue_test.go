@@ -379,18 +379,21 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := sh.Worlds[0].Map.Clone()
-	m.Regions[0].Rooms = []world.Room{{ID: "tower", Name: "Watchtower"}}
-	err = worlds.ReplaceMap(ctx, "keep", m)
+	// The starting scenario is deleted first: it would refuse the delete of its Room by itself.
+	_, err = worlds.DeleteScenario(ctx, "keep", "gate")
+	storetest.WantOK(t, "DeleteScenario", err)
+	_, err = worlds.DeleteRoom(ctx, "keep", "gate")
 	if !errors.Is(err, errtext.ErrInUse) || !strings.Contains(err.Error(), "Gate Watch") || !strings.Contains(err.Error(), "gate") {
 		t.Fatalf("Update removing active room err = %v", err)
 	}
+	storetest.WantOK(t, "Undo", undo(t, worlds, "keep"))
 	if canUndo(t, worlds, "keep") {
-		t.Fatal("refused Update polluted Undo history")
+		t.Fatal("refused delete polluted Undo history")
 	}
+	_, err = worlds.DeleteScenario(ctx, "keep", "gate")
+	storetest.WantOK(t, "DeleteScenario", err)
 
-	m.Regions[0].Rooms = []world.Room{{ID: "gate", Name: "Gate"}}
-	if err := worlds.ReplaceMap(ctx, "keep", m); err != nil {
+	if _, err := worlds.DeleteRoom(ctx, "keep", "tower"); err != nil {
 		t.Fatalf("Update keeping active room err = %v", err)
 	}
 
@@ -411,8 +414,7 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	m.Regions[0].Rooms = []world.Room{{ID: "cellar", Name: "Cellar"}}
-	if err := worlds.ReplaceMap(ctx, "keep", m); err != nil {
+	if _, err := worlds.DeleteRoom(ctx, "keep", "gate"); err != nil {
 		t.Fatalf("Update with Game in added Room err = %v", err)
 	}
 }

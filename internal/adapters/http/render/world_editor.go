@@ -31,6 +31,7 @@ type worldsData struct {
 	Quick *quickSetupData
 	Frame *frameData
 	Lines *storyLinesData
+	Map   *worldMapData
 }
 
 type worldListData struct {

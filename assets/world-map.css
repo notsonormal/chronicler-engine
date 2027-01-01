@@ -1,0 +1,245 @@
+/* The screen "Map" of the editor of one World. */
+.world-frame.world-map {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.map-body {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+}
+
+.map-body.has-drawer {
+    grid-template-columns: minmax(0, 1fr) 400px;
+}
+
+.map-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+}
+
+.map-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--font-size-small);
+}
+
+.map-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-bar select {
+    min-height: 30px;
+    max-width: 220px;
+    padding: 4px 6px;
+    background: var(--color-bg-tertiary);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-button-border);
+    border-radius: 4px;
+    font: inherit;
+}
+
+.map-bar button {
+    min-height: 30px;
+}
+
+.map-picture {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 16px 24px;
+}
+
+.map-picture:focus-visible {
+    outline: 2px solid var(--color-accent-ok);
+    outline-offset: -2px;
+}
+
+.map-area {
+    margin-bottom: 16px;
+}
+
+.map-area h3 {
+    margin: 0 0 4px;
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
+.map-area h3 a {
+    display: inline-block;
+    min-height: 24px;
+    line-height: 24px;
+    color: var(--color-accent-cyan);
+}
+
+/* Room for the + signs of the boxes at the edges. */
+.map-draw {
+    position: relative;
+    margin: 30px 36px;
+    font-family: var(--font-family);
+}
+
+.map-draw .room-map-svg {
+    display: block;
+}
+
+.map-rooms {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.map-draw[data-drawn] .map-room {
+    position: absolute;
+    border: none;
+    padding: 0;
+    background: none;
+}
+
+/* The drawing writes the name, so the text of the item is there for a reader of the page alone. */
+.map-draw[data-drawn] .room-map-label {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    color: transparent;
+    font-size: 1px;
+    border-radius: 3px;
+}
+
+.map-draw a.room-map-label:hover {
+    box-shadow: 0 0 0 2px var(--color-accent-cyan);
+}
+
+.map-draw a.room-map-label:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus-ring);
+}
+
+.map-draw .is-selected .room-map-label {
+    box-shadow: 0 0 0 2px var(--color-accent-ok);
+}
+
+.map-draw .room-box-mark.hidden-room {
+    stroke-dasharray: 5 3;
+    /* Opaque, so that the ways end at the edge of the box. */
+    fill: var(--color-bg-primary);
+}
+
+.map-plus {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--color-accent-cyan);
+    border-radius: 50%;
+    background: var(--color-bg-primary);
+    color: var(--color-accent-cyan);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.map-plus:focus-visible {
+    outline: 2px solid var(--color-accent-ok);
+    outline-offset: 2px;
+}
+
+.map-plus[data-side="north"] {
+    left: calc(50% - 12px);
+    top: -27px;
+}
+
+.map-plus[data-side="south"] {
+    left: calc(50% - 12px);
+    bottom: -27px;
+}
+
+.map-plus[data-side="west"] {
+    left: -27px;
+    top: calc(50% - 12px);
+}
+
+.map-plus[data-side="east"] {
+    right: -27px;
+    top: calc(50% - 12px);
+}
+
+.map-note,
+.map-legend {
+    margin: 4px 0;
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
+.map-legend {
+    padding: 6px 16px;
+    border-top: 1px solid var(--color-border);
+}
+
+.map-drawer {
+    position: relative;
+    overflow-y: auto;
+    min-height: 0;
+    padding: 12px 16px 60px;
+    border-left: 1px solid var(--color-border);
+}
+
+.map-drawer .frame-links {
+    margin: 28px 0 0;
+}
+
+.map-drawer .frame-part-head {
+    padding-right: 38px;
+}
+
+.map-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    color: var(--color-text-muted);
+}
+
+@media (max-width: 860px) {
+    .world-frame.world-map {
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    }
+
+    /* The drawer covers the picture: there is no room for both. */
+    .map-body.has-drawer {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .map-body.has-drawer .map-main {
+        display: none;
+    }
+
+    .map-drawer {
+        border-left: none;
+    }
+}
+
+/* The button of a side without an exit stands under its choice, not on it. */
+.frame-exit {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.frame-exit > .btn-cyan {
+    align-self: flex-start;
+}

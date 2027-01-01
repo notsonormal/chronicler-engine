@@ -20,18 +20,48 @@ type newPartData struct {
 	Objective string
 	// Hint says what a part of the kind is for, where two kinds are easy to mix up.
 	Hint string
+	// Regions are offered to a Room that is added beside no other one.
+	Regions []views.ChoiceOption
+	// Screen is the screen that asks, and From and Side the Room beside which a new one comes.
+	Screen, From, Side string
 }
 
-// NewPart draws the dialog that asks for the name of a new part. rooms are offered to a starting
-// scenario.
-func (r *Renderer) NewPart(key ident.WorldKey, kind world.PartKind, rooms []worldeditor.Option) (string, error) {
-	return r.run("part-new", newPartData{
-		Title:     "New " + worldeditor.PartNoun(kind),
-		Action:    "/worlds/" + url.PathEscape(string(key)) + "/" + partPaths[kind],
-		WantsRoom: kind == world.PartScenario,
-		Rooms:     optionList(rooms, ""),
-		Hint:      newPartHints[kind],
-	})
+// NewPartForm is what the dialog of a new part is drawn from.
+type NewPartForm struct {
+	Kind world.PartKind
+	// Rooms are offered to a starting scenario.
+	Rooms []worldeditor.Option
+	// Regions are offered to a Room, unless From names the Room beside which it comes, on Side.
+	Regions      []worldeditor.Option
+	Region       string
+	From, Side   string
+	FromRoomName string
+	// Screen is the screen that asks, which then shows the new part.
+	Screen WorldScreen
+}
+
+// NewPart draws the dialog that asks for the name of a new part.
+func (r *Renderer) NewPart(key ident.WorldKey, form NewPartForm) (string, error) {
+	data := newPartData{
+		Title:     "New " + worldeditor.PartNoun(form.Kind),
+		Action:    "/worlds/" + url.PathEscape(string(key)) + "/" + partPaths[form.Kind],
+		WantsRoom: form.Kind == world.PartScenario,
+		Rooms:     optionList(form.Rooms, ""),
+		Hint:      newPartHints[form.Kind],
+	}
+	data.Screen = string(form.Screen)
+	switch {
+	case form.From != "":
+		data.Title += " " + form.Side + " of “" + form.FromRoomName + "”"
+		data.Hint = "The two Rooms get an exit to each other."
+		data.From, data.Side = form.From, form.Side
+	case form.Kind == world.PartRoom:
+		data.Regions = optionList(form.Regions, form.Region)
+		if len(form.Regions) == 0 {
+			data.Hint = "Add a Region first: every Room lies in one."
+		}
+	}
+	return r.run("part-new", data)
 }
 
 var newPartHints = map[world.PartKind]string{
@@ -49,11 +79,6 @@ func (r *Renderer) NewTrigger(key ident.WorldKey, kind world.TriggerKind, object
 		Title: "New " + kind.String(), Action: "/worlds/" + url.PathEscape(string(key)) + path, TextLabel: kind.String(),
 		Objective: objective,
 	})
-}
-
-// MapForm draws the dialog of the Map JSON box.
-func (r *Renderer) MapForm(key ident.WorldKey, name, mapJSON string) (string, error) {
-	return r.run("map-form", struct{ Action, Name, JSON string }{"/worlds/" + url.PathEscape(string(key)) + "/map", name, mapJSON})
 }
 
 type versionRow struct {

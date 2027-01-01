@@ -942,6 +942,8 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 			"{trigger_key}", "t1",
 			"/scenarios/{key}", "/scenarios/test_intro",
 			"/lore/{key}", "/lore/bell",
+			"/rooms/{key}", "/rooms/hall",
+			"/regions/{key}", "/regions/r1",
 			"/events/{key}", "/events/t1",
 			"{number}", "1",
 			"{objective_key}", "obj_1",

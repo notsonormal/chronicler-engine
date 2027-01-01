@@ -19,6 +19,7 @@ import (
 // block is one of the things that a page with fields holds. One field of it is set.
 type block struct {
 	Warning *warningBlock
+	Exit    *exitBlock
 	Excerpt *excerptBlock
 	Field   *fieldBlock
 	Choice  *choiceBlock
@@ -281,7 +282,7 @@ func settingsBlocks(key ident.WorldKey, s worldeditor.Settings, images []views.P
 }
 
 // partBlocks are the fields of a part, and nil for a part that has no page with fields.
-func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage) []block {
+func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage, screen WorldScreen) []block {
 	base := "/worlds/" + url.PathEscape(string(key)) + "/" + partPaths[page.Ref.Kind] + "/" + url.PathEscape(page.Ref.Key)
 	f := &fieldSet{part: string(key) + "-" + page.Ref.Key, saveURL: base, slot: partWords[page.Ref.Kind]}
 	href := func(kind world.PartKind) func(string) string {
@@ -290,6 +291,17 @@ func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.Pi
 		}
 	}
 	switch {
+	case page.Room != nil:
+		roomBlocks(f, key, page, images, screen)
+	case page.Region != nil:
+		if screen == ScreenMap {
+			href = func(kind world.PartKind) func(string) string {
+				return func(part string) string {
+					return "#" + MapAddress(key, world.PartRef{Kind: kind, Key: part}).String()
+				}
+			}
+		}
+		regionBlocks(f, key, page, href, screen)
 	case page.Objective != nil:
 		objectiveBlocks(f, key, page.Ref.Key, page.Objective, href)
 	case page.Scenario != nil:
@@ -371,4 +383,6 @@ var partPaths = map[world.PartKind]string{
 	world.PartPersona:   "personas",
 	world.PartLoreEntry: "lore",
 	world.PartTrigger:   "events",
+	world.PartRoom:      "rooms",
+	world.PartRegion:    "regions",
 }

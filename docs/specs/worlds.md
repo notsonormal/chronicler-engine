@@ -8,7 +8,9 @@ Endpoints:
 - `POST /worlds/:key/settings/room-image`
 - `POST /worlds/:key/scenarios`, `/scenarios/:id` and `/scenarios/:id/delete`
 - `POST /worlds/:key/lore`, `/lore/:id` and `/lore/:id/delete`
-- `GET /fragment/worlds/:key/map` and `POST /worlds/:key/map`
+- `GET /fragment/worlds/:key/rooms/new` and `/regions/new`
+- `POST /worlds/:key/rooms`, `/rooms/:id`, `/rooms/:id/image` and `/rooms/:id/delete`
+- `POST /worlds/:key/regions`, `/regions/:id` and `/regions/:id/delete`
 - `GET /fragment/worlds/:key/versions` and `POST /worlds/:key/versions/:number/restore`
 - `GET /worlds/:key/export`
 - `POST /worlds/import`
@@ -77,17 +79,6 @@ Then the World still names "test_intro" as its default
 When the client deletes it
 Then the response names the default starting scenario
 And the stored World names no default
-```
-
-### A refused map
-
-#### Scenario 7: A map that is not JSON answers 400
-```gherkin
-Given a seeded World "Bad Update"
-When the client POST /worlds/{key}/map with a text that is not JSON
-Then the response status is "400 Bad Request"
-And the first line of the body starts with `The World "Bad Update" was not saved: Invalid map JSON`
-And the World is unchanged
 ```
 
 ### The list of Worlds and the editor
@@ -308,21 +299,22 @@ And no World, Character, Persona, or uploaded image is created or modified
 
 ### World key validation and active-Room guard
 
-#### Scenario 35: A map that removes a Room where an existing Game stands answers 400 while kept and added Rooms pass
+#### Scenario 35: A delete of a Room where an existing Game stands answers 400, while other Rooms pass
 
 ```gherkin
 Given a seeded World with map Rooms "hall" ("Great Hall") and "cellar" ("Wine Cellar")
 And an existing Game "Courtyard Game" standing in "hall"
-When the client POST /worlds/{key}/map with a map that removes "hall"
+And no starting scenario starts in "hall"
+When the client POST /worlds/{key}/rooms/hall/delete
 Then the response status is "400 Bad Request"
-And the first line of the body starts with `The World "Keep Map World" was not saved:` and names the removed Room and "Courtyard Game"
+And the first line of the body starts with `The Room "Great Hall" was not deleted:` and names the Room and "Courtyard Game"
 And the stored World keeps its map unchanged
-When the client POST /worlds/{key}/map with a map that keeps "hall" and removes "cellar"
-Then the response is a 200 with an empty body
-And the stored World holds the updated map
-When a Game of that World stands in an added Room outside the map and the client POST /worlds/{key}/map with a map that removes "hall"
-Then the response is a 200 with an empty body
-And the stored World holds the updated map
+When the client POST /worlds/{key}/rooms/cellar/delete
+Then the response is a 200
+And the stored World has only "hall"
+When a Game of that World stands in an added Room outside the map and the client POST /worlds/{key}/rooms/hall/delete
+Then the response is a 200
+And the stored World has no Room
 ```
 
 #### Scenario 36: Importing a World file runs the image check on its images and a re-export keeps equal images

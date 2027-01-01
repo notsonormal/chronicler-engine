@@ -41,6 +41,7 @@ func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, red
 		Key: string(key), Name: name, ListHref: worldHref(ScreenWorlds, ""), PageHref: worldHref(ScreenWorld, key),
 		Screens: []screenTab{
 			{Label: "Edit", Href: worldHref(ScreenEdit, key), Current: screen == ScreenEdit},
+			{Label: "Map", Href: worldHref(ScreenMap, key), Current: screen == ScreenMap},
 			{Label: "Story lines", Href: worldHref(ScreenLines, key), Current: screen == ScreenLines},
 		},
 		UndoURL: base + "/undo", VersionsURL: "/fragment" + base + "/versions", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,
@@ -187,7 +188,7 @@ func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage)
 		data.SettingsID = "world-settings-" + string(v.Key)
 	}
 	if v.Part != nil {
-		data.Part = partView(v.Key, *v.Part, images)
+		data.Part = partView(v.Key, *v.Part, images, ScreenEdit)
 	}
 	return r.run("worlds", worldsData{Frame: &data})
 }
@@ -249,7 +250,7 @@ func groupActions(key ident.WorldKey, kind world.PartKind) []partAction {
 		return append(add("world-event-new-open", "+ Event", "events/new"),
 			add("world-nudge-new-open", "+ Nudge", "nudges/new")...)
 	case world.PartRegion:
-		return add("world-map-edit-open", "Edit Map JSON", "map")
+		return append(add("world-room-new-open", "+ Room", "rooms/new"), add("world-region-new-open", "+ Region", "regions/new")...)
 	case world.PartCharacter:
 		return add("character-new-open", "+ Character", "characters/new")
 	case world.PartPersona:
@@ -261,8 +262,8 @@ func groupActions(key ident.WorldKey, kind world.PartKind) []partAction {
 	return nil
 }
 
-func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage) *partData {
-	data := &partData{PartPage: page, Blocks: partBlocks(key, page, images)}
+func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage, screen WorldScreen) *partData {
+	data := &partData{PartPage: page, Blocks: partBlocks(key, page, images, screen)}
 	wk, pk := url.PathEscape(string(key)), url.PathEscape(page.Ref.Key)
 	id := string(key) + "-" + page.Ref.Key
 	fragment := "/fragment/worlds/" + wk
@@ -287,7 +288,12 @@ func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.Pick
 		}
 		data.Actions = append(data.Actions, remove("event-delete-"+id, base+"/delete", page.DeleteQuestion))
 	case world.PartRegion, world.PartRoom:
-		data.Actions = []partAction{dialog("world-map-edit-open-"+id, "Edit Map JSON", fragment+"/map")}
+		word := partPaths[page.Ref.Kind]
+		show := partAction{ID: "world-map-show-" + id, Label: "Show on map", Class: "btn-cyan", Href: "#" + MapAddress(key, page.Ref).String()}
+		if screen == ScreenMap {
+			show.Label, show.Href = "Open its page", "#"+PartAddress(key, page.Ref).String()
+		}
+		data.Actions = []partAction{show, remove("world-"+partWords[page.Ref.Kind]+"-delete-"+id, "/worlds/"+wk+"/"+word+"/"+pk+"/delete", page.DeleteQuestion)}
 	case world.PartCharacter:
 		base := fragment + "/characters/" + pk
 		data.Actions = []partAction{

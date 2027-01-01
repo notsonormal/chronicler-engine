@@ -22,7 +22,23 @@ func EditedNote(w world.World, changes world.AlsoChanged) string {
 	if changes.SystemPreset {
 		gone += " System preset is now Mode default, because the chosen preset does not allow this Narrator Mode."
 	}
-	return strings.TrimSpace(switchedNote(changes.Switched) + gone + NeedsNote(w, changes) + StartsNote(w, changes))
+	return strings.TrimSpace(switchedNote(changes.Switched) + exitsNote(w, changes) + gone + NeedsNote(w, changes) + StartsNote(w, changes))
+}
+
+// exitsNote says what an edit of an exit did to the way back.
+func exitsNote(w world.World, changes world.AlsoChanged) string {
+	note := ""
+	if len(changes.NewExits) > 0 {
+		note += " The way back, " + exitList(w, changes.NewExits) + ", is added."
+	}
+	if len(changes.GoneExits) > 0 {
+		note += " The way back, " + exitList(w, changes.GoneExits) + ", is removed."
+	}
+	for _, e := range changes.OneWay {
+		to, _ := w.Map.Room(e.To)
+		note += " There is no way back: “" + to.Name + "” has another exit " + world.OppositeSide(e.Side) + "."
+	}
+	return note
 }
 
 // switchedNote says what an Event or a Nudge became, and what the author should now look at.
@@ -84,6 +100,16 @@ func QuotedNames(w world.World, keys []ident.ObjectiveKey) string {
 	return AndList(names)
 }
 
+// exitList names exits by their Rooms, as w holds them: "east of “Hall” and north of “Study”".
+func exitList(w world.World, exits []world.Exit) string {
+	names := make([]string, len(exits))
+	for i, e := range exits {
+		room, _ := w.Map.Room(e.Room)
+		names[i] = e.Side + " of “" + room.Name + "”"
+	}
+	return AndList(names)
+}
+
 // AndList joins items as a sentence does.
 func AndList(items []string) string {
 	if len(items) < 2 {
@@ -115,7 +141,25 @@ func deletedAlso(before world.World, changes world.AlsoChanged, future bool) str
 		quoted := "“" + tr.DisplayName() + "”"
 		say(quoted+" is deleted too, because it did nothing any more.", quoted+" is deleted too, because it then does nothing.")
 	}
+	gone := exitList(before, changes.GoneExits)
+	if len(changes.GoneExits) == 1 {
+		say("The exit "+gone+" is removed.", "The exit "+gone+" is removed.")
+	} else if len(changes.GoneExits) > 1 {
+		say("The exits "+gone+" are removed.", "The exits "+gone+" are removed.")
+	}
+	for _, t := range before.Triggers {
+		if slices.Contains(changes.Stranded, t.Key) {
+			quoted := "“" + t.DisplayName() + "”"
+			say(quoted+" now names a place that is gone, and never fires.",
+				quoted+" then names a place that is gone, and never fires.")
+		}
+	}
 	var names []string
+	for _, r := range before.Map.Regions {
+		if slices.Contains(changes.Regions, r.ID) {
+			names = append(names, "the travel directions of the Region “"+r.Name+"”")
+		}
+	}
 	for _, s := range before.Scenarios {
 		if slices.Contains(changes.Scenarios, s.ID) {
 			names = append(names, "the starting scenario “"+s.Name+"”")

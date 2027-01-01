@@ -52,6 +52,33 @@ func (s *Worlds) AddRoom(ctx context.Context, key ident.WorldKey, region ident.R
 	})
 }
 
+// AddRoomBeside adds a Room with an exit on a side of another one, and the way back, in one write.
+func (s *Worlds) AddRoomBeside(ctx context.Context, key ident.WorldKey, from ident.RoomID, side, name string) (ident.RoomID, error) {
+	return addPart(ctx, s, key, func(c *world.Contents, tag string) (ident.RoomID, error) {
+		id, _, err := c.World.AddRoomBeside(from, side, name, tag)
+		return id, err
+	})
+}
+
+// SetRoomImage saves the image of a Room: the uploaded file, or else path, which is "" for none.
+func (s *Worlds) SetRoomImage(ctx context.Context, key ident.WorldKey, id ident.RoomID, path string, upload *PortraitUpload) error {
+	var image *world.Image
+	if upload != nil {
+		img, err := IntakeImage(upload.Data, "Image of a Room")
+		if err != nil {
+			return err
+		}
+		image, path = &img, PathFor(img.Hash)
+	}
+	return s.editContents(ctx, key, func(c *world.Contents) error {
+		if image != nil {
+			c.NewImages = append(c.NewImages, *image)
+		}
+		_, err := c.World.EditRoom(id, world.RoomEdit{ImagePath: &path})
+		return refused(err)
+	})
+}
+
 func (s *Worlds) EditRoom(ctx context.Context, key ident.WorldKey, id ident.RoomID, edit world.RoomEdit) (world.AlsoChanged, error) {
 	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.EditRoom(id, edit) })
 }

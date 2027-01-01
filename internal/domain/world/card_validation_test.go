@@ -99,22 +99,8 @@ func TestCleanInventoryAndRelationshipsValidation(t *testing.T) {
 	}
 }
 
-func TestMapJSONAndTriggerNames(t *testing.T) {
+func TestTriggerNames(t *testing.T) {
 	t.Parallel()
-	m, err := world.ParseMapJSON(`{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}`)
-	if err != nil || m.ID != "overworld" || m.Name != "Overworld" || len(m.Regions) != 0 {
-		t.Fatalf("ParseMapJSON = (%+v, %v)", m, err)
-	}
-	for _, bad := range []string{"", "null", "[]", `{}`, `{"overworld":null}`, `{"overworld":{"id":"a"}}`, `{"overworld":{"id":"a","name":"A","regions":null}}`} {
-		if _, err := world.ParseMapJSON(bad); err == nil || !strings.HasPrefix(err.Error(), "Invalid map JSON") {
-			t.Errorf("ParseMapJSON(%q) = %v, want Invalid map JSON", bad, err)
-		}
-	}
-	formattedMap, err := world.FormatMapJSON(world.Map{ID: "ow", Name: "OW"})
-	if err != nil || !strings.Contains(formattedMap, `"overworld"`) || !strings.Contains(formattedMap, `"regions": []`) {
-		t.Fatalf("FormatMapJSON = (%q, %v)", formattedMap, err)
-	}
-
 	if got := (world.Trigger{Key: ident.TriggerKey("k")}).DisplayName(); got != "K" {
 		t.Fatalf("DisplayName fallback = %q", got)
 	}

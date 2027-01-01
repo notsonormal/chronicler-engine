@@ -34,12 +34,6 @@ var KeptUnused = map[string]string{
 	"internal/adapters/storage/memstore.Open":                 "ports.Store opener kept for tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.OpenWithConfig":       "ports.Store opener kept for testkit and scenario tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
-	"internal/application/catalogue.Worlds.AddRegion":         NoPageYet,
-	"internal/application/catalogue.Worlds.AddRoom":           NoPageYet,
-	"internal/application/catalogue.Worlds.DeleteRegion":      NoPageYet,
-	"internal/application/catalogue.Worlds.DeleteRoom":        NoPageYet,
-	"internal/application/catalogue.Worlds.EditRegion":        NoPageYet,
-	"internal/application/catalogue.Worlds.EditRoom":          NoPageYet,
 }
 
 func UnusedCode(root string) (map[string]string, error) {

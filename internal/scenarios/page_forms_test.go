@@ -177,7 +177,12 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 			if got := read(f.id).Get(name); got != changed {
 				t.Errorf("%s: %s of %s = %q after the change to %q", page, name, f.id, got, changed)
 			}
-			if f.multipart {
+			if strings.HasPrefix(name, "exit_") {
+				// A new exit gets its way back, so an exit without one comes back only with Undo.
+				if rec := a.Post(base[:strings.LastIndex(base, "/rooms/")]+"/undo", nil); rec.Code != http.StatusOK {
+					t.Fatalf("Undo = %d %q", rec.Code, rec.Body)
+				}
+			} else if f.multipart {
 				f.post(t, a, f.values)
 			} else if rec := a.Post(f.url, f.values); rec.Code != http.StatusOK {
 				t.Fatalf("POST %s %v = %d %q", f.url, f.values, rec.Code, rec.Body)
@@ -234,6 +239,12 @@ func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 			changeEveryField(t, a, page, base, forms)
 			checked[kind]++
 		}
+		for _, region := range w.Map.Regions {
+			check("region", "regions", string(region.ID))
+			for _, room := range region.Rooms {
+				check("room", "rooms", string(room.ID))
+			}
+		}
 		for _, s := range w.Scenarios {
 			check("scenario", "scenarios", string(s.ID))
 		}
@@ -268,7 +279,8 @@ func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 		}
 	}
 	if checked["scenario"] == 0 || checked["character"] == 0 || checked["persona"] == 0 || checked["lore"] == 0 ||
-		checked["objective"] == 0 || checked["trigger"] == 0 {
+		checked["objective"] == 0 || checked["trigger"] == 0 ||
+		checked["region"] == 0 || checked["room"] == 0 {
 		t.Errorf("a kind of part was not checked: %v", checked)
 	}
 }

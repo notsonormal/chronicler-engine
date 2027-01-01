@@ -132,7 +132,7 @@ func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	first := withImage(catalogue.PathFor(img.Hash))
 	first.Key = "mine"
 	storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, store, first))
-	storetest.WantOK(t, "Update", worlds.ReplaceMap(ctx, "mine", withImage("").Map))
+	storetest.WantOK(t, "Update", worlds.SetRoomImage(ctx, "mine", "hall", "", nil))
 	_, err := store.Image(ctx, img.Hash)
 	storetest.WantOK(t, "an image that Undo can show again stays", err)
 	storetest.WantOK(t, "Undo", undo(t, worlds, "mine"))

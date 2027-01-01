@@ -20,25 +20,17 @@ var (
 type Error struct {
 	msg     string
 	wrapped error
-	cause   error
 }
 
 func (e Error) Error() string {
-	switch {
-	case e.wrapped != nil:
+	if e.wrapped != nil {
 		return e.wrapped.Error() + ": " + e.msg
-	case e.cause != nil:
-		return e.msg + ": " + e.cause.Error()
-	default:
-		return e.msg
 	}
+	return e.msg
 }
 
 func (e Error) Unwrap() error {
-	if e.wrapped != nil {
-		return e.wrapped
-	}
-	return e.cause
+	return e.wrapped
 }
 
 func New(msg string) error {
@@ -55,10 +47,6 @@ func Wrap(sentinel error, msg string) error {
 
 func Wrapf(sentinel error, format string, args ...any) error {
 	return Error{msg: fmt.Sprintf(format, args...), wrapped: sentinel}
-}
-
-func WithCause(prefix string, cause error) error {
-	return Error{msg: prefix, cause: cause}
 }
 
 func Message(err error) string {

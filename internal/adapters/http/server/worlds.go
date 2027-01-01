@@ -151,6 +151,16 @@ func (s *server) worldsPart(ctx context.Context, opts screenOptions) (string, er
 		if found {
 			return s.Renderer.StoryLines(lines)
 		}
+	case render.ScreenMap:
+		selected := address.SelectedPart()
+		// The address holds one part: a Room or a Region to select, or else a moment.
+		screen, found, err := s.Editor.Map(ctx, address.World, selected, selected)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return s.worldMap(ctx, screen)
+		}
 	case render.ScreenWorlds:
 	}
 	list, err := s.Editor.List(ctx)
@@ -175,13 +185,24 @@ func (s *server) worldPage(ctx context.Context, address render.WorldAddress, spo
 // worldFrame draws the editor. Only a page with a picture needs the pictures to pick from.
 func (s *server) worldFrame(ctx context.Context, frame worldeditor.Frame) (string, error) {
 	var images []views.PickableImage
-	if frame.Settings != nil || frame.Part != nil && frame.Part.Card != nil {
+	if frame.Settings != nil || frame.Part != nil && (frame.Part.Card != nil || frame.Part.Room != nil) {
 		var err error
 		if images, err = s.pickableImages(ctx); err != nil {
 			return "", err
 		}
 	}
 	return s.Renderer.WorldFrame(frame, images)
+}
+
+func (s *server) worldMap(ctx context.Context, screen worldeditor.MapScreen) (string, error) {
+	var images []views.PickableImage
+	if screen.Part != nil && screen.Part.Room != nil {
+		var err error
+		if images, err = s.pickableImages(ctx); err != nil {
+			return "", err
+		}
+	}
+	return s.Renderer.WorldMap(screen, images)
 }
 
 func (s *server) readUploadedZip(

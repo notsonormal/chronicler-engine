@@ -88,6 +88,14 @@ func RoomImageSlot(stored string, pickable []PickableImage) CardPortraitTab {
 	}
 }
 
+// RoomSlot is the slot of the image of one Room.
+func RoomSlot(stored string, pickable []PickableImage) CardPortraitTab {
+	tab := RoomImageSlot(stored, pickable)
+	tab.Slots[0].FieldName, tab.Slots[0].UploadFieldName = "image_path", "room_image_upload"
+	tab.Slots[0].Label, tab.Slots[0].Hint = "Image", "The background of this Room."
+	return tab
+}
+
 func BuildCardPortraitTab(sheet world.CardSheet, pickable []PickableImage) CardPortraitTab {
 	slot := func(fieldName, uploadFieldName, label, stored string) CardPortraitSlot {
 		preview := ""

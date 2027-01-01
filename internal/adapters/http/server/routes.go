@@ -95,6 +95,12 @@ var (
 	createScenarioWords    = httpkit.Words{Noun: "starting scenario", Predicate: "was not added"}
 	saveScenarioWords      = httpkit.Words{Noun: "starting scenario", Predicate: "was not saved"}
 	deleteScenarioWords    = httpkit.Words{Noun: "starting scenario", Predicate: "was not deleted"}
+	createRoomWords        = httpkit.Words{Noun: "Room", Predicate: "was not added"}
+	saveRoomWords          = httpkit.Words{Noun: "Room", Predicate: "was not saved"}
+	deleteRoomWords        = httpkit.Words{Noun: "Room", Predicate: "was not deleted"}
+	createRegionWords      = httpkit.Words{Noun: "Region", Predicate: "was not added"}
+	saveRegionWords        = httpkit.Words{Noun: "Region", Predicate: "was not saved"}
+	deleteRegionWords      = httpkit.Words{Noun: "Region", Predicate: "was not deleted"}
 	createLoreWords        = httpkit.Words{Noun: "Lore entry", Predicate: "was not added"}
 	saveLoreWords          = httpkit.Words{Noun: "Lore entry", Predicate: "was not saved"}
 	deleteLoreWords        = httpkit.Words{Noun: "Lore entry", Predicate: "was not deleted"}
@@ -249,8 +255,15 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/worlds/{world_key}/personas/{key}", "saves the posted fields of a World Persona independent of the active Game", s.editPart(savePersonaWords, s.savePersona), savePersonaWords),
 		globalFunc("POST", "/worlds/{world_key}/personas/{key}/images", "saves a portrait of a World Persona independent of the active Game", s.editImages(savePersonaWords, s.savePersonaImages), savePersonaWords),
 		globalFunc("POST", "/worlds/{world_key}/personas/{key}/delete", "deletes an unused World Persona card independent of the active Game", s.deleteWorldPersona, deletePersonaWords),
-		globalFunc("GET", "/fragment/worlds/{world_key}/map", "opens the Edit Map JSON dialog independent of the active Game", s.mapForm, formWords),
-		globalFunc("POST", "/worlds/{world_key}/map", "replaces the map of a World independent of the active Game", s.saveMap, saveWorldWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/rooms/new", "opens the New Room dialog independent of the active Game", s.newPartForm(world.PartRoom), formWords),
+		globalFunc("POST", "/worlds/{world_key}/rooms", "adds a Room to a World independent of the active Game", s.addPart(world.PartRoom, createRoomWords, s.addRoom), createRoomWords),
+		globalFunc("POST", "/worlds/{world_key}/rooms/{key}", "saves the posted fields of a Room independent of the active Game", s.editPart(saveRoomWords, s.saveRoom), saveRoomWords),
+		globalFunc("POST", "/worlds/{world_key}/rooms/{key}/delete", "deletes a Room independent of the active Game", s.deletePart(deleteRoomWords, roomName, s.removeRoom), deleteRoomWords),
+		globalFunc("POST", "/worlds/{world_key}/rooms/{key}/image", "saves the image of a Room independent of the active Game", s.saveImageOfRoom, saveRoomWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/regions/new", "opens the New Region dialog independent of the active Game", s.newPartForm(world.PartRegion), formWords),
+		globalFunc("POST", "/worlds/{world_key}/regions", "adds a Region to a World independent of the active Game", s.addPart(world.PartRegion, createRegionWords, s.addRegion), createRegionWords),
+		globalFunc("POST", "/worlds/{world_key}/regions/{key}", "saves the posted fields of a Region independent of the active Game", s.editPart(saveRegionWords, s.saveRegion), saveRegionWords),
+		globalFunc("POST", "/worlds/{world_key}/regions/{key}/delete", "deletes a Region independent of the active Game", s.deletePart(deleteRegionWords, regionName, s.removeRegion), deleteRegionWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/versions", "opens the list of the versions of a World independent of the active Game", s.versionList, formWords),
 		globalFunc("POST", "/worlds/{world_key}/versions/{number}/restore", "restores a version of a World independent of the active Game", s.restoreVersion, restoreWords),
 		globalFunc("GET", "/fragment/personas/new", "opens the New Free Persona dialog independent of the active Game", s.newFreePersonaForm, formWords),

@@ -73,8 +73,8 @@ func find(query string, part world.PartRef, name string, texts []string) (Hit, b
 // written gives every text of the page that an author wrote.
 func (p *PartPage) written() []string {
 	var out []string
-	for _, t := range p.Texts {
-		out = append(out, t.Text)
+	if r := p.Room; r != nil {
+		out = append(out, r.Description, r.Navigation)
 	}
 	if e := p.Event; e != nil {
 		out = append(out, e.Text)

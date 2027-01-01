@@ -11,7 +11,6 @@ func TestErrorFormattingAndUnwrap(t *testing.T) {
 	t.Parallel()
 
 	sentinel := errors.New("invalid input")
-	cause := errors.New("unexpected EOF")
 
 	if got := errtext.New("Choose a World.").Error(); got != "Choose a World." {
 		t.Fatalf("New = %q", got)
@@ -36,13 +35,6 @@ func TestErrorFormattingAndUnwrap(t *testing.T) {
 		t.Fatalf("Wrapf = %q", got)
 	}
 
-	withCause := errtext.WithCause("Invalid map JSON", cause)
-	if !errors.Is(withCause, cause) {
-		t.Fatalf("WithCause did not match cause via errors.Is")
-	}
-	if got := withCause.Error(); got != "Invalid map JSON: unexpected EOF" {
-		t.Fatalf("WithCause = %q", got)
-	}
 	if got := errtext.Message(wrapped); got != "Trigger operator is required." {
 		t.Fatalf("Message(wrapped) = %q", got)
 	}

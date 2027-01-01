@@ -2,6 +2,7 @@ package render
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -19,6 +20,8 @@ const (
 	ScreenEdit WorldScreen = "edit"
 	// ScreenLines is the screen "Story lines" of one World.
 	ScreenLines WorldScreen = "lines"
+	// ScreenMap is the screen "Map" of one World.
+	ScreenMap WorldScreen = "map"
 )
 
 // partWords is the word of the address for each kind of part, after the term of the glossary. The
@@ -49,6 +52,22 @@ func LinesAddress(key ident.WorldKey, objective ident.ObjectiveKey) WorldAddress
 	if objective != "" {
 		address.Part = []string{partWords[world.PartObjective], string(objective)}
 	}
+	return address
+}
+
+// MapAddress is the screen "Map", with a Room or a Region selected if part is one.
+func MapAddress(key ident.WorldKey, part world.PartRef) WorldAddress {
+	address := WorldAddress{Screen: ScreenMap, World: key}
+	if part.Kind == world.PartRoom || part.Kind == world.PartRegion {
+		address.Part = []string{partWords[part.Kind], part.Key}
+	}
+	return address
+}
+
+// MomentAddress is the screen "Map" as the player sees it at an Objective, an Event or a Nudge.
+func MomentAddress(key ident.WorldKey, moment world.PartRef) WorldAddress {
+	address := MapAddress(key, world.PartRef{})
+	address.Part = []string{partWords[moment.Kind], moment.Key}
 	return address
 }
 
@@ -87,6 +106,7 @@ func (a WorldAddress) SelectedPart() world.PartRef {
 //	world/<key>[/version/<number>]
 //	world/<key>/edit[/<kind>/<part>]
 //	world/<key>/lines[/objective/<part>]
+//	world/<key>/map[/<room or region>/<part> | /<objective or trigger>/<part>]
 //
 // Each part of a path is escaped, so a key can hold any character.
 type WorldAddress struct {
@@ -119,7 +139,7 @@ func ParseWorldAddress(raw string) WorldAddress {
 	if len(segments) > 3 && segments[2] == versionWord {
 		address.Part = segments[2:4]
 	}
-	if len(segments) > 2 && (segments[2] == string(ScreenEdit) || segments[2] == string(ScreenLines)) {
+	if len(segments) > 2 && slices.Contains([]WorldScreen{ScreenEdit, ScreenLines, ScreenMap}, WorldScreen(segments[2])) {
 		address.Screen = WorldScreen(segments[2])
 		if len(segments) > 3 {
 			address.Part = segments[3:]
@@ -133,7 +153,7 @@ func (a WorldAddress) String() string {
 	switch a.Screen {
 	case ScreenWorld:
 		segments = append([]string{string(ScreenWorld), string(a.World)}, a.Part...)
-	case ScreenEdit, ScreenLines:
+	case ScreenEdit, ScreenLines, ScreenMap:
 		segments = append([]string{string(ScreenWorld), string(a.World), string(a.Screen)}, a.Part...)
 	case ScreenQuickSetup, ScreenWorlds:
 		segments = []string{string(a.Screen)}

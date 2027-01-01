@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -30,11 +29,22 @@ func (s *server) newPartForm(kind world.PartKind) http.HandlerFunc {
 			s.writeHTTPError(w, r.Method, formWords, "", err, true)
 			return
 		}
-		var rooms []worldeditor.Option
-		if kind == world.PartScenario {
-			rooms = worldeditor.RoomOptions(stored)
+		query := r.URL.Query()
+		form := render.NewPartForm{Kind: kind, Screen: render.WorldScreen(query.Get("screen"))}
+		switch kind {
+		case world.PartScenario:
+			form.Rooms = worldeditor.RoomOptions(stored)
+		case world.PartRoom:
+			if from, ok := stored.Map.Room(ident.RoomID(query.Get("from"))); ok {
+				form.From, form.Side, form.FromRoomName = string(from.ID), query.Get("side"), from.Name
+				break
+			}
+			form.Region = query.Get("region")
+			for _, region := range stored.Map.Regions {
+				form.Regions = append(form.Regions, worldeditor.Option{Key: string(region.ID), Name: region.Name})
+			}
 		}
-		html, err := s.Renderer.NewPart(stored.Key, kind, rooms)
+		html, err := s.Renderer.NewPart(stored.Key, form)
 		writeDialog(w, html, err)
 	}
 }
@@ -54,7 +64,12 @@ func (s *server) addPart(
 			s.writeHTTPError(w, r.Method, words, r.PostForm.Get("name"), err, true)
 			return
 		}
-		setAddress(w, render.PartAddress(key, world.PartRef{Kind: kind, Key: part}))
+		ref := world.PartRef{Kind: kind, Key: part}
+		address := render.PartAddress(key, ref)
+		if r.PostForm.Get("screen") == string(render.ScreenMap) {
+			address = render.MapAddress(key, ref)
+		}
+		setAddress(w, address)
 		w.WriteHeader(http.StatusOK)
 	}
 }
@@ -246,37 +261,96 @@ func partnerOf(value string) (world.Relationship, error) {
 	return world.Relationship{}, errtext.Wrap(errtext.ErrInvalidInput, "Choose a Character for each relationship")
 }
 
-func (s *server) mapForm(w http.ResponseWriter, r *http.Request) {
-	stored, err := s.Worlds.Get(r.Context(), worldKeyOf(r))
-	if err != nil {
-		s.writeHTTPError(w, r.Method, formWords, "", err, true)
-		return
+func (s *server) addRoom(ctx context.Context, key ident.WorldKey, form url.Values) (string, error) {
+	name := form.Get("name")
+	if from := form.Get("from"); from != "" {
+		id, err := s.Worlds.AddRoomBeside(ctx, key, ident.RoomID(from), form.Get("side"), name)
+		return string(id), err
 	}
-	mapJSON, err := world.FormatMapJSON(stored.Map)
-	if err != nil {
-		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
-		return
-	}
-	html, err := s.Renderer.MapForm(stored.Key, stored.Name, mapJSON)
-	writeDialog(w, html, err)
+	id, err := s.Worlds.AddRoom(ctx, key, ident.RegionID(form.Get("region")), name)
+	return string(id), err
 }
 
-func (s *server) saveMap(w http.ResponseWriter, r *http.Request) {
-	if !s.parseForm(w, r, saveWorldWords) {
-		return
+func (s *server) addRegion(ctx context.Context, key ident.WorldKey, form url.Values) (string, error) {
+	id, err := s.Worlds.AddRegion(ctx, key, form.Get("name"))
+	return string(id), err
+}
+
+// exitField and directionField start the name of a field for one side, and for one other Region.
+const (
+	exitField      = "exit_"
+	directionField = "direction_"
+)
+
+// boolOf reads a checkbox, whose form sends "false" before it, so the last value counts.
+func boolOf(form url.Values, name string) *bool {
+	values := form[name]
+	if len(values) == 0 {
+		return nil
 	}
-	key := worldKeyOf(r)
-	m, err := world.ParseMapJSON(r.PostForm.Get("map_json"))
-	if err != nil {
-		err = fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
-	} else {
-		err = s.Worlds.ReplaceMap(r.Context(), key, m)
+	return new(values[len(values)-1] == "true")
+}
+
+func (s *server) saveRoom(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
+	edit := world.RoomEdit{
+		Name: textOf(form, "name"), Description: textOf(form, "description"), Navigation: textOf(form, "navigation"),
+		Hidden: boolOf(form, "hidden"),
 	}
-	if err != nil {
-		s.writeSettingsError(w, r, key, saveWorldWords, err)
-		return
+	if form.Has("region") {
+		edit.Region = new(ident.RegionID(form.Get("region")))
 	}
-	w.WriteHeader(http.StatusOK)
+	for _, side := range worldeditor.Sides {
+		if !form.Has(exitField + side) {
+			continue
+		}
+		if to := form.Get(exitField + side); to != "" {
+			edit.SetExit = world.RoomExit{Side: side, To: ident.RoomID(to)}
+		} else {
+			edit.RemoveExit = side
+		}
+	}
+	return s.Worlds.EditRoom(ctx, key, ident.RoomID(part), edit)
+}
+
+func (s *server) saveRegion(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
+	edit := world.RegionEdit{Name: textOf(form, "name"), Hidden: boolOf(form, "hidden")}
+	if form.Has("travel_room") {
+		edit.TravelRoom = new(ident.RoomID(form.Get("travel_room")))
+	}
+	for name := range form {
+		other, found := strings.CutPrefix(name, directionField)
+		if !found {
+			continue
+		}
+		if side := form.Get(name); side != "" {
+			edit.SetDirection = world.TravelDirection{To: ident.RegionID(other), Side: side}
+		} else {
+			edit.RemoveDirection = ident.RegionID(other)
+		}
+	}
+	return s.Worlds.EditRegion(ctx, key, ident.RegionID(part), edit)
+}
+
+func (s *server) removeRoom(ctx context.Context, key ident.WorldKey, part string) (world.AlsoChanged, error) {
+	return s.Worlds.DeleteRoom(ctx, key, ident.RoomID(part))
+}
+
+func (s *server) removeRegion(ctx context.Context, key ident.WorldKey, part string) (world.AlsoChanged, error) {
+	return s.Worlds.DeleteRegion(ctx, key, ident.RegionID(part))
+}
+
+func roomName(w world.World, key string) string {
+	room, _ := w.Map.Room(ident.RoomID(key))
+	return room.Name
+}
+
+func regionName(w world.World, key string) string {
+	for _, region := range w.Map.Regions {
+		if string(region.ID) == key {
+			return region.Name
+		}
+	}
+	return ""
 }
 
 func (s *server) versionList(w http.ResponseWriter, r *http.Request) {

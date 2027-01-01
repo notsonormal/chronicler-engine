@@ -59,34 +59,61 @@ func (s *server) saveWorldSettings(w http.ResponseWriter, r *http.Request) {
 
 // saveRoomImage saves the slot of the Default Room Image: an uploaded file, or else the picture
 // that is chosen, which is none after "Remove".
-func (s *server) saveRoomImage(w http.ResponseWriter, r *http.Request) {
-	key := ident.WorldKey(r.PathValue("world_key"))
+// readRoomImage reads the form of the slot of one image of a Room: an uploaded file, or else the
+// path of the chosen picture, which is "" after "Remove". ok is false when it has answered with a
+// refusal.
+func (s *server) readRoomImage(
+	w http.ResponseWriter, r *http.Request, field string, words httpkit.Words,
+) (path string, upload *catalogue.PortraitUpload, ok bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, catalogue.CardFormBodyLimitBytes)
 	if err := r.ParseMultipartForm(catalogue.CardFormBodyLimitBytes); err != nil {
-		s.writeCardFormError(w, saveWorldWords, "", err)
-		return
+		s.writeCardFormError(w, words, "", err)
+		return "", nil, false
 	}
 	defer func() { _ = r.MultipartForm.RemoveAll() }()
-	var edit world.SettingsEdit
-	var upload *catalogue.PortraitUpload
 	file, _, err := r.FormFile(roomImageUploadField)
 	switch {
-	case err == nil:
-		defer func() { _ = file.Close() }()
-		data, err := io.ReadAll(file)
-		if err != nil {
-			s.writeCardFormError(w, saveWorldWords, "", err)
-			return
-		}
-		upload = &catalogue.PortraitUpload{Data: data}
 	case errors.Is(err, http.ErrMissingFile):
-		edit.DefaultRoomImage = new(r.PostForm.Get("default_room_image"))
-	default:
-		s.writeCardFormError(w, saveWorldWords, "", err)
+		return r.PostForm.Get(field), nil, true
+	case err != nil:
+		s.writeCardFormError(w, words, "", err)
+		return "", nil, false
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		s.writeCardFormError(w, words, "", err)
+		return "", nil, false
+	}
+	return "", &catalogue.PortraitUpload{Data: data}, true
+}
+
+// saveRoomImage saves the Default Room Image of a World.
+func (s *server) saveRoomImage(w http.ResponseWriter, r *http.Request) {
+	key := ident.WorldKey(r.PathValue("world_key"))
+	path, upload, ok := s.readRoomImage(w, r, "default_room_image", saveWorldWords)
+	if !ok {
 		return
+	}
+	var edit world.SettingsEdit
+	if upload == nil {
+		edit.DefaultRoomImage = &path
 	}
 	if _, err := s.Worlds.EditSettings(r.Context(), key, edit, upload); err != nil {
 		s.writeSettingsError(w, r, key, saveWorldWords, err)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// saveImageOfRoom saves the image of one Room.
+func (s *server) saveImageOfRoom(w http.ResponseWriter, r *http.Request) {
+	path, upload, ok := s.readRoomImage(w, r, "image_path", saveRoomWords)
+	if !ok {
+		return
+	}
+	if err := s.Worlds.SetRoomImage(r.Context(), worldKeyOf(r), ident.RoomID(r.PathValue("key")), path, upload); err != nil {
+		s.writeHTTPError(w, r.Method, saveRoomWords, "", err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)

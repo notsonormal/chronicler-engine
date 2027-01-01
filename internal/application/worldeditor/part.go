@@ -7,8 +7,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// PartPage is the page of one part. A starting scenario, an Objective, an Event, a Nudge, a
-// Character, a World Persona and a Lore entry have their fields. Any other part shows what is written of it, and the dialog that edits it.
+// PartPage is the page of one part, with the fields of its kind.
 type PartPage struct {
 	Ref  world.PartRef
 	Noun string
@@ -19,6 +18,8 @@ type PartPage struct {
 	Event     *EventFields
 	Card      *CardFields
 	Lore      *LoreFields
+	Room      *RoomFields
+	Region    *RegionFields
 	// DeleteQuestion asks before the delete of a part with fields, and names what else changes. A
 	// Character has a dialog of its own instead, which also counts the Games.
 	DeleteQuestion string
@@ -27,7 +28,6 @@ type PartPage struct {
 	Facts []string
 	// Flags say why a Trigger never fires.
 	Flags []TriggerFlag
-	Texts []PartText
 	// CanMoveUp and CanMoveDown say how a Trigger can move among the Triggers of the World.
 	CanMoveUp   bool
 	CanMoveDown bool
@@ -43,7 +43,6 @@ type PartText struct {
 func partPage(c world.Contents, part world.PartRef) *PartPage {
 	w := c.World
 	page := &PartPage{Ref: part, Noun: PartNoun(part.Kind)}
-	text := func(label, value string) { page.Texts = append(page.Texts, PartText{label, value}) }
 	switch part.Kind {
 	case world.PartScenario:
 		i := slices.IndexFunc(w.Scenarios, func(s world.Scenario) bool { return string(s.ID) == part.Key })
@@ -90,22 +89,26 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 			return nil
 		}
 		region := w.Map.Regions[i]
-		page.Name = region.Name
-		page.Facts = []string{count(len(region.Rooms), "Room", "Rooms") + "."}
-		if region.Hidden {
-			page.Facts = append(page.Facts, "Hidden on the Room map until the player visits one of its Rooms or an Objective names it.")
+		after := w.Clone()
+		changes, err := after.DeleteRegion(region.ID)
+		if err != nil {
+			changes = world.AlsoChanged{}
 		}
+		page.Name, page.Region = region.Name, regionFields(w, region)
+		page.DeleteQuestion = DeleteQuestion(w, page.Noun, page.Name, changes)
 	case world.PartRoom:
 		room, ok := w.Map.Room(ident.RoomID(part.Key))
 		if !ok {
 			return nil
 		}
-		page.Name = room.Name
-		if room.Hidden {
-			page.Facts = []string{"Hidden on the Room map until the player visits it or an Objective names it."}
+		// A refused delete says why itself, so the question then names nothing else.
+		after := w.Clone()
+		changes, err := after.DeleteRoom(room.ID)
+		if err != nil {
+			changes = world.AlsoChanged{}
 		}
-		text("Description", room.Description)
-		text("Navigation", room.NavigationDescription)
+		page.Name, page.Room = room.Name, roomFields(w, room)
+		page.DeleteQuestion = DeleteQuestion(w, page.Noun, page.Name, changes)
 	case world.PartCharacter:
 		id := ident.CharacterID(part.Key)
 		sheet, ok := c.Characters[id]

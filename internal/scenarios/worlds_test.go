@@ -207,24 +207,6 @@ func TestDeletingTheDefaultStartingScenarioClearsIt(t *testing.T) {
 	}
 }
 
-// [docs/specs/worlds.md] SCENARIO: 7
-func TestAMapThatIsNotJSONIsRefused(t *testing.T) {
-	t.Parallel()
-	a := appWithSingleWorld(t, seedWorld("bad_upd", "Bad Update", world.ModeNovel, world.PerspectiveThird))
-	before := storedWorld(t, a, "bad_upd")
-
-	rec := a.Post("/worlds/bad_upd/map", formOf("map_json", "{not json"))
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("bad map POST = %d, want 400", rec.Code)
-	}
-	if line := errorFragmentFirstLine(t, rec.Body.String()); !strings.HasPrefix(line, `The World "Bad Update" was not saved: Invalid map JSON`) {
-		t.Fatalf("bad map line = %q", line)
-	}
-	if after := storedWorld(t, a, "bad_upd"); !reflect.DeepEqual(after, before) {
-		t.Errorf("a refused map changed the World")
-	}
-}
-
 // [docs/specs/worlds.md] SCENARIO: 10
 func TestWorldsPanelPluralisesGameCountAndOmitsEditorSlot(t *testing.T) {
 	t.Parallel()
@@ -600,38 +582,28 @@ func TestWorldUpdateGuardsActiveGameRoomAndAllowsKeptAndAddedRooms(t *testing.T)
 		t.Fatal(err)
 	}
 
-	withoutHallMap, err := world.FormatMapJSON(world.Map{
-		ID:      "overworld",
-		Name:    "Overworld",
-		Regions: []world.Region{{ID: "r1", Name: "R1", Rooms: []world.Room{{ID: "cellar", Name: "Wine Cellar"}}}},
-	})
-	if err != nil {
-		t.Fatal(err)
+	// The starting scenario is deleted first: it would refuse the delete of its Room by itself.
+	if rec := a.Post("/worlds/keep_map/scenarios/test_intro/delete", nil); rec.Code != http.StatusOK {
+		t.Fatalf("delete of the starting scenario = %d: %s", rec.Code, rec.Body)
 	}
-	rec := a.Post("/worlds/keep_map/map", formOf("map_json", withoutHallMap))
+	rec := a.Post("/worlds/keep_map/rooms/hall/delete", nil)
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("POST removing active room = %d, want 400: %s", rec.Code, rec.Body)
+		t.Fatalf("delete of the active room = %d, want 400: %s", rec.Code, rec.Body)
 	}
 	line := errorFragmentFirstLine(t, rec.Body.String())
-	if !strings.HasPrefix(line, `The World "Keep Map World" was not saved:`) ||
-		!strings.Contains(line, "Great Hall") || !strings.Contains(line, "hall") || !strings.Contains(line, "Courtyard Game") {
+	if !strings.HasPrefix(line, `The Room "Great Hall" was not deleted:`) ||
+		!strings.Contains(line, "hall") || !strings.Contains(line, "Courtyard Game") {
 		t.Fatalf("unexpected 400 line: %q", line)
 	}
 	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 2 {
-		t.Fatalf("refused update altered map rooms: (%+v, %v)", got.Map.Rooms(), gerr)
+		t.Fatalf("refused delete altered map rooms: (%+v, %v)", got.Map.Rooms(), gerr)
 	}
 
-	keepHallOnlyMap, err := world.FormatMapJSON(world.Map{
-		ID:      "overworld",
-		Name:    "Overworld",
-		Regions: []world.Region{{ID: "r1", Name: "R1", Rooms: []world.Room{{ID: "hall", Name: "Great Hall"}}}},
-	})
-	if err != nil {
-		t.Fatal(err)
+	if rec := a.Post("/worlds/keep_map/rooms/cellar/delete", nil); rec.Code != http.StatusOK {
+		t.Fatalf("delete of a free Room = %d: %s", rec.Code, rec.Body)
 	}
-	postExpectEmpty200(t, a, "/worlds/keep_map/map", formOf("map_json", keepHallOnlyMap))
 	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 1 || got.Map.Rooms()[0].ID != "hall" {
-		t.Fatalf("updated map rooms = (%+v, %v), want only hall", got.Map.Rooms(), gerr)
+		t.Fatalf("map rooms = (%+v, %v), want only hall", got.Map.Rooms(), gerr)
 	}
 
 	if err := a.Store.Update(context.Background(), created, func(tx ports.GameTx) error {
@@ -652,11 +624,12 @@ func TestWorldUpdateGuardsActiveGameRoomAndAllowsKeptAndAddedRooms(t *testing.T)
 		t.Fatal(err)
 	}
 
-	postExpectEmpty200(t, a, "/worlds/keep_map/map", formOf("map_json", withoutHallMap))
-	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 1 || got.Map.Rooms()[0].ID != "cellar" {
-		t.Fatalf("updated map rooms with added Room = (%+v, %v), want cellar", got.Map.Rooms(), gerr)
+	if rec := a.Post("/worlds/keep_map/rooms/hall/delete", nil); rec.Code != http.StatusOK {
+		t.Fatalf("delete with the Game in an added Room = %d: %s", rec.Code, rec.Body)
 	}
-	contains(t, getHTML(t, a, editURI("keep_map")), "Wine Cellar")
+	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 0 {
+		t.Fatalf("map rooms = (%+v, %v), want none", got.Map.Rooms(), gerr)
+	}
 }
 
 // [docs/specs/worlds.md] SCENARIO: 27

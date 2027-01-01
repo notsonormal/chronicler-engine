@@ -72,14 +72,6 @@ func (s *Worlds) Details(ctx context.Context, key ident.WorldKey) (WorldDetails,
 	return WorldDetails{World: w, Characters: chars}, nil
 }
 
-// ReplaceMap puts m in the place of the map of the World.
-func (s *Worlds) ReplaceMap(ctx context.Context, key ident.WorldKey, m world.Map) error {
-	return s.edit(ctx, key, func(w *world.World) error {
-		w.Map = m
-		return nil
-	})
-}
-
 // EditSettings saves the fields of the World settings that edit holds. roomImage is a picture
 // chosen from the person's files for the Default Room Image, and nil when there is none.
 func (s *Worlds) EditSettings(ctx context.Context, key ident.WorldKey, edit world.SettingsEdit, roomImage *PortraitUpload) (world.AlsoChanged, error) {

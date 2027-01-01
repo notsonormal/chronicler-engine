@@ -155,7 +155,13 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/worlds/{world_key}/lore/{key}/delete", "/worlds/tower/lore/missing/delete", nil},
 		{"/worlds/{world_key}/characters/{key}/images", "/worlds/tower/characters/missing/images", nil},
 		{"/worlds/{world_key}/personas/{key}/images", "/worlds/tower/personas/missing/images", nil},
-		{"/worlds/{world_key}/map", "/worlds/tower/map", nil},
+		{"/worlds/{world_key}/rooms", "/worlds/tower/rooms", nil},
+		{"/worlds/{world_key}/rooms/{key}", "/worlds/tower/rooms/missing", nil},
+		{"/worlds/{world_key}/rooms/{key}/image", "/worlds/tower/rooms/missing/image", nil},
+		{"/worlds/{world_key}/rooms/{key}/delete", "/worlds/tower/rooms/missing/delete", nil},
+		{"/worlds/{world_key}/regions", "/worlds/tower/regions", nil},
+		{"/worlds/{world_key}/regions/{key}", "/worlds/tower/regions/missing", nil},
+		{"/worlds/{world_key}/regions/{key}/delete", "/worlds/tower/regions/missing/delete", nil},
 		{"/worlds/{world_key}/versions/{number}/restore", "/worlds/tower/versions/999/restore", nil},
 		{"/personas", "/personas", nil},
 		{"/personas/{key}", "/personas/missing", nil},
@@ -637,8 +643,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 113 {
-		t.Fatalf("expected 113 words-table routes, checked %d", checked)
+	if checked != 120 {
+		t.Fatalf("expected 120 words-table routes, checked %d", checked)
 	}
 }
 

@@ -1,0 +1,51 @@
+# Feature Spec: The Map of a World
+
+Endpoints:
+- `GET /screen?parts=worlds&world_address=world/:key/map[/:kind/:part]`
+- `GET /fragment/worlds/:key/rooms/new` and `/regions/new`
+- `POST /worlds/:key/rooms`, `/rooms/:id`, `/rooms/:id/image` and `/rooms/:id/delete`
+- `POST /worlds/:key/regions`, `/regions/:id` and `/regions/:id/delete`
+
+## Scenarios
+
+#### Scenario 1: The Map draws every Room, and marks the hidden ones and the exits without a way back
+
+```gherkin
+Given a World with a hidden Room, and an exit without a way back
+When the client opens the Map
+Then every Room is on it once, under the name of its Region
+And the hidden Room is marked, and the exit without a way back shows its direction
+When the client selects a Room
+Then its fields stand beside the Map, with a plus sign on each side that has no exit
+```
+
+#### Scenario 2: A Room added beside another one gets an exit and a way back, and the Map stays
+
+```gherkin
+Given the Map with a Room that has no exit north
+When the client adds a Room north of it
+Then each of the two has an exit to the other
+And the address is that of the new Room on the Map
+When the client deletes that exit on the page of the Room
+Then the answer says that the way back is removed
+```
+
+#### Scenario 3: The Map at a moment of the story has only what the player knows then
+
+```gherkin
+Given a World with a hidden Room, an Objective that shows it, and an Event in a Room
+When the client opens the Map at the Event
+Then the hidden Room is not on the picture
+When the client opens the Map at the Objective
+Then the picture has it
+```
+
+#### Scenario 4: A Room warns when its Description does not mention an exit
+
+```gherkin
+Given a Room with an exit north, and a Description that says nothing of it
+When the client opens its page
+Then the page says that the Description does not seem to mention the exit north
+When the client saves a Description that mentions it
+Then the warning is gone
+```

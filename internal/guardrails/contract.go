@@ -188,14 +188,10 @@ func DefaultFormContracts() []FormContract {
 			File:   tmpl + "world_editor.html",
 			Marker: `data-new-part`,
 			Handlers: []HandlerContract{
-				{Func: "addScenario", IgnoredFormFields: []string{"text", "objective"}},
-				{Func: "addTrigger", IgnoredFormFields: []string{"room"}},
+				{Func: "addScenario", IgnoredFormFields: []string{"text", "objective", "region", "screen", "from", "side"}},
+				{Func: "addTrigger", IgnoredFormFields: []string{"room", "region", "screen", "from", "side"}},
+				{Func: "addRoom", IgnoredFormFields: []string{"room", "text", "objective", "screen"}},
 			},
-		},
-		{
-			File:     tmpl + "world_editor.html",
-			Marker:   `data-map`,
-			Handlers: []HandlerContract{{Func: "saveMap"}},
 		},
 		{
 			File:     tmpl + "world_editor.html",

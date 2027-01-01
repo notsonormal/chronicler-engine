@@ -95,7 +95,7 @@ window.chronicleRoomDraw = (function () {
         from: el.dataset.wayFrom,
         to: el.dataset.wayTo,
         route: el.hasAttribute("data-route"),
-        oneWay: el.hasAttribute("data-one-way")
+        oneWay: el.hasAttribute("data-way-oneway")
       };
     });
     const cols = rooms.length ? Math.max.apply(null, rooms.map(function (room) { return room.col; })) + 1 : 0;

@@ -81,7 +81,7 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 		storetest.SavePersona(t.Context(), a.Store, world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
 		storetest.SavePersona(t.Context(), a.Store, world.Persona{Key: "free", CardSheet: spare}),
 		a.Store.UpdateWorld(t.Context(), "spare", storetest.OnWorld(func(w *world.World) error {
-			w.Map = world.Map{ID: "spare_map", Name: "Spare", Regions: []world.Region{{ID: "r1", Name: "Region 1", Rooms: []world.Room{{ID: "start", Name: "Start Room"}}}}}
+			w.Map = world.Map{ID: "spare_map", Name: "Spare", Regions: []world.Region{{ID: "r1", Name: "Region 1", Rooms: []world.Room{{ID: "start", Name: "Start Room"}, {ID: "loft", Name: "Loft"}}}, {ID: "hills", Name: "Hills"}}}
 			w.Objectives = []world.Objective{{Key: "lake", Name: "Lake", DoneWhen: "The player swims."}}
 			w.Triggers = []world.Trigger{{
 				Key: "omen", CharacterID: "cara",

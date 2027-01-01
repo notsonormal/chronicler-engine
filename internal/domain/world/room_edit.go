@@ -73,6 +73,29 @@ func (w *World) AddRoom(region ident.RegionID, name, tag string) (ident.RoomID, 
 	return ident.RoomID(key), nil
 }
 
+// AddRoomBeside puts a new Room into the Region of from, with an exit on that side of from to it
+// and its way back. The side must be free.
+func (w *World) AddRoomBeside(from ident.RoomID, side, name, tag string) (ident.RoomID, AlsoChanged, error) {
+	room, ok := w.Map.Room(from)
+	if !ok {
+		return "", AlsoChanged{}, partMissing("Room", string(from))
+	}
+	if _, taken := room.Exits[side]; taken {
+		return "", AlsoChanged{}, errtext.Errorf("“%s” already has an exit %s.", room.Name, side)
+	}
+	next := *w
+	id, err := next.AddRoom(room.RegionID, name, tag)
+	if err != nil {
+		return "", AlsoChanged{}, err
+	}
+	changes, err := next.EditRoom(from, RoomEdit{SetExit: RoomExit{Side: side, To: id}})
+	if err != nil {
+		return "", AlsoChanged{}, err
+	}
+	*w = next
+	return id, changes, nil
+}
+
 // EditRoom changes the fields that edit names. A new exit also gets its way back when that side of
 // the other Room is free, and an exit that goes takes its way back with it.
 func (w *World) EditRoom(id ident.RoomID, edit RoomEdit) (AlsoChanged, error) {
