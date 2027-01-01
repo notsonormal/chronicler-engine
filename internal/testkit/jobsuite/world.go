@@ -22,8 +22,9 @@ import (
 
 type Constructor func(jobspec.Deps) jobspec.Engine
 
-// World is one Engine with its doubles and one open page, as `models/d1/Trace.tla` expects a
-// run: two Games, a page that shows one of them, and a log that starts with `Start`.
+// World is one Engine on the real store path with its test doubles and one open page, as
+// `models/d1/Trace.tla` expects a run: two Games, a page that shows one of them, and a log that
+// starts with `Start`.
 //
 // The page is the harness of the model. It names the Game that it last loaded in each request,
 // names no Game after its own reset, writes the `Typing` step before a typed, `/guide`,
@@ -221,6 +222,21 @@ func (w *World) StoryKinds(g jobspec.GameID) string {
 		parts[i] = shortKind(m.Kind)
 	}
 	return strings.Join(parts, " ")
+}
+
+func shortKind(k jobspec.StoryKind) string {
+	switch k {
+	case jobspec.KindInput:
+		return "Input"
+	case jobspec.KindImpersonate:
+		return "Imp"
+	case jobspec.KindEvent:
+		return "Event"
+	case jobspec.KindNarration, story.MessageOpeningNarration:
+		return "Narr"
+	default:
+		return string(k)
+	}
 }
 
 func (w *World) LastMessage(g jobspec.GameID) jobspec.Message {

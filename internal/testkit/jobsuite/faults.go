@@ -52,8 +52,6 @@ func ReadOp(r jobspec.Record) Op { return Op("read " + string(r)) }
 
 var ErrInjected = errors.New("injected store failure")
 
-var ErrNotStored = errors.New("the Game is not stored")
-
 type Fault struct {
 	op    Op
 	game  jobspec.GameID
