@@ -78,9 +78,35 @@ document.addEventListener("click", function (evt) {
   if (control) window.location.hash = control.dataset.worldGo;
 });
 
+// On a phone the button opens the list of parts, and a part that is chosen closes it, also the one
+// that is shown already.
 document.addEventListener("click", function (evt) {
   const button = evt.target.closest("[data-world-parts]");
   if (button) button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+  else if (evt.target.closest('[data-part="worlds"] .frame-list a')) {
+    document.getElementById("world-list-button")?.setAttribute("aria-expanded", "false");
+  }
+});
+
+// Back and Forward skip an entry that shows what is shown already, such as the page of a deleted
+// World. Each entry has its number, so a skip keeps its direction and cannot trap.
+let historyEntry = window.history.state?.entry ?? 0;
+let historyStep = 0;
+window.history.replaceState({ ...window.history.state, entry: historyEntry }, "");
+
+window.addEventListener("popstate", function () {
+  const number = window.history.state?.entry;
+  if (number === undefined) {
+    historyEntry += 1;
+    historyStep = 0;
+    window.history.replaceState({ entry: historyEntry }, "");
+    return;
+  }
+  historyStep = Math.sign(number - historyEntry);
+  historyEntry = number;
+  const address = worldsHashAddress();
+  const shown = document.querySelector('[data-part="worlds"] > [data-world-address]');
+  if (historyStep && address && shown?.dataset.worldAddress === address) window.history.go(historyStep);
 });
 
 document.addEventListener("input", function (evt) {
@@ -115,6 +141,9 @@ document.addEventListener("screen:loaded", function (evt) {
       writeWorldNote("That part is no longer in this World.");
     }
   }
+  // An entry of the history whose part or World is gone resolves to what was shown.
+  if (historyStep && address !== asked && address === shownWorldsAddress) window.history.go(historyStep);
+  historyStep = 0;
   if (shownWorldsAddress && shownWorldsAddress !== address) {
     document.getElementById("worlds-tab").scrollTop = 0;
     const part = screen.parentElement;

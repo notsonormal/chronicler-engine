@@ -438,3 +438,11 @@ Then the World and its cards are equal to what they were
 When each field is changed
 Then the page shows the changed value
 ```
+
+#### Scenario 44: A Narrator Mode that the engine does not know shows as it is
+
+```gherkin
+Given a World whose stored Narrator Mode the engine does not know
+When the World settings open
+Then the Narrator Mode shows the stored value, marked as unknown
+```

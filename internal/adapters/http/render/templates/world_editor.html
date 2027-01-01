@@ -226,6 +226,7 @@
 <button type="button" class="btn-cyan frame-list-button" id="world-list-button" aria-expanded="false" aria-controls="world-parts" data-keep="aria-expanded" data-world-parts>List of parts</button>
 <nav class="frame-list" id="world-parts" aria-label="Parts of the World">
 <input type="search" id="world-find" class="frame-find" data-screen-filter value="{{.Find}}" placeholder="Find in this World" aria-label="Find in this World" autocomplete="off" data-keep="value" />
+<p class="visually-hidden" id="world-find-status" role="status">{{if .Find}}{{.Found}} parts found{{end}}</p>
 <div class="frame-list-body" id="world-list-body">
 {{if .Find}}{{range .Hits}}<section class="frame-hits"><h3>{{.Title}}</h3><ul>{{range .Hits}}<li><a class="frame-item frame-hit" href="{{.Href}}"><span class="frame-item-name">{{.Name}}</span>{{if .Match}}<q>{{.Before}}<mark>{{.Match}}</mark>{{.After}}</q>{{end}}</a></li>{{end}}</ul></section>{{else}}<p class="frame-empty">Nothing in this World has “{{.Find}}” in its name or text.</p>{{end}}
 {{else}}<a class="frame-item" id="world-part-settings" href="{{.SettingsHref}}"{{if .SettingsCurrent}} aria-current="true"{{end}}><span class="frame-item-name">World settings</span></a>

@@ -372,6 +372,10 @@ test("on a phone the list of parts opens from a button and closes when a part is
   await expect(page.locator(".frame-part h2")).toHaveText("Gabriella");
   await expect(list).toBeHidden();
   await expect(button).toHaveAttribute("aria-expanded", "false");
+
+  await button.click();
+  await list.locator('a[aria-current="true"]').click();
+  await expect(list).toBeHidden();
 });
 
 /** Holds every POST back for a moment, as a slow connection does. */
@@ -540,4 +544,34 @@ test("a delete says what was deleted, and the keyboard stays on a control", need
   await page.keyboard.press("Enter");
   await expect(page.locator("#world-redo")).toBeDisabled();
   await expect.poll(onBody).toBe(false);
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 18
+test("Back skips the entries of a World that is gone, and Forward is not trapped", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+  await page.locator("#world-new-open").click();
+  const form = page.locator("#world-quick-setup");
+  for (const [name, value] of [["name", "Gone"], ["room", "Hall"], ["character", "Mara"], ["persona", "Ilan"]]) {
+    await form.locator(`input[name="${name}"]`).fill(value);
+  }
+  await page.locator(".world-crumbs a", { hasText: "Worlds" }).click();
+  await page.locator("ul.world-rows a", { hasText: "Redmist Estate" }).click();
+  await expect(page).toHaveURL(/#world\/redmist_estate$/);
+  await page.locator(".world-crumbs a", { hasText: "Worlds" }).click();
+  await page.locator("#world-new-open").click();
+  await form.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/#world\/gone[^/]*\/edit$/);
+  await page.locator("#world-done").click();
+  await acceptDialogs(page, { once: true });
+  await page.locator('[id^="world-delete-"]').click();
+  await expect(page).toHaveURL(/#worlds$/);
+
+  // The entries of the deleted World and the list beside them show the list.
+  await page.goBack();
+  await expect(page).toHaveURL(/#world\/redmist_estate$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/#worlds$/);
 });

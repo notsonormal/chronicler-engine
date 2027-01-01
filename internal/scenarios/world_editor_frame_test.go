@@ -35,6 +35,16 @@ func TestEveryFieldOfTheWorldSettingsIsReadAndChanged(t *testing.T) {
 	}
 }
 
+// [docs/specs/worlds.md] SCENARIO: 44
+func TestANarratorModeThatTheEngineDoesNotKnowShowsAsItIs(t *testing.T) {
+	t.Parallel()
+	a := appWithSingleWorld(t, seedWorld("w1", "First World", "saga", "third"))
+
+	page := getHTML(t, a, editURI("w1"))
+
+	contains(t, page, `<option value="saga" selected>saga (unknown)</option>`)
+}
+
 // [docs/specs/worlds.md] SCENARIO: 40
 func TestFindShowsThePartsThatHaveTheWords(t *testing.T) {
 	t.Parallel()

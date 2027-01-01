@@ -130,6 +130,8 @@ When the client activates "List of parts"
 Then the list shows
 When the client chooses a Character
 Then the page of the Character shows and the list is hidden
+When the client opens the list and chooses the part that shows already
+Then the list is hidden
 ```
 
 #### Scenario 11: Two fields are saved when the person leaves the page before they are sent
@@ -191,4 +193,14 @@ Given a Character is open in the editor of a World
 When the client deletes it from its page
 Then the head says that it is deleted and what else changed
 And the focus stays on a control after the delete, and after Undo and Redo reach their last step
+```
+
+#### Scenario 18: Back skips the entries of a World that is gone, and Forward is not trapped
+
+```gherkin
+Given the client has opened a World, made another one, and deleted it
+When the client goes Back once
+Then the screen before the list shows
+When the client goes Forward
+Then the list of Worlds shows
 ```

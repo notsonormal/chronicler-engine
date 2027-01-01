@@ -18,6 +18,9 @@ func TestFindIgnoresCasePointsAndAccentsAndKeepsTheTextAsWritten(t *testing.T) {
 		{"Harbour at night", "harbour", "", "Harbour", " at night"},
 		{"The old harbour", "harbour", "The old ", "harbour", ""},
 		{"„Ünder“ — the dock", "under", "„", "Ünder", "“ — the dock"},
+		{"The ﬁre is out", "fire", "The ", "ﬁre", " is out"},
+		{"A 👨\u200d👩\u200d👧 here", "👩", "A ", "👨\u200d👩\u200d👧", " here"},
+		{"ｶﾞ bell", "カ", "", "ｶﾞ", " bell"},
 		{"日本の港町です", "港", "日本の", "港", "町です"},
 		{long + "x" + long, "x", "…" + long[:40], "x", long[:40] + "…"},
 	} {

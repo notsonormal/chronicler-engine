@@ -2,6 +2,7 @@ package render
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
@@ -52,7 +53,9 @@ type frameData struct {
 	SettingsCurrent bool
 	Find            string
 	Hits            []hitGroup
-	Groups          []navGroup
+	// Found is how many parts Find shows.
+	Found  int
+	Groups []navGroup
 
 	// Settings are the fields of the World settings, and Part is the page of any other part.
 	Settings   []block
@@ -154,6 +157,7 @@ func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage)
 			group.Hits = append(group.Hits, hit{Href: href(h.Ref), Name: h.Name, Before: h.Before, Match: h.Match, After: h.After})
 		}
 		data.Hits = append(data.Hits, group)
+		data.Found += len(group.Hits)
 	}
 	for _, g := range v.Links {
 		group := linkGroup{Title: g.Title}
@@ -172,10 +176,15 @@ func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage)
 	return r.run("worlds", worldsData{Frame: &data})
 }
 
+// choiceOptions marks selected. A stored value that the engine does not know, from a file, is shown
+// as it is, so that no other value looks chosen.
 func choiceOptions[T ~string](values []T, selected T, label func(T) string) []views.ChoiceOption {
 	out := make([]views.ChoiceOption, len(values))
 	for i, value := range values {
 		out[i] = views.ChoiceOption{Value: string(value), Label: label(value), Selected: value == selected}
+	}
+	if selected != "" && !slices.Contains(values, selected) {
+		out = append(out, views.ChoiceOption{Value: string(selected), Label: string(selected) + " (unknown)", Selected: true})
 	}
 	return out
 }
