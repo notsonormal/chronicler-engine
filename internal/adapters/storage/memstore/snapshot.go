@@ -239,7 +239,7 @@ func OpenFromSnapshot(cfg Config, snap Snapshot) (*Store, error) {
 
 func (s *memStore) restoreImages(snap Snapshot) error {
 	for hash, img := range snap.Images {
-		if hash == "" || img.Hash != hash {
+		if img.Hash != hash {
 			return bad("snapshot image hash mismatch %q vs %q", hash, img.Hash)
 		}
 		if err := img.Validate(); err != nil {
