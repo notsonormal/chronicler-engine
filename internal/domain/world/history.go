@@ -31,26 +31,32 @@ type Patch struct {
 	Personas   map[ident.PersonaKey]*CardSheet
 }
 
-// Diff gives the Patch that turns have into want.
+// Diff gives the Patch that turns have into want. It shares no value with want.
 func Diff(have, want Contents) Patch {
-	a, b := have.World.Clone(), want.World.Clone()
-	var p Patch
-	p.Map = differing(a.Map, b.Map)
-	p.Scenarios = differing(a.Scenarios, b.Scenarios)
-	p.Triggers = differing(a.Triggers, b.Triggers)
-	p.Lorebook = differing(a.Lorebook, b.Lorebook)
-	p.Objectives = differing(a.Objectives, b.Objectives)
-	p.Details = differing(detailsOf(a), detailsOf(b))
-	p.Characters = cardPatch(have.Characters, want.Characters)
-	p.Personas = cardPatch(have.Personas, want.Personas)
-	return p
+	a, b := have.World, want.World
+	return Patch{
+		Map:        differing(a.Map, b.Map, Map.Clone),
+		Scenarios:  differing(a.Scenarios, b.Scenarios, cloneEach[Scenario]),
+		Triggers:   differing(a.Triggers, b.Triggers, cloneEach[Trigger]),
+		Lorebook:   differing(a.Lorebook, b.Lorebook, Lorebook.Clone),
+		Objectives: differing(a.Objectives, b.Objectives, cloneEach[Objective]),
+		Details:    differing(detailsOf(a), detailsOf(b), WorldMeta.Clone),
+		Characters: cardPatch(have.Characters, want.Characters),
+		Personas:   cardPatch(have.Personas, want.Personas),
+	}
 }
 
-func differing[T any](have, want T) *T {
+// differing gives want when it differs from have. Both are compared as clones, as a clone can differ
+// from its source in what is nil, but most parts are equal as they are and need no clone.
+func differing[T any](have, want T, clone func(T) T) *T {
 	if reflect.DeepEqual(have, want) {
 		return nil
 	}
-	return &want
+	a, b := clone(have), clone(want)
+	if reflect.DeepEqual(a, b) {
+		return nil
+	}
+	return &b
 }
 
 func detailsOf(w World) WorldMeta {
