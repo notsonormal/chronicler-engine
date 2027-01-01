@@ -1690,3 +1690,6 @@ a.btn-cyan {
 .frame-list-field .frame-group-actions {
     padding: 0;
 }
+
+/* Typed text that has no field left, to copy from the notice. */
+.notice-text { display: block; width: 100%; margin-top: 6px; }

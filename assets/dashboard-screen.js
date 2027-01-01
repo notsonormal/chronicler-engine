@@ -199,7 +199,8 @@ function loadKeeps(node) {
 }
 
 Idiomorph.defaults.callbacks.beforeNodeMorphed = function (oldNode) {
-  if (loadKeeps(oldNode)) return false;
+  // A form with a draft is kept while the server still has it; one that it drops goes.
+  if (loadKeeps(oldNode) || holdsDraft(oldNode)) return false;
 };
 
 Idiomorph.defaults.callbacks.beforeNodeRemoved = function (node) {

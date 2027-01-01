@@ -238,3 +238,51 @@ Given the World editor with a Character shown
 When the client closes the group of the Characters and reloads the page
 Then the group is still closed
 ```
+
+#### Scenario 22: A text typed back while its save runs is the one that stays
+
+```gherkin
+Given a Character name whose save is answered late
+When the client changes the name and, before the answer, types the old name again
+Then the old name stays, also after a reload
+```
+
+#### Scenario 23: The browser's Back saves the field that the person is still in
+
+```gherkin
+Given a text typed in a field of a Character that the client did not leave
+When the client presses the browser's Back
+Then the text is saved
+```
+
+#### Scenario 24: What is typed while Undo runs is kept
+
+```gherkin
+Given an Undo that is answered late
+When the client types in another field before the answer
+Then the change is taken back and the typed text is still there
+```
+
+#### Scenario 25: A save that gets no answer is given up
+
+```gherkin
+Given a save that the engine never answers
+When the client changes a second field
+Then the first field says that it is not known whether it was saved, and the second is saved
+```
+
+#### Scenario 26: A part that is deleted while the person types gives the text to copy
+
+```gherkin
+Given a text typed in a field of a Character
+When another tab deletes the Character before the text is saved
+Then a notice names the Character and the field, and shows the text to copy, without a link to the part
+```
+
+#### Scenario 27: A failed upload after the person moved on names the image only
+
+```gherkin
+Given an image upload that does not arrive
+When the client chooses another part before it fails
+Then the notice names the image and the page, and no other text of the form
+```

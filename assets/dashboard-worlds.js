@@ -45,6 +45,7 @@ function adoptWorldsAddress(address) {
   }
   const before = screenRoot.dataset.worldsAddress || "";
   if (before === address) return false;
+  sendDrafts();
   screenRoot.dataset.worldsAddress = address;
   if (worldOfAddress(before) !== worldOfAddress(address)) {
     delete screenRoot.dataset.worldFind;
@@ -53,7 +54,6 @@ function adoptWorldsAddress(address) {
   }
   document.getElementById("world-list-button")?.setAttribute("aria-expanded", "false");
   delete screenRoot.dataset.spoilers;
-  document.querySelectorAll('[data-part="worlds"] [data-editing]').forEach((form) => form.removeAttribute("data-editing"));
   return true;
 }
 
@@ -65,6 +65,7 @@ function showWorldsTab() {
 // A move of the person ends what the head said. A move of the dashboard does not fire this.
 window.addEventListener("hashchange", function () {
   const address = worldsHashAddress();
+  if (!address) sendDrafts();
   if (!address || !adoptWorldsAddress(address)) return;
   forgetScreenStamp();
   writeWorldNote("");
@@ -136,6 +137,7 @@ document.addEventListener("screen:loaded", function (evt) {
   if (address !== asked) {
     adoptWorldsAddress(address);
     writeWorldsHash(address);
+    tellOrphanedDrafts(asked);
     const note = screen.querySelector(".frame-note");
     if (note && !note.hasAttribute("data-note") && asked.startsWith(address + "/")) {
       writeWorldNote("That part is no longer in this World.");
@@ -166,6 +168,7 @@ let stepHadFocus = false;
 document.addEventListener("save:queued", function (evt) {
   const { element } = evt.detail;
   writeWorldNote("");
+  if (element.matches("[data-world-step]")) dropUnsentDrafts();
   // Before the screen loads, because they disable the pressed button.
   stepHadFocus = element.matches("button") && element.contains(document.activeElement);
 });
@@ -175,10 +178,6 @@ document.addEventListener("save:answered", function (evt) {
   if (!done) {
     stepHadFocus = false;
     return;
-  }
-  // Undo and Redo replace what is typed and not yet saved with what they bring back.
-  if (element.matches("[data-world-step]")) {
-    document.querySelectorAll('[data-part="worlds"] [data-editing]').forEach((form) => form.removeAttribute("data-editing"));
   }
   if (element.isConnected) writeWorldNote(plainResponseText(xhr.responseText));
 });
@@ -203,37 +202,16 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
 
 // What was typed in the Quick setup stays, through other tabs and screens, until the World is made
 // or the person presses Cancel.
-let quickDraft = null;
-
-function fieldsOfQuickSetup(form) {
-  return Array.from(form.querySelectorAll("input[name], textarea[name]"));
-}
-
-document.addEventListener("input", function (evt) {
-  const form = evt.target.closest("[data-quick-setup]");
-  if (form) quickDraft = fieldsOfQuickSetup(form).map((field) => [field.name, field.value]);
-});
-
 document.addEventListener("click", function (evt) {
-  if (evt.target.closest("[data-quick-cancel]")) quickDraft = null;
-});
-
-document.addEventListener("screen:loaded", function () {
-  const form = document.querySelector("[data-quick-setup]");
-  if (!form || !quickDraft || form.hasAttribute("data-editing")) return;
-  quickDraft.forEach(([name, value]) => {
-    form.querySelector('[name="' + name + '"]').value = value;
-  });
-  form.setAttribute("data-editing", "");
+  if (evt.target.closest("[data-quick-cancel]")) dropDraftsOf("world-quick-setup");
 });
 
 // A refused Quick setup keeps what was typed. A made World opens, and Back skips the empty form.
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const { elt: element, xhr } = evt.detail;
   if (!element.matches("[data-quick-setup]") || requestAnswer(evt).outcome !== "done") return;
-  quickDraft = null;
+  dropDraftsOf(element.id);
   element.querySelector("button[type=submit]").disabled = true;
-  element.removeAttribute("data-editing");
   window.location.replace("#" + xhr.getResponseHeader("X-Chronicler-World-Address"));
 });
 

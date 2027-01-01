@@ -664,3 +664,141 @@ test("the System preset of a World follows what its Narrator Mode allows", async
   await waitForScreen(page);
   await expect(preset).toHaveValue("system_default");
 });
+
+/** Holds the answer to every POST of the World back, so that the person can go on meanwhile. */
+async function lateSaves(page: Page): Promise<void> {
+  await page.route("**/worlds/redmist_estate/**", async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+}
+
+const savedPost = (page: Page, text: string) =>
+  page.waitForResponse((res) => res.request().method() === "POST" && (res.request().postData() ?? "").includes(text));
+
+// [docs/specs/browser_worlds.md] SCENARIO: 22
+test("a text typed back to the old one while its save runs is the one that stays", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", "gabriella");
+  await lateSaves(page);
+  const name = page.locator('.frame-page input[name="name"]');
+
+  await name.fill("Second");
+  await name.press("Tab");
+  await name.focus();
+  await name.fill("Gabriella");
+  const last = savedPost(page, "Gabriella");
+  await name.press("Tab");
+  await last;
+  await waitForScreen(page);
+
+  await expect(name).toHaveValue("Gabriella");
+  await page.reload();
+  await expect(name).toHaveValue("Gabriella");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 23
+test("the browser's Back saves the field that the person is still in", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", "gabriella");
+  const description = page.locator('.frame-page [name="description"]');
+
+  await description.fill("Typed, then Back");
+  const saved = savedPost(page, "Typed");
+  await page.goBack();
+  expect((await saved).ok()).toBe(true);
+
+  await selectPart(page, "character", "gabriella");
+  await expect(description).toHaveValue("Typed, then Back");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 24
+test("what is typed while Undo runs is kept", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await setting(page, "writing_style").fill("To take back");
+  await setting(page, "writing_style").blur();
+  await expect(page.locator("#world-undo")).toBeEnabled();
+  await waitForScreen(page);
+  await lateSaves(page);
+
+  const undone = page.waitForResponse((res) => res.url().endsWith("/undo"));
+  await page.locator("#world-undo").click();
+  await setting(page, "description").fill("Typed during Undo");
+  await undone;
+  await expect(setting(page, "writing_style")).not.toHaveValue("To take back");
+  await waitForScreen(page);
+
+  await expect(setting(page, "description")).toHaveValue("Typed during Undo");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 25
+test("a save that gets no answer is given up, and the next save goes", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await page.locator("#save-queue").evaluate((queue) => queue.setAttribute("data-patience", "1000"));
+  await page.route("**/worlds/redmist_estate/settings", async () => {}, { times: 1 });
+
+  await setting(page, "description").fill("No answer");
+  await setting(page, "description").blur();
+  await setting(page, "writing_style").fill("The next one");
+  await setting(page, "writing_style").blur();
+
+  await expect(page.locator('[data-error-slot="world-description"]')).toContainText("it is not known whether this was saved");
+  await expect(setting(page, "description")).toHaveValue("No answer");
+  await page.reload();
+  await expect(setting(page, "writing_style")).toHaveValue("The next one");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 26
+test("a part that is deleted while the person types gives the text to copy", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", "gabriella");
+  await page.locator('.frame-page [name="description"]').fill("Too good to lose");
+
+  const deleted = await page.request.post(`${engine.url}/worlds/redmist_estate/characters/gabriella/delete`, {
+    form: { name: "Gabriella" },
+  });
+  expect(deleted.ok()).toBe(true);
+  await askNow(page);
+
+  const notice = page.locator("#notice");
+  await expect(notice).toContainText("Description of “Gabriella”");
+  await expect(notice.getByRole("textbox", { name: "Your text" })).toHaveValue("Too good to lose");
+  await expect(notice.getByRole("link")).toHaveCount(0);
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 27
+test("a failed upload after the person moved on names the image only", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await page.route("**/worlds/redmist_estate/**", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.abort();
+  });
+
+  await page
+    .locator("#world-settings-redmist_estate [data-slot-file]")
+    .setInputFiles({ name: "room.png", mimeType: "image/png", buffer: Buffer.from("png") });
+  await selectPart(page, "character", "gabriella");
+
+  await expect(page.locator("#notice .error-disclosure-text")).toHaveText(
+    "Default Room Image of “World settings”: The engine is unreachable, so this was not saved.",
+  );
+});
