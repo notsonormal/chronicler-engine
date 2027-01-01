@@ -123,7 +123,7 @@ func (s *server) newTriggerDialog(kind world.TriggerKind) http.HandlerFunc {
 			s.writeHTTPError(w, r.Method, formWords, "", err, true)
 			return
 		}
-		html, err := s.Renderer.NewTrigger(stored.Key, kind)
+		html, err := s.Renderer.NewTrigger(stored.Key, kind, r.URL.Query().Get("objective"))
 		writeDialog(w, html, err)
 	}
 }
@@ -137,7 +137,9 @@ func (s *server) addNudge(ctx context.Context, key ident.WorldKey, form url.Valu
 }
 
 func (s *server) addTrigger(ctx context.Context, key ident.WorldKey, kind world.TriggerKind, form url.Values) (string, error) {
-	added, err := s.Triggers.Add(ctx, key, world.NewTrigger{Kind: kind, Name: form.Get("name"), Text: form.Get("text")})
+	added, err := s.Triggers.Add(ctx, key, world.NewTrigger{
+		Kind: kind, Name: form.Get("name"), Text: form.Get("text"), Objective: ident.ObjectiveKey(form.Get("objective")),
+	})
 	return string(added), err
 }
 

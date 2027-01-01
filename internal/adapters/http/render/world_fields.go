@@ -33,6 +33,14 @@ type block struct {
 	Sentences []string
 	// Draft is a condition that has no value yet. It saves when a value is chosen.
 	Draft *draftBlock
+	// Events are parts that belong to this one, each a link, with the buttons that add one.
+	Events *eventList
+}
+
+type eventList struct {
+	Label, Empty string
+	Items        []link
+	Actions      []partAction
 }
 
 // draftBlock offers a condition that the part does not have. Open says that its field is shown,
@@ -232,6 +240,8 @@ func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.Pi
 		}
 	}
 	switch {
+	case page.Objective != nil:
+		objectiveBlocks(f, key, page.Ref.Key, page.Objective, href)
 	case page.Scenario != nil:
 		s := page.Scenario
 		f.text("name", "Name", "", s.Name, 0)
@@ -306,6 +316,7 @@ func (f *fieldSet) relationships(ch *worldeditor.CharacterFields) {
 // partPaths is the word of the route of each kind of part that has a page with fields.
 var partPaths = map[world.PartKind]string{
 	world.PartScenario:  "scenarios",
+	world.PartObjective: "objectives",
 	world.PartCharacter: "characters",
 	world.PartPersona:   "personas",
 	world.PartLoreEntry: "lore",

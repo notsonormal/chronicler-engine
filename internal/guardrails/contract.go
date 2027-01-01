@@ -68,7 +68,8 @@ func DefaultFormContracts() []FormContract {
 	}
 	// Each field of the story editor is a form of its own, so it posts a part of what updateObjective reads.
 	objectiveField := func(form string, posts ...string) FormContract {
-		others := slices.DeleteFunc([]string{"name", "direction", "done_by", "done_when", "place", "add_need", "remove_need", "add_material", "remove_material"},
+		others := slices.DeleteFunc([]string{"name", "direction", "done_by", "done_when", "place", "add_need", "remove_need", "add_material", "remove_material",
+			"add_trigger", "add_shows", "remove_shows"},
 			func(field string) bool { return slices.Contains(posts, field) })
 		return FormContract{
 			File:     tmpl + "story_editor.html",
@@ -198,7 +199,7 @@ func DefaultFormContracts() []FormContract {
 			File:   tmpl + "world_editor.html",
 			Marker: `data-new-part`,
 			Handlers: []HandlerContract{
-				{Func: "addScenario", IgnoredFormFields: []string{"text"}},
+				{Func: "addScenario", IgnoredFormFields: []string{"text", "objective"}},
 				{Func: "addTrigger", IgnoredFormFields: []string{"room"}},
 			},
 		},

@@ -1324,6 +1324,7 @@ a.btn-cyan {
     color: var(--color-text-muted);
 }
 
+.frame-events a,
 .frame-links li a {
     display: inline-flex;
     align-items: center;
@@ -1675,4 +1676,33 @@ a.btn-cyan {
 .world-version-changed {
     margin: 0;
     overflow-wrap: anywhere;
+}
+
+/* The Events and Nudges of an Objective, each with when it comes. */
+.frame-events {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.frame-events li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+}
+
+.frame-events a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+}
+
+.frame-events span {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
+.frame-list-field .frame-group-actions {
+    padding: 0;
 }

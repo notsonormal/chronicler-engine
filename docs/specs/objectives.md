@@ -247,3 +247,21 @@ When the client POST /action
 Then the narrator prompt holds <ObjectiveStarted> for the first Objective, with its material under "Still active from earlier in the story"
 And it holds no <ObjectiveStarted> for the other two
 ```
+
+#### Scenario 19: The page of an Objective saves each field and takes an Event of no Objective
+
+```gherkin
+Given a World with two Objectives, one needing the other, and an Event and a Nudge of no Objective
+When the client opens the page of the first Objective
+Then it offers the Event and the Nudge under "Add an existing one"
+And it offers to end it only by the judgement of the AI, because no Event belongs to it
+When the client saves its Name, its Direction and "What has happened"
+Then the stored Objective has each, and no other field of it changed
+When the client adds the Event to it
+Then the page lists the Event with when it comes, and offers it as the End condition
+When the client chooses the Event as the End condition
+Then the page has no field "What has happened"
+And the delete question names the Event
+When the client deletes the Objective
+Then the Objective and the Event are gone, and the Nudge stays
+```

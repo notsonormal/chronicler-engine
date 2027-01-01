@@ -1,0 +1,75 @@
+package render
+
+import (
+	"net/url"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// objectiveBlocks are the fields of the page of an Objective.
+func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *worldeditor.ObjectiveFields, href func(world.PartKind) func(string) string) {
+	f.text("name", "Name", "Only you see the name.", o.Name, 0)
+	f.text("direction", "Direction", "What happens now, and who wants what. The narrator reads it on every Narration while the "+
+		"Objective is current. The player never sees it. {{user}} stands for the name of the player.", o.Direction, 8)
+
+	f.choice("done_by", "End condition", "", optionList(o.Endings, o.DoneBy))
+	if o.DoneBy == "" {
+		hint := "The AI reads the story after each Narration and judges this."
+		if o.Unended {
+			hint = "Nothing ends this Objective yet, so whatever needs it never starts."
+		}
+		f.text("done_when", "What has happened", hint, o.DoneWhen, 3)
+	}
+
+	events := &eventList{Empty: "None yet. The narrator works from the Direction alone."}
+	for _, e := range o.Events {
+		note := e.Kind + " · " + e.When
+		if e.Ends {
+			note += " · ends this Objective"
+		}
+		events.Items = append(events.Items, link{Href: href(world.PartTrigger)(e.Key), Name: e.Name, Note: note})
+	}
+	fragment := "/fragment/worlds/" + url.PathEscape(string(key))
+	query := "?objective=" + url.QueryEscape(objective)
+	events.Actions = []partAction{
+		dialog("objective-event-new-open-"+objective, "+ Event", fragment+"/events/new"+query),
+		dialog("objective-nudge-new-open-"+objective, "+ Nudge", fragment+"/nudges/new"+query),
+	}
+	f.blocks = append(f.blocks, block{Heading: "Events and Nudges"}, block{Events: events})
+	if len(o.Loose) > 0 {
+		add := f.choiceOf("add_trigger", "Add an existing one", "Events and Nudges of no Objective.", optionList(o.Loose, ""))
+		add.Prompt = "Choose an Event or a Nudge"
+		f.blocks = append(f.blocks, block{Choice: &add})
+	}
+
+	f.blocks = append(f.blocks, block{Heading: "In the story"})
+	f.parts("add_need", "remove_need", "Needs", "The Objectives that must end before this one starts.", "+ Objective",
+		o.Needs, o.OtherNeeds, href(world.PartObjective))
+	next := &eventList{Label: "Needed by"}
+	if len(o.NeededBy) == 0 {
+		next.Empty = "No Objective needs this one, so a story line ends here. The player can go on playing."
+	}
+	for _, other := range o.NeededBy {
+		next.Items = append(next.Items, link{Href: href(world.PartObjective)(other.Key), Name: other.Name})
+	}
+	next.Actions = []partAction{dialog("objective-next-open-"+objective, "+ Objective after this",
+		newObjectiveURL(string(key), objective)+"&where="+views.SpotAfter+"&screen=edit")}
+	f.blocks = append(f.blocks, block{Events: next})
+
+	if o.HasMap {
+		choice := f.choiceOf("place", "Place",
+			"The Room or Region where this happens. The player's map shows the way to it.",
+			[]views.ChoiceOption{{Value: "", Label: "None", Selected: o.Place == ""}})
+		choice.Groups = placeGroups(o.Places, o.Place)
+		f.blocks = append(f.blocks, block{Choice: &choice})
+	}
+	if o.HasHidden {
+		f.parts("add_shows", "remove_shows", "Shows hidden Rooms", "The map shows them from the start of this Objective.",
+			"+ Hidden Room", o.Shows, o.OtherShows, href(world.PartRoom))
+	}
+	f.parts("add_material", "remove_material", "Lore entries", "The narrator reads them while this Objective is current.",
+		"+ Lore entry", o.Lore, o.OtherLore, href(world.PartLoreEntry))
+}

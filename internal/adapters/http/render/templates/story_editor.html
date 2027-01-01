@@ -100,7 +100,7 @@
 <h2 id="edit-dialog-title">New Objective</h2>
 <p class="place-line">Objective of {{.WorldName}}</p>
 <form hx-post="{{.FormAction}}" hx-swap="none">
-<input type="hidden" name="objective" value="{{.Reference}}" />
+<input type="hidden" name="objective" value="{{.Reference}}" />{{with .Screen}}<input type="hidden" name="screen" value="{{.}}" />{{end}}
 <label>Name <input type="text" name="name" placeholder="For example: Find a way into the cellar" autocomplete="off" required />
 <span class="form-field-hint">Only you see the name.</span></label>
 <fieldset class="story-spots"><legend>When it opens</legend>

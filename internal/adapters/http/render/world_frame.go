@@ -243,7 +243,7 @@ func groupActions(key ident.WorldKey, kind world.PartKind) []partAction {
 	case world.PartScenario:
 		return add("world-scenario-new-open", "+ Starting scenario", "scenarios/new")
 	case world.PartObjective:
-		return add("objective-new-open", "New Objective", "objectives/new")
+		return add("objective-new-open", "+ Objective", "objectives/new?screen=edit")
 	case world.PartTrigger:
 		return append(add("world-event-new-open", "+ Event", "events/new"),
 			add("world-nudge-new-open", "+ Nudge", "nudges/new")...)
@@ -272,10 +272,10 @@ func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.Pick
 	case world.PartScenario:
 		data.Actions = []partAction{remove("world-scenario-delete-"+id, "/worlds/"+wk+"/scenarios/"+pk+"/delete", page.DeleteQuestion)}
 	case world.PartObjective:
-		data.Actions = []partAction{{
-			ID: "world-story-open-" + id, Label: "Edit story", Class: "btn-primary",
-			Href: "#" + StoryAddress(key, ident.ObjectiveKey(page.Ref.Key)).String(),
-		}}
+		data.Actions = []partAction{
+			{ID: "world-story-open-" + id, Label: "Edit story", Class: "btn-cyan", Href: "#" + StoryAddress(key, ident.ObjectiveKey(page.Ref.Key)).String()},
+			remove("world-objective-delete-"+id, "/worlds/"+wk+"/objectives/"+pk+"/delete", page.DeleteQuestion),
+		}
 	case world.PartTrigger:
 		base := "/worlds/" + wk + "/events/" + pk
 		if page.CanMoveUp || page.CanMoveDown {

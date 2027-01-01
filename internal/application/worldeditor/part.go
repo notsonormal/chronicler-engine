@@ -7,17 +7,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// PartPage is the page of one part. A starting scenario, a Character, a World Persona and a Lore
-// entry, an Event and a Nudge have their fields. Any other part shows what is written of it, and the dialog that edits it.
+// PartPage is the page of one part. A starting scenario, an Objective, an Event, a Nudge, a
+// Character, a World Persona and a Lore entry have their fields. Any other part shows what is written of it, and the dialog that edits it.
 type PartPage struct {
 	Ref  world.PartRef
 	Noun string
 	Name string
 
-	Scenario *ScenarioFields
-	Event    *EventFields
-	Card     *CardFields
-	Lore     *LoreFields
+	Scenario  *ScenarioFields
+	Objective *ObjectiveFields
+	Event     *EventFields
+	Card      *CardFields
+	Lore      *LoreFields
 	// DeleteQuestion asks before the delete of a part with fields, and names what else changes. A
 	// Character has a dialog of its own instead, which also counts the Games.
 	DeleteQuestion string
@@ -49,7 +50,7 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		if i < 0 {
 			return nil
 		}
-		after := w
+		after := w.Clone()
 		changes, err := after.DeleteScenario(w.Scenarios[i].ID)
 		if err != nil {
 			return nil
@@ -61,11 +62,8 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		if !ok {
 			return nil
 		}
-		page.Name = o.DisplayName()
-		text("Direction", o.Direction)
-		if o.DoneBy == "" {
-			text("What has happened by then", o.DoneWhen)
-		}
+		page.Name, page.Objective = o.DisplayName(), objectiveFields(c, o)
+		page.DeleteQuestion = objectiveDeleteQuestion(w, o)
 	case world.PartTrigger:
 		i := slices.IndexFunc(w.Triggers, func(t world.Trigger) bool { return string(t.Key) == part.Key })
 		if i < 0 {
@@ -129,7 +127,7 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		if !ok {
 			return nil
 		}
-		after := w
+		after := w.Clone()
 		changes, err := after.DeleteLoreEntry(key)
 		if err != nil {
 			return nil

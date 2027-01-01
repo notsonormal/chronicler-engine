@@ -17,10 +17,10 @@ type ObjectiveSpot struct {
 	Beside ident.ObjectiveKey
 }
 
-// ObjectiveEdit holds the fields to change. A nil or empty field changes nothing. DoneWhen
-// empties DoneBy, because an Objective has one ending. DoneBy keeps DoneWhen, so that the author can
-// go back to the text. An edit of a list names only what
-// comes or goes, so that two edits made on the same view of the World keep both changes.
+// ObjectiveEdit holds the fields to change. A nil or empty field changes nothing, and so does a
+// value that the Objective already has, so that nothing is rewritten that the author did not touch.
+// DoneWhen empties DoneBy, because an Objective has one ending. DoneBy keeps DoneWhen, so that the
+// author can go back to the text. An edit of a list names only what comes or goes, so that two edits made on the same view of the World keep both changes.
 type ObjectiveEdit struct {
 	Name      *string
 	Direction *string
@@ -28,6 +28,8 @@ type ObjectiveEdit struct {
 	DoneBy    *ident.TriggerKey
 	Place     *string
 
+	// AddTrigger is an Event or a Nudge of no Objective, which then belongs to this one.
+	AddTrigger     ident.TriggerKey
 	AddNeed        ident.ObjectiveKey
 	RemoveNeed     ident.ObjectiveKey
 	AddMaterial    ident.LoreKey
@@ -91,24 +93,24 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoC
 	}
 	o := w.Objectives[i]
 	var changes AlsoChanged
-	if edit.Name != nil {
+	if edit.Name != nil && *edit.Name != o.Name {
 		if o.Name = strings.TrimSpace(*edit.Name); o.Name == "" {
 			return AlsoChanged{}, errtext.New("Objective name cannot be empty.")
 		}
 	}
-	if edit.Direction != nil {
+	if edit.Direction != nil && *edit.Direction != o.Direction {
 		o.Direction = strings.TrimSpace(*edit.Direction)
 	}
-	if edit.DoneWhen != nil {
+	if edit.DoneWhen != nil && *edit.DoneWhen != o.DoneWhen {
 		o.DoneWhen, o.DoneBy = strings.TrimSpace(*edit.DoneWhen), ""
 	}
-	if edit.DoneBy != nil {
+	if edit.DoneBy != nil && *edit.DoneBy != o.DoneBy {
 		if err := w.checkEndsObjective(o, *edit.DoneBy); err != nil {
 			return AlsoChanged{}, err
 		}
 		o.DoneBy = *edit.DoneBy
 	}
-	if edit.Place != nil {
+	if edit.Place != nil && *edit.Place != o.Place {
 		if *edit.Place != "" && w.PlaceName(*edit.Place) == "" {
 			return AlsoChanged{}, errtext.Errorf("The map has no Room or Region '%s'.", *edit.Place)
 		}
@@ -156,12 +158,35 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoC
 			}
 		}
 	}
+	if edit.AddTrigger != "" {
+		if err := w.adopt(edit.AddTrigger, key); err != nil {
+			return AlsoChanged{}, err
+		}
+	}
 	ended := w.Objectives[i].DoneBy
 	w.Objectives[i] = o
 	if o.DoneBy != ended {
 		w.dropIdle(ended, &changes)
 	}
 	return changes, nil
+}
+
+// adopt gives a Trigger of no Objective to the Objective.
+func (w *World) adopt(trigger ident.TriggerKey, objective ident.ObjectiveKey) error {
+	i := w.triggerIndex(trigger)
+	if i < 0 {
+		return triggerMissing(trigger)
+	}
+	t := w.Triggers[i]
+	if _, ok := w.Objective(t.Objective); ok {
+		return errtext.Errorf("“%s” already belongs to an Objective.", t.DisplayName())
+	}
+	if err := w.editObjective(&t, &objective); err != nil {
+		return err
+	}
+	w.Triggers = slices.Clone(w.Triggers)
+	w.Triggers[i] = t
+	return nil
 }
 
 // DeleteObjective takes an Objective out of the story, with the Triggers that belong to it. What

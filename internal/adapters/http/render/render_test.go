@@ -1250,7 +1250,7 @@ func TestStoryEditorGeometryRoutesAndSVGWires(t *testing.T) {
 		WorldName: "The Tower",
 		Reference: "first",
 		Spots:     []views.ChoiceOption{{Value: views.SpotAfter, Label: "After First", Selected: true}},
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

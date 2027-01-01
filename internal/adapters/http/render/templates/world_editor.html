@@ -53,6 +53,7 @@
 <h2 id="edit-dialog-title">{{.Title}}</h2>
 {{template "world-hint" .Hint}}
 <form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded" data-new-part>
+{{with .Objective}}<input type="hidden" name="objective" value="{{.}}" />{{end}}
 <label>Name
 <input type="text" name="name" autocomplete="off" required />
 </label>
@@ -280,6 +281,11 @@
 {{with .Choice}}{{template "world-choice" .}}{{end}}
 {{with .Draft}}<details class="frame-draft" id="{{.ID}}" data-keep="open"><summary class="btn-cyan">{{.Label}}</summary>{{template "world-choice" .Choice}}</details>{{end}}
 {{range .Sentences}}<p class="frame-sentence">{{.}}</p>{{end}}
+{{with .Events}}<div class="frame-list-field">
+{{if .Label}}<p class="frame-label">{{.Label}}</p>{{end}}
+{{if .Items}}<ul class="frame-events">{{range .Items}}<li><a href="{{.Href}}">{{.Name}}</a>{{if .Note}}<span>{{.Note}}</span>{{end}}</li>{{end}}</ul>{{else if .Empty}}<p class="frame-empty">{{.Empty}}</p>{{end}}
+<div class="frame-group-actions">{{range .Actions}}{{template "world-action" .}}{{end}}</div>
+</div>{{end}}
 {{if .Row}}<div class="frame-row">{{range .Row}}{{template "world-choice" .}}{{end}}</div>{{end}}
 {{with .Check}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change" data-autosave>
 <input type="hidden" name="{{.Name}}" value="false" />

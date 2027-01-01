@@ -115,15 +115,7 @@ func (f *fieldSet) number(name, label, hint, suffix string, value int) {
 func (f *fieldSet) place(e *worldeditor.EventFields) {
 	choice := f.choiceOf("place", "Place", "", nil)
 	choice.Prompt = "Choose a place"
-	for _, group := range e.Places {
-		out := optionGroup{Label: group.Region.Name}
-		var options []worldeditor.Option
-		if group.Region.Key != "" {
-			options = append(options, group.Region)
-		}
-		out.Options = optionList(append(options, group.Rooms...), e.Place)
-		choice.Groups = append(choice.Groups, out)
-	}
+	choice.Groups = placeGroups(e.Places, e.Place)
 	if e.Place == "" {
 		f.blocks = append(f.blocks, block{Draft: &draftBlock{ID: choice.ID + "-add", Label: "+ Place condition", Choice: &choice}})
 		return
@@ -158,4 +150,17 @@ func (f *fieldSet) meeting(e *worldeditor.EventFields) {
 	}
 	who.Options = slices.Concat([]views.ChoiceOption{{Value: "", Label: "No meeting condition"}}, who.Options)
 	f.blocks = append(f.blocks, block{Row: []choiceBlock{meets, who}})
+}
+
+// placeGroups are the Regions and their Rooms, as the options of a place.
+func placeGroups(places []worldeditor.PlaceGroup, selected string) []optionGroup {
+	var out []optionGroup
+	for _, group := range places {
+		var options []worldeditor.Option
+		if group.Region.Key != "" {
+			options = append(options, group.Region)
+		}
+		out = append(out, optionGroup{Label: group.Name, Options: optionList(append(options, group.Rooms...), selected)})
+	}
+	return out
 }

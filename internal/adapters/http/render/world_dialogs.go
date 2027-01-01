@@ -16,6 +16,8 @@ type newPartData struct {
 	Rooms         []views.ChoiceOption
 	// TextLabel names the second field of a part that cannot be without a text.
 	TextLabel string
+	// Objective is the one that a new Event or Nudge belongs to.
+	Objective string
 	// Hint says what a part of the kind is for, where two kinds are easy to mix up.
 	Hint string
 }
@@ -38,13 +40,14 @@ var newPartHints = map[world.PartKind]string{
 }
 
 // NewTrigger draws the dialog of a new Event or Nudge.
-func (r *Renderer) NewTrigger(key ident.WorldKey, kind world.TriggerKind) (string, error) {
+func (r *Renderer) NewTrigger(key ident.WorldKey, kind world.TriggerKind, objective string) (string, error) {
 	path := "/events"
 	if kind == world.TriggerNudge {
 		path = "/nudges"
 	}
 	return r.run("part-new", newPartData{
 		Title: "+ " + kind.String(), Action: "/worlds/" + url.PathEscape(string(key)) + path, TextLabel: kind.String(),
+		Objective: objective,
 	})
 }
 

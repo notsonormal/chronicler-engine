@@ -22,7 +22,7 @@ func (s *server) newObjectiveForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reference := ident.ObjectiveKey(r.URL.Query().Get("objective"))
-	html, err := s.Renderer.ObjectiveForm(views.BuildNewObjectiveForm(stored, reference, r.URL.Query().Get("where")))
+	html, err := s.Renderer.ObjectiveForm(views.BuildNewObjectiveForm(stored, reference, r.URL.Query().Get("where")), r.URL.Query().Get("screen"))
 	writeDialog(w, html, err)
 }
 
@@ -42,7 +42,12 @@ func (s *server) createObjective(w http.ResponseWriter, r *http.Request) {
 		s.writeHTTPError(w, r.Method, createObjectiveWords, name, err, true)
 		return
 	}
-	setAddress(w, render.StoryAddress(worldKey, key))
+	// The dialog of the Edit screen opens the page of the new Objective.
+	if r.PostForm.Get("screen") == "edit" {
+		setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: world.PartObjective, Key: string(key)}))
+	} else {
+		setAddress(w, render.StoryAddress(worldKey, key))
+	}
 	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.AddedNote(now, key, changes) })
 }
 
@@ -138,6 +143,9 @@ func parseObjectiveEdit(form url.Values) world.ObjectiveEdit {
 	if form.Has("place") {
 		edit.Place = new(form.Get("place"))
 	}
+	edit.AddTrigger = ident.TriggerKey(form.Get("add_trigger"))
+	edit.AddShows = ident.RoomID(form.Get("add_shows"))
+	edit.RemoveShows = ident.RoomID(form.Get("remove_shows"))
 	edit.AddNeed = ident.ObjectiveKey(form.Get("add_need"))
 	edit.RemoveNeed = ident.ObjectiveKey(form.Get("remove_need"))
 	edit.AddMaterial = ident.LoreKey(form.Get("add_material"))

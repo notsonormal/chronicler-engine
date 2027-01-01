@@ -52,6 +52,7 @@ type EventFields struct {
 
 // PlaceGroup is a Region and its Rooms, as the places of a condition.
 type PlaceGroup struct {
+	Name   string
 	Region Option
 	Rooms  []Option
 }
@@ -97,7 +98,7 @@ func eventFields(c world.Contents, t world.Trigger) *EventFields {
 	f.CanEnd = f.Kind == world.TriggerEvent && f.EndsName != ""
 
 	for _, region := range w.Map.Regions {
-		group := PlaceGroup{Region: Option{string(region.ID), "Anywhere in " + region.Name}}
+		group := PlaceGroup{Name: region.Name, Region: Option{string(region.ID), "Anywhere in " + region.Name}}
 		for _, room := range region.Rooms {
 			group.Rooms = append(group.Rooms, Option{string(room.ID), room.Name})
 		}

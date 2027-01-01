@@ -63,6 +63,7 @@ type storyEditorData struct {
 }
 
 type newObjectiveFormData struct {
+	Screen     string
 	FormAction string
 	WorldName  string
 	Reference  string
@@ -145,8 +146,10 @@ func buildStoryEditorData(v *views.StoryEditor) *storyEditorData {
 	return ed
 }
 
-func (r *Renderer) ObjectiveForm(v views.NewObjectiveForm) (string, error) {
+// screen is "edit" for the dialog of the Edit screen, which then opens the page of the Objective.
+func (r *Renderer) ObjectiveForm(v views.NewObjectiveForm, screen string) (string, error) {
 	return r.run("new-objective-form", newObjectiveFormData{
+		Screen:     screen,
 		FormAction: "/worlds/" + url.PathEscape(v.WorldKey) + "/objectives",
 		WorldName:  v.WorldName,
 		Reference:  v.Reference,
