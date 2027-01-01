@@ -764,6 +764,7 @@ func testImportWorldAtomic(t *testing.T, design storetest.Design) {
 				},
 				{
 					Key:      "t2",
+					Name:     "Hurry",
 					RegionID: "r1",
 					Loads:    world.TriggerLoads{Characters: []ident.CharacterID{}, Lore: []ident.LoreKey{}},
 					Nudge:    "Keep moving.",

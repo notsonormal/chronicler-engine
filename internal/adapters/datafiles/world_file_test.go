@@ -88,6 +88,7 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 			},
 			Objective: "obj_1",
 			After:     &afterVal,
+			Name:      "Bell reminder",
 			Nudge:     "Mention the bell.",
 			Every:     &everyVal,
 		}},
@@ -298,6 +299,41 @@ func unpackZip(t *testing.T, raw []byte, dir string) {
 		if err := os.WriteFile(dst, buf.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestAWorldFileWithoutATriggerNameLoadsAsBefore(t *testing.T) {
+	t.Parallel()
+	old := world.World{
+		WorldMeta: world.WorldMeta{Key: "old_world", Name: "Old World", Scenarios: []world.Scenario{{ID: "s", Name: "S", Text: "T"}}},
+		Triggers:  []world.Trigger{{Key: "bell_reminder", Nudge: "Mention the bell."}},
+	}
+	zipBytes, err := datafiles.WorldFileCodec{}.EncodeWorldFile(catalogue.WorldFile{FormatVersion: catalogue.WorldFileFormatVersion, World: old})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	unpackZip(t, zipBytes, dir)
+	files, err := filepath.Glob(filepath.Join(dir, "worlds", "*", "triggers.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("triggers.json files = %v, %v", files, err)
+	}
+	raw, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"name"`) {
+		t.Fatalf("a Trigger without a name must be written as before:\n%s", raw)
+	}
+
+	shipped, err := datafiles.LoadShipped(os.DirFS(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := shipped.Worlds[0].Triggers[0]
+	if got.Name != "" || got.Nudge != "Mention the bell." || got.DisplayName() != "Bell reminder" {
+		t.Fatalf("trigger = %+v", got)
 	}
 }
 

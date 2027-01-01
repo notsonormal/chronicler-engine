@@ -393,7 +393,7 @@ func TestEditAndCreateFormsShowPlainTextTriggersAndListSeedImagesRecursively(t *
 		`row-flag`,
 		`ghost_char`,
 		`Gabriella Introduction`,
-		`gabriella_silent_flag`,
+		`Gabriella silent flag`,
 		`Edit them in the World's Triggers group.`,
 		`data-path="data/images/death_flag/sub_portrait.png"`,
 		`data-path="data/images/test_room.jpg"`,
@@ -450,7 +450,7 @@ func TestDeleteConfirmationStatesGamesTriggersAndRelationshipOwners(t *testing.T
 	for _, want := range []string{
 		`<strong>2 Games</strong> in Redmist Estate keep playing without Gabriella.`,
 		`<strong>Gabriella Introduction</strong>`,
-		`<strong>gabriella_silent_flag</strong>`,
+		`<strong>Gabriella silent flag</strong>`,
 		`will no longer fire`,
 		`<strong>Carla</strong>`,
 		`keep a missing Character name`,

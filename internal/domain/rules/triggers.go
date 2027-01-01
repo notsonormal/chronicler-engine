@@ -81,9 +81,16 @@ func nudgeIsDue(tr world.Trigger, state story.SwipeState, w world.World, ignoreA
 	if *tr.Every < 1 {
 		return false
 	}
-	count := nudgeCount(tr, state)
+	first, fresh := nudgeStart(tr, state)
+	return fresh || (nudgeCount(tr, state)-first)%*tr.Every == 0
+}
+
+// nudgeStart is the count at which a repeating Nudge first showed. It is fresh when the Nudge
+// has not shown, or when the count is now below that one: an edit moved the Nudge to another
+// Objective, or to or from none, so it starts again on the new count.
+func nudgeStart(tr world.Trigger, state story.SwipeState) (first int, fresh bool) {
 	first, shown := state.NudgeFirstShown[tr.Key]
-	return !shown || count >= first && (count-first)%*tr.Every == 0
+	return first, !shown || nudgeCount(tr, state) < first
 }
 
 func markNudgesShown(state *story.SwipeState, due []world.Trigger) {
@@ -92,7 +99,7 @@ func markNudgesShown(state *story.SwipeState, due []world.Trigger) {
 			if !slices.Contains(state.FiredTriggers, tr.Key) {
 				state.FiredTriggers = append(state.FiredTriggers, tr.Key)
 			}
-		} else if _, shown := state.NudgeFirstShown[tr.Key]; !shown {
+		} else if _, fresh := nudgeStart(tr, *state); fresh {
 			if state.NudgeFirstShown == nil {
 				state.NudgeFirstShown = map[ident.TriggerKey]int{}
 			}
@@ -187,37 +194,29 @@ func triggerConditionMatches(tr world.Trigger, state story.SwipeState, w world.W
 }
 
 func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World, ignoreAfter bool) bool {
-	if tr.Objective != "" {
-		if _, exists := w.Objective(tr.Objective); !exists {
-			return false
-		}
-		after := 0
-		if !ignoreAfter && tr.After != nil {
-			after = *tr.After
-		}
-		objective := state.Objectives[tr.Objective]
-		return objective.Status == story.ObjectiveCurrent && objective.Narrations >= after
-	}
-	var doneByObjectives []world.Objective
-	for _, o := range w.Objectives {
-		if o.DoneBy == tr.Key {
-			doneByObjectives = append(doneByObjectives, o)
-		}
-	}
-	if len(doneByObjectives) == 0 {
-		return tr.After == nil
-	}
 	after := 0
 	if !ignoreAfter && tr.After != nil {
 		after = *tr.After
 	}
-	for _, o := range doneByObjectives {
-		objective := state.Objectives[o.Key]
-		if objective.Status == story.ObjectiveCurrent && objective.Narrations >= after {
-			return true
+	current := func(key ident.ObjectiveKey) bool {
+		objective := state.Objectives[key]
+		return objective.Status == story.ObjectiveCurrent && objective.Narrations >= after
+	}
+	if tr.Objective != "" {
+		_, exists := w.Objective(tr.Objective)
+		return exists && current(tr.Objective)
+	}
+	ends := false
+	for _, o := range w.Objectives {
+		if o.DoneBy == tr.Key {
+			if current(o.Key) {
+				return true
+			}
+			ends = true
 		}
 	}
-	return false
+	// A Trigger that belongs to no Objective and ends none counts the Narrations of the Game.
+	return !ends && state.NarrationCount >= after
 }
 
 func matchesCharacterRequirement(tr world.Trigger, state story.SwipeState, w world.World) bool {
