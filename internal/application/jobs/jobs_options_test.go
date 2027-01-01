@@ -261,3 +261,43 @@ func TestWriteAheadSkippedAfterFailedJobWithOptions(t *testing.T) {
 		}
 	})
 }
+
+func TestRetryOpeningNarrationRunsOptionsAfterNarration(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(true, false))
+		defer w.Finish()
+
+		if r := w.Eng.Retry(t.Context(), w.Ref(), w.Last()); r.Refusal != nil {
+			t.Fatalf("Retry opening refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if got := len(w.Model.CallsOf(jobspec.RoleOptions)); got != 1 {
+			t.Fatalf("Options calls after opening retry = %d, want 1", got)
+		}
+		if d := dockOf(t, w, w.A()); len(d.Offered) == 0 {
+			t.Fatalf("dock Offered empty after opening retry with OptionsAfterNarration")
+		}
+	})
+}
+
+func TestStepOptionsWithoutMemoryEndsWithoutWriteAhead(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+			d.StoryMemory = nil
+			return jobs.New(d)
+		}, jobsuite.Toggles(true, false))
+		defer w.Finish()
+
+		if r := w.Typed("go"); r.Refusal != nil {
+			t.Fatalf("Typed refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		for _, st := range w.Rec.Steps() {
+			if st.Name == jobspec.ActWriteAheadDone {
+				t.Fatalf("unexpected ActWriteAheadDone when memory is nil: %+v", st)
+			}
+		}
+	})
+}

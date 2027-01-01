@@ -2,6 +2,7 @@ package jobsteps_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -95,5 +97,22 @@ func TestOptionsCutThenCompleteRetriesAndSucceeds(t *testing.T) {
 				t.Errorf("Options role health Error = %q, want empty", newest[failure.Options].Error)
 			}
 		})
+	}
+}
+
+func TestOptionsEmptyStoryReturnsReadError(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, func(s *settings.Settings) {
+		s.Agents = append(s.Agents, settings.Agent{Name: "options-agent", AgentType: "options", Enabled: true})
+	})
+	steps := newSteps(env, &faultStore{Store: env.store, emptyStory: true}, env.clock, nil)
+
+	_, err := steps.Model().Options(ctx, jobspec.Call{
+		Game: env.gameID, Settings: env.settings(), JobID: 1, Kind: jobspec.CallOptions,
+	})
+	var re *jobspec.ReadError
+	if !errors.As(err, &re) || re.Record != jobspec.RecordStory {
+		t.Fatalf("Options(empty story) err = %v, want ReadError(RecordStory)", err)
 	}
 }
