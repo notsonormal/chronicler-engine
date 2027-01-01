@@ -145,7 +145,7 @@ When the client GET /images/<hash> for a hash that no upload holds
 Then the response is 404
 ```
 
-#### Scenario 12: An upload that no card names is deleted at the save or the delete, and an upload that another card names stays
+#### Scenario 12: An upload stays while a card or the history of a World names it
 
 ```gherkin
 Given Character "uploader" in World "test", Character "twin" in World "second_world" and Free Persona "keeper", who all name the same upload in their headshot
@@ -155,11 +155,13 @@ Then the upload stays because "twin" and "keeper" still name it
 When the client deletes "twin"
 Then the upload stays because "keeper" still names it
 When the client saves "keeper" with a seed image path in the headshot
-Then GET /images/<hash> answers 404, and the edit form of "keeper" still names the seed image path
+Then GET /images/<hash> answers 200 because the history of each World names it
 When the client saves "uploader" with two new files, and then with a third file in the headshot and the second upload kept in the profile
-Then GET /images/<hash> of the first file answers 404 and of the other two answers 200
+Then GET /images/<hash> of all three files answers 200
 When the client deletes "uploader"
-Then GET /images/<hash> of both remaining uploads answers 404
+Then GET /images/<hash> of every upload answers 200
+When both Worlds are deleted
+Then GET /images/<hash> of every upload answers 404
 ```
 
 #### Scenario 13: The portrait picker of the Character editor lists the uploads after the seed images
@@ -222,7 +224,7 @@ Then each response is 200 and the copies take the truncated suffixed keys "a…_
 And each key fits the 64-character key rule and the copy of "gabriella" keeps her relationship with "gabriella_2"
 ```
 
-#### Scenario 18: A copy shares an uploaded portrait with its source, so the upload stays until both are deleted
+#### Scenario 18: A copy shares an uploaded portrait with its source, so the upload stays while either World has it
 
 ```gherkin
 Given World "source_world" with Character "uploader" whose portrait is an uploaded image at "/images/<hash>"
@@ -231,6 +233,10 @@ Then GET /images/<hash> answers 200 with the image's bytes
 When the client deletes the source Character "uploader"
 Then GET /images/<hash> still answers 200 because the copy names it
 When the client deletes the copied Character
+Then GET /images/<hash> still answers 200 because an Undo can show the Character again
+When World "source_world" is deleted
+Then GET /images/<hash> still answers 200 because the history of "target_world" names it
+When World "target_world" is deleted
 Then GET /images/<hash> answers 404
 ```
 

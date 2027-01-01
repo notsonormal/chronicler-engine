@@ -253,8 +253,20 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		Tombstones:  []datafiles.BrowserStorageTombstone{{Kind: "character", Scope: "alpha", ID: "aria"}},
 		ImageHashes: []string{img.Hash},
 	}
+	back := world.Diff(
+		world.NewContents(world.World{}, nil, nil),
+		world.NewContents(inWorld, []world.Character{inChar}, []world.Persona{inPersona}),
+	)
+	at := time.Date(2026, 3, 4, 5, 6, 7, 8, time.UTC)
+	inState.Histories = map[ident.WorldKey]world.History{inWorld.Key: {
+		Newest: 2, EditedAt: at, LastStep: 2,
+		Older: []world.Version{{Number: 1, At: at, Back: back}},
+		Undo:  []world.Step{{ID: 1, At: at, Back: back}},
+		Redo:  []world.Step{{ID: 2, At: at, Back: back}},
+	}}
 
 	assertAllFieldsNonZero(t, "BrowserStorageState", reflect.ValueOf(inState), map[string]bool{
+		"BrowserStorageState.Histories":                                true,
 		"BrowserStorageState.Worlds[].Characters":                      true,
 		"BrowserStorageState.Worlds[].Triggers[].After":                true,
 		"BrowserStorageState.Worlds[].Triggers[].Nudge":                true,
@@ -278,7 +290,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 	if !bytes.Equal(encState1.Data, encState2.Data) || encState1.Hash != encState2.Hash {
 		t.Fatal("EncodeBrowserStorageState is not deterministic")
 	}
-	decState, err := datafiles.DecodeBrowserStorageState(encState1.Data)
+	decState, err := datafiles.DecodeBrowserStorageState(encState1.Data, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState: %v", err)
 	}
@@ -470,7 +482,7 @@ func TestBrowserStorageRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *t
 		_ = json.Unmarshal(validState.Data, &m)
 		m["schema_version"] = badVer
 		raw, _ := json.Marshal(m)
-		if _, err := datafiles.DecodeBrowserStorageState(raw); !errors.Is(err, errtext.ErrInvalidInput) {
+		if _, err := datafiles.DecodeBrowserStorageState(raw, 0); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("state schema_version=%d: got %v, want ErrInvalidInput", badVer, err)
 		}
 	}
@@ -479,7 +491,7 @@ func TestBrowserStorageRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *t
 	_ = json.Unmarshal(validState.Data, &withExtra)
 	withExtra["unknown_extra_field"] = true
 	extraRaw, _ := json.Marshal(withExtra)
-	if _, err := datafiles.DecodeBrowserStorageState(extraRaw); !errors.Is(err, errtext.ErrInvalidInput) {
+	if _, err := datafiles.DecodeBrowserStorageState(extraRaw, 0); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("unknown field state: got %v, want ErrInvalidInput", err)
 	}
 
@@ -596,7 +608,7 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s EncodeBrowserStorageState: %v", name, err)
 		}
-		if _, err := datafiles.DecodeBrowserStorageState(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
+		if _, err := datafiles.DecodeBrowserStorageState(enc.Data, 0); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("%s: got %v, want ErrInvalidInput", name, err)
 		}
 	}
@@ -720,5 +732,16 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 	}
 	if decodedLegacy.Game.Settings.Nudges != story.NudgesNormal || decodedLegacy.Game.Settings.Events != story.EventsNormal {
 		t.Fatalf("legacy settings = %+v, want normal/normal", decodedLegacy.Game.Settings)
+	}
+}
+
+func TestABrowserSaveWithoutAHistoryOpens(t *testing.T) {
+	t.Parallel()
+	state, err := datafiles.DecodeBrowserStorageState([]byte(`{"schema_version":1,"has_active":false}`), 0)
+	if err != nil {
+		t.Fatalf("DecodeBrowserStorageState: %v", err)
+	}
+	if len(state.Histories) != 0 {
+		t.Fatalf("histories = %v", state.Histories)
 	}
 }

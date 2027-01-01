@@ -40,18 +40,18 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 
 	img1 := storetest.MakeImage(world.ImagePNG, []byte("png-1"))
 	img2 := storetest.MakeImage(world.ImageJPEG, []byte("jpg-2"))
-	storetest.WantOK(t, "PutImage 1", orig.PutImage(ctx, img1))
-	storetest.WantOK(t, "PutImage 2", orig.PutImage(ctx, img2))
+	storetest.WantOK(t, "PutImage 1", storetest.PutImage(ctx, orig, img1))
+	storetest.WantOK(t, "PutImage 2", storetest.PutImage(ctx, orig, img2))
 
 	customWorld := storetest.ShippedWorldAlpha()
 	customWorld.Key = "custom_world"
 	customWorld.Name = "Custom World"
 	customWorld.DefaultRoomImage = world.UploadedImagePrefix + img1.Hash
 	storetest.WantOK(t, "CreateWorld", orig.CreateWorld(ctx, customWorld.WorldMeta))
-	storetest.WantOK(t, "UpdateWorld", orig.UpdateWorld(ctx, customWorld.Key, func(w *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", orig.UpdateWorld(ctx, customWorld.Key, storetest.OnWorld(func(w *world.World) error {
 		w.Triggers = customWorld.Triggers
 		return nil
-	}))
+	})))
 
 	customChar := world.Character{
 		WorldKey: customWorld.Key,
@@ -62,13 +62,13 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 			HeadshotImage: world.UploadedImagePrefix + img1.Hash,
 		},
 	}
-	storetest.WantOK(t, "SaveCharacter", orig.SaveCharacter(ctx, customChar))
+	storetest.WantOK(t, "SaveCharacter", storetest.SaveCharacter(ctx, orig, customChar))
 
 	customPersona := world.Persona{
 		Key:       "custom_free",
 		CardSheet: world.CardSheet{Name: "Custom Free", HeadshotImage: world.UploadedImagePrefix + img2.Hash},
 	}
-	storetest.WantOK(t, "SavePersona", orig.SavePersona(ctx, customPersona))
+	storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, orig, customPersona))
 
 	customPreset := preset.Preset{
 		ID:           "custom_sys",
@@ -264,8 +264,8 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 	base, err := memstore.OpenSnapshotStore(memstore.Config{Shipped: cache})
 	storetest.WantOK(t, "OpenSnapshotStore", err)
 	img := storetest.MakeImage(world.ImagePNG, []byte("portrait-payload-for-cap-test"))
-	storetest.WantOK(t, "PutImage", base.PutImage(context.Background(), img))
-	storetest.WantOK(t, "SavePersona", base.SavePersona(context.Background(), world.Persona{
+	storetest.WantOK(t, "PutImage", storetest.PutImage(context.Background(), base, img))
+	storetest.WantOK(t, "SavePersona", storetest.SavePersona(context.Background(), base, world.Persona{
 		Key: "p_with_img", CardSheet: world.CardSheet{Name: "P", HeadshotImage: world.UploadedImagePrefix + img.Hash},
 	}))
 	gid, err := base.CreateGame(context.Background(), story.NewGame{
@@ -283,13 +283,17 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 		}
 	})
 
-	t.Run("missing_uploaded_image_rejected", func(t *testing.T) {
+	t.Run("missing_uploaded_image_is_restored", func(t *testing.T) {
 		t.Parallel()
 		snap, _ := base.Snapshot()
 		delete(snap.Images, img.Hash)
 		snap.ImageHashes = nil
-		if _, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap); !errors.Is(err, ports.ErrUnknownImage) {
-			t.Fatalf("got %v, want ErrUnknownImage", err)
+		restored, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap)
+		storetest.WantOK(t, "OpenFromSnapshot", err)
+		p, err := restored.Persona(context.Background(), "p_with_img")
+		storetest.WantOK(t, "Persona", err)
+		if p.HeadshotImage != world.UploadedImagePrefix+img.Hash {
+			t.Fatalf("restored headshot = %q", p.HeadshotImage)
 		}
 	})
 

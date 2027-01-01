@@ -1188,7 +1188,7 @@ func TestDraftUseClearsStateAndRecordsLoreAndTrigger(t *testing.T) {
 		}}
 		w.Key = "alpha-prem"
 		storetest.WantOK(t, "CreateWorld", env.store.CreateWorld(ctx, w.WorldMeta))
-		storetest.WantOK(t, "SavePersona", env.store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "alpha-prem", CardSheet: world.CardSheet{Name: "Hero"}}))
+		storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, env.store, world.Persona{Key: "p-prem", WorldKey: "alpha-prem", CardSheet: world.CardSheet{Name: "Hero"}}))
 		gid, err := env.store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha-prem", PersonaKey: "p-prem", Name: "g-prem", DisplayName: "Prem", Settings: storetest.SampleGameSettings(),
 		})

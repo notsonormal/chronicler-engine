@@ -57,7 +57,8 @@ func TestOpenCloseAndIsolation(t *testing.T) {
 
 	img := storetest.MakeImage(world.ImagePNG, []byte("hello-bytes"))
 	orig := bytes.Clone(img.Data)
-	storetest.WantOK(t, "PutImage", st.PutImage(ctx, img))
+	storetest.WantOK(t, "a card with its image", st.SavePersona(ctx,
+		world.Persona{Key: "pictured", CardSheet: world.CardSheet{ProfileImage: world.UploadedImagePrefix + img.Hash}}, img))
 	img.Data[0] = 'X'
 	gotImg, err := st.Image(ctx, img.Hash)
 	storetest.WantOK(t, "Image", err)
@@ -179,22 +180,31 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 	storetest.WantOK(t, "CreateGame", err)
 	commits.Reset()
 
+	save := func(img world.Image) error {
+		return st.SavePersona(ctx,
+			world.Persona{Key: "pictured", CardSheet: world.CardSheet{ProfileImage: world.UploadedImagePrefix + img.Hash}}, img)
+	}
 	bigImg := storetest.MakeImage(world.ImagePNG, bytes.Repeat([]byte{0x42}, 20*1024))
-	err = st.PutImage(ctx, bigImg)
-	storetest.WantErr(t, "PutImage over cap", err, errtext.ErrStorageLimit)
-	storetest.AssertCommits(t, "PutImage over cap", commits, 0)
+	err = save(bigImg)
+	storetest.WantErr(t, "an image over cap", err, errtext.ErrStorageLimit)
+	storetest.AssertCommits(t, "an image over cap", commits, 0)
 
 	smallImg := storetest.MakeImage(world.ImagePNG, bytes.Repeat([]byte{0x11}, 4*1024))
-	storetest.WantOK(t, "PutImage under cap", st.PutImage(ctx, smallImg))
-	storetest.AssertCommits(t, "PutImage under cap", commits, 1)
+	storetest.WantOK(t, "an image under cap", save(smallImg))
+	storetest.AssertCommits(t, "an image under cap", commits, 1)
 
 	hugeText := string(bytes.Repeat([]byte("a"), 20*1024))
-	err = st.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+	err = st.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 		w.Description = hugeText
 		return nil
-	})
+	}))
 	storetest.WantErr(t, "UpdateWorld over cap", err, errtext.ErrStorageLimit)
 	storetest.AssertCommits(t, "UpdateWorld over cap", commits, 0)
+	err = storetest.SaveCharacter(ctx, st, world.Character{
+		WorldKey: "alpha", ID: "huge", CardSheet: world.CardSheet{Description: strings.Repeat("x", 32*1024)},
+	})
+	storetest.WantErr(t, "a card over cap", err, errtext.ErrStorageLimit)
+	storetest.AssertCommits(t, "a card over cap", commits, 0)
 
 	err = st.Update(ctx, gid, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: hugeText}})
@@ -209,8 +219,8 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 		t.Fatalf("Story len = %d, want 1 after rollback", len(msgs))
 	}
 
-	storetest.WantOK(t, "DeleteImage", st.DeleteImage(ctx, smallImg.Hash))
-	storetest.WantOK(t, "PutImage after delete", st.PutImage(ctx, smallImg))
+	storetest.WantOK(t, "DeletePersona", st.DeletePersona(ctx, "pictured"))
+	storetest.WantOK(t, "the same image after its delete", save(smallImg))
 
 	commits.Reset()
 	bigWorldImg := storetest.MakeImage(world.ImagePNG, bytes.Repeat([]byte{0x55}, 20*1024))
@@ -282,9 +292,15 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 			break
 		}
 	}
-	// Resetting with a much longer name forces newGameBytes > oldGameBytes past MaxBytes.
-	_, err = tightSt.ResetGame(ctx, betaID, strings.Repeat("n", 4096))
+	// A name as long as the limit does not fit, also without the whole LLM message log, and the
+	// refused reset leaves the log as it was.
+	logged, err := tightSt.ListAllLLMMessages(ctx)
+	storetest.WantOK(t, "ListAllLLMMessages", err)
+	_, err = tightSt.ResetGame(ctx, betaID, strings.Repeat("n", 16*1024))
 	storetest.WantErr(t, "ResetGame over cap", err, errtext.ErrStorageLimit)
+	if after, err := tightSt.ListAllLLMMessages(ctx); err != nil || len(after) != len(logged) {
+		t.Fatalf("the refused reset left %d LLM messages of %d (%v)", len(after), len(logged), err)
+	}
 	if _, gerr := tightSt.Game(ctx, betaID); gerr != nil {
 		t.Fatalf("ResetGame dropped original game on ErrStorageLimit: %v", gerr)
 	}

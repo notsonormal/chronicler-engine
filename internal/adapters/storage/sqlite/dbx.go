@@ -99,6 +99,21 @@ func (d *database) writeStory(ctx context.Context, fn func(queryer) error) error
 	return nil
 }
 
+// writeShown is write for an fn that itself says whether the story log can show its change.
+func (d *database) writeShown(ctx context.Context, fn func(queryer) (story bool, err error)) error {
+	var story bool
+	changed, err := d.run(ctx, func(q queryer) error {
+		var err error
+		story, err = fn(q)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	d.notify(changed, changed && story)
+	return nil
+}
+
 func (d *database) writeSilent(ctx context.Context, fn func(queryer) error) error {
 	_, err := d.run(ctx, fn)
 	return err

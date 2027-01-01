@@ -44,6 +44,8 @@ var sentinels = []error{
 
 func Rapid(t *testing.T, design storetest.Design) {
 	t.Helper()
+	t.Run("CardEdits", func(t *testing.T) { randomCardEdits(t, design) })
+	t.Run("EditsUndone", func(t *testing.T) { randomEditsUndone(t, design) })
 	t.Run("Differential", func(t *testing.T) {
 		rapid.Check(t, func(rt *rapid.T) {
 			if design.OpenSQLite == nil || design.OpenMemory == nil {
@@ -155,8 +157,8 @@ func (d *diffRunner) step(idx int) {
 			}
 			return nil
 		}
-		errS = d.sq.UpdateWorld(d.ctx, wk, edit)
-		errM = d.mem.UpdateWorld(d.ctx, wk, edit)
+		errS = d.sq.UpdateWorld(d.ctx, wk, storetest.OnWorld(edit))
+		errM = d.mem.UpdateWorld(d.ctx, wk, storetest.OnWorld(edit))
 	case 1:
 		wk := d.pickWorld(idx)
 		errS = d.sq.DeleteWorld(d.ctx, wk)
@@ -164,8 +166,8 @@ func (d *diffRunner) step(idx int) {
 	case 2:
 		wk := d.pickWorld(idx)
 		c := world.Character{WorldKey: wk, ID: "aria", CardSheet: world.CardSheet{Name: fmt.Sprintf("Aria-%d", d.nextSeq())}}
-		errS = d.sq.SaveCharacter(d.ctx, c)
-		errM = d.mem.SaveCharacter(d.ctx, c)
+		errS = storetest.SaveCharacter(d.ctx, d.sq, c)
+		errM = storetest.SaveCharacter(d.ctx, d.mem, c)
 	case 3:
 		pk := d.pickPersona(idx)
 		p := world.Persona{Key: pk, CardSheet: world.CardSheet{Name: fmt.Sprintf("P-%d", d.nextSeq())}}
@@ -368,8 +370,8 @@ func (d *diffRunner) step(idx int) {
 		return
 	case 18:
 		img := d.imgs[rapid.IntRange(0, len(d.imgs)-1).Draw(d.rt, fmt.Sprintf("img-%d", idx))]
-		errS = d.sq.PutImage(d.ctx, img)
-		errM = d.mem.PutImage(d.ctx, img)
+		errS = storetest.PutImage(d.ctx, d.sq, img)
+		errM = storetest.PutImage(d.ctx, d.mem, img)
 	case 19:
 		gid := d.pickGame(idx)
 		if rapid.Bool().Draw(d.rt, fmt.Sprintf("reset-%d", idx)) {

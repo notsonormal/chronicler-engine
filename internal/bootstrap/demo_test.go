@@ -349,7 +349,7 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		t.Fatal("demo key leaked into browser storage state")
 	}
 
-	decodedState, err := datafiles.DecodeBrowserStorageState(fetched.state)
+	decodedState, err := datafiles.DecodeBrowserStorageState(fetched.state, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState: %v", err)
 	}
@@ -369,7 +369,7 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 	}
 
 	afterRestore := fetchFullBrowserStorage(t, client, srv.URL)
-	afterDecoded, err := datafiles.DecodeBrowserStorageState(afterRestore.state)
+	afterDecoded, err := datafiles.DecodeBrowserStorageState(afterRestore.state, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

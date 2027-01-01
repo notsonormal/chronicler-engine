@@ -376,7 +376,7 @@ func newDemoRigWithHTTP(t *testing.T, customClient func(*httptest.Server) *http.
 		Visitors:      mgr,
 		Log:           log,
 		Restore: func(_ context.Context, generation uint64, req browserstorage.RestoreRequest) (visitors.Session, error) {
-			st, err := datafiles.DecodeBrowserStorageState(req.State)
+			st, err := datafiles.DecodeBrowserStorageState(req.State, 0)
 			if err != nil {
 				return visitors.Session{}, err
 			}
@@ -788,7 +788,7 @@ func TestTamperedBrowserStorageAndGameImportCannotBypassDemoRules(t *testing.T) 
 		t.Fatal(err)
 	}
 	stateRaw := c.get("/browser-storage/state").Body.Bytes()
-	st, err := datafiles.DecodeBrowserStorageState(stateRaw)
+	st, err := datafiles.DecodeBrowserStorageState(stateRaw, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -822,7 +822,7 @@ func TestTamperedBrowserStorageAndGameImportCannotBypassDemoRules(t *testing.T) 
 	if rec := postRestore(manifest.Generation+1, encTampered.Data); rec.Code != http.StatusOK {
 		t.Fatalf("restore tampered locked connection = %d %s", rec.Code, rec.Body.String())
 	}
-	restoredState, err := datafiles.DecodeBrowserStorageState(c.get("/browser-storage/state").Body.Bytes())
+	restoredState, err := datafiles.DecodeBrowserStorageState(c.get("/browser-storage/state").Body.Bytes(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}

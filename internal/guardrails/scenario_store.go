@@ -18,10 +18,9 @@ var scenarioStoreAllowedWrites = map[string]bool{
 	"Update":           true,
 	"CreateWorld":      true,
 	"UpdateWorld":      true,
+	"RevertWorld":      true,
 	"ImportWorld":      true,
 	"DeleteWorld":      true,
-	"SaveCharacter":    true,
-	"DeleteCharacter":  true,
 	"SavePersona":      true,
 	"DeletePersona":    true,
 	"SavePreset":       true,
@@ -36,8 +35,6 @@ var scenarioStoreAllowedWrites = map[string]bool{
 	"RecordCall":       true,
 	"PruneLLMMessages": true,
 	"PurgeLLMPrompts":  true,
-	"PutImage":         true,
-	"DeleteImage":      true,
 	"ImportGame":       true,
 }
 

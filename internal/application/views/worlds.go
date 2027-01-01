@@ -476,7 +476,9 @@ func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (W
 	}
 	panel := BuildWorldsPanel(details, personas, gamesPerWorld, requested)
 	if panel.Story != nil {
-		panel.Story.CanUndo = r.worlds.CanUndo(ident.WorldKey(panel.Story.WorldKey))
+		if panel.Story.CanUndo, err = r.worlds.CanUndo(ctx, ident.WorldKey(panel.Story.WorldKey)); err != nil {
+			return WorldsPanel{}, err
+		}
 	}
 	return panel, nil
 }

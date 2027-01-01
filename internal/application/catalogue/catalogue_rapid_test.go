@@ -354,8 +354,8 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 		defer func() { _ = store.Close() }()
 
 		worldsSvc := catalogue.NewWorlds(store)
-		charsSvc := catalogue.NewCharacters(store)
-		personasSvc := catalogue.NewPersonas(store)
+		charsSvc := catalogue.NewCharacters(worldsSvc)
+		personasSvc := catalogue.NewPersonas(worldsSvc)
 		triggersSvc := catalogue.NewTriggers(catalogue.NewWorlds(store))
 		m := newRapidModel(shipped)
 

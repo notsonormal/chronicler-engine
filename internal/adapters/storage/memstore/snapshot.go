@@ -5,7 +5,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -62,6 +61,7 @@ type Snapshot struct {
 	ImageHashes []string
 	Games       map[ident.GameID]GameSnapshot
 	Images      map[string]world.Image
+	Histories   map[ident.WorldKey]world.History
 }
 
 func (s *Store) DataVersion() uint64 {
@@ -134,6 +134,12 @@ func (s *Store) Snapshot() (Snapshot, uint64) {
 			return snap.Tombstones[i].ID < snap.Tombstones[j].ID
 		})
 	}
+	for key, h := range s.histories {
+		if snap.Histories == nil {
+			snap.Histories = make(map[ident.WorldKey]world.History, len(s.histories))
+		}
+		snap.Histories[key] = h.Clone()
+	}
 	for hash, img := range s.images {
 		snap.Images[hash] = cloneImage(img)
 	}
@@ -197,27 +203,7 @@ func OpenFromSnapshot(cfg Config, snap Snapshot) (*Store, error) {
 			return nil, err
 		}
 	}
-	clockFn := cfg.Options.Clock
-	if clockFn == nil {
-		clockFn = func() time.Time { return time.Now().UTC() }
-	}
-	s := &memStore{
-		clock:           clockFn,
-		onCommit:        cfg.Options.OnCommit,
-		onStoryCommit:   cfg.Options.OnStoryCommit,
-		maxBytes:        cfg.MaxBytes,
-		shippedWorlds:   shipped.worlds,
-		shippedChars:    shipped.chars,
-		shippedPersonas: shipped.personas,
-		shippedPresets:  shipped.presets,
-		worlds:          map[ident.WorldKey]world.World{},
-		chars:           map[charKey]world.Character{},
-		personas:        map[ident.PersonaKey]world.Persona{},
-		presets:         map[ident.PresetID]preset.Preset{},
-		tombstones:      map[tombKey]bool{},
-		images:          map[string]world.Image{},
-	}
-	s.games = newPlayEngine(s.now)
+	s := newStore(cfg, shipped)
 
 	if err := s.restoreImages(snap); err != nil {
 		return nil, err
@@ -310,9 +296,6 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		if s.tombstones[tombKey{"world", "", string(w.Key)}] {
 			return bad("snapshot world %q is tombstoned", w.Key)
 		}
-		if err := s.checkImageRefsLocked(nil, world.UploadedImageRefs(w)); err != nil {
-			return err
-		}
 		cp := w.Clone()
 		cp.Characters = nil
 		s.worlds[cp.Key] = cp
@@ -332,9 +315,6 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		}
 		if s.tombstones[tombKey{"character", string(ch.WorldKey), string(ch.ID)}] {
 			return bad("snapshot character %q in world %q is tombstoned", ch.ID, ch.WorldKey)
-		}
-		if err := s.checkImagesLocked(ch.CardSheet); err != nil {
-			return err
 		}
 		cp := ch.Clone()
 		s.chars[ck] = cp
@@ -356,13 +336,22 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		if s.tombstones[tombKey{"persona", "", string(p.Key)}] {
 			return bad("snapshot persona %q is tombstoned", p.Key)
 		}
-		if err := s.checkImagesLocked(p.CardSheet); err != nil {
-			return err
-		}
 		cp := p.Clone()
 		s.personas[cp.Key] = cp
 		s.personasBytes += personaBytes(cp)
 	}
+
+	// The history of a World that is no longer there, which came with Chronicler before, is left out.
+	var orphaned []string
+	for key, h := range snap.Histories {
+		if s.requireWorldLocked(key) != nil {
+			orphaned = append(orphaned, h.UploadedImageRefs()...)
+			continue
+		}
+		s.histories[key] = h.Clone()
+	}
+	s.meters = s.metersFor(s.histories)
+	s.historyBytes = meterBytes(s.meters)
 
 	for _, p := range snap.Presets {
 		if p.ID == "" {
@@ -385,6 +374,7 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		s.presets[cp.ID] = cp
 		s.presetsBytes += presetBytes(cp)
 	}
+	s.gcImagesLocked(orphaned)
 	return nil
 }
 

@@ -66,6 +66,17 @@ func IsValidWorldFolderName(key string) bool {
 	return true
 }
 
+// UploadedImageRefs gives the uploaded images that the portraits of the card name.
+func (s CardSheet) UploadedImageRefs() []string {
+	var out []string
+	for _, ref := range []string{s.ProfileImage, s.HeadshotImage} {
+		if strings.HasPrefix(ref, UploadedImagePrefix) {
+			out = append(out, ref)
+		}
+	}
+	return out
+}
+
 func UploadedImageRefs(w World) []string {
 	var out []string
 	add := func(ref string) {

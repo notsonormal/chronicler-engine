@@ -62,6 +62,7 @@ type BrowserStorageState struct {
 	Presets     []preset.Preset
 	Tombstones  []BrowserStorageTombstone
 	ImageHashes []string
+	Histories   map[ident.WorldKey]world.History
 }
 
 type BrowserStorageGame struct {
@@ -97,6 +98,7 @@ type browserStorageStateDTO struct {
 	Presets       []preset.Preset           `json:"presets,omitempty"`
 	Tombstones    []BrowserStorageTombstone `json:"tombstones,omitempty"`
 	ImageHashes   []string                  `json:"image_hashes,omitempty"`
+	History       []byte                    `json:"history,omitempty"`
 }
 
 type browserStorageWorldDTO struct {
@@ -302,10 +304,15 @@ func EncodeBrowserStorageState(state BrowserStorageState) (EncodedBrowserStorage
 		})
 		dto.Tombstones = tombs
 	}
+	history, err := encodeHistories(state.Histories)
+	if err != nil {
+		return EncodedBrowserStorage{}, err
+	}
+	dto.History = history
 	return encodeCanonicalJSON(dto)
 }
 
-func DecodeBrowserStorageState(raw []byte) (BrowserStorageState, error) {
+func DecodeBrowserStorageState(raw []byte, maxHistoryBytes int64) (BrowserStorageState, error) {
 	var env browserStorageSchemaEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return BrowserStorageState{}, invalidSave("invalid browser storage state JSON")
@@ -339,6 +346,11 @@ func DecodeBrowserStorageState(raw []byte) (BrowserStorageState, error) {
 		HasSettings: dto.HasSettings,
 		ImageHashes: slices.Clone(dto.ImageHashes),
 	}
+	histories, err := decodeHistories(dto.History, maxHistoryBytes)
+	if err != nil {
+		return BrowserStorageState{}, err
+	}
+	out.Histories = histories
 	if dto.HasSettings {
 		if dto.Settings == nil {
 			return BrowserStorageState{}, invalidSave("missing settings when has_settings is true")

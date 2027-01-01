@@ -20,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func overlayGroup() group {
+func overlayGroup() group { //nolint:dupl // a list of scenarios, as the other groups are
 	return group{
 		Name: "overlay",
 		Scenarios: []scenario{
@@ -103,7 +103,7 @@ func testShippedIsolation(t *testing.T, design storetest.Design) {
 			t.Fatalf("shipped preset mutated: %+v", pr)
 		}
 
-		storetest.WantOK(t, "DeleteCharacter beta/aria", env.Store.DeleteCharacter(ctx, "beta", "aria"))
+		storetest.WantOK(t, "DeleteCharacter beta/aria", storetest.DeleteCharacter(ctx, env.Store, "beta", "aria"))
 		empty, err := env.Store.Characters(ctx, "beta")
 		storetest.WantOK(t, "Characters beta empty", err)
 		if empty == nil || len(empty) != 0 {
@@ -112,13 +112,13 @@ func testShippedIsolation(t *testing.T, design storetest.Design) {
 	})
 }
 
-func noEdit(*world.World) error { return nil }
+func noEdit(*world.Contents) error { return nil }
 
 func testWorldSections(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		shippedAlpha := storetest.ShippedWorldAlpha()
-		storetest.WantOK(t, "UpdateWorld alpha", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld alpha", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			if w.Characters != nil {
 				t.Errorf("the edit got the Characters: %+v", w.Characters)
 			}
@@ -126,7 +126,7 @@ func testWorldSections(t *testing.T, design storetest.Design) {
 			w.StoryFrame = "Escalate gently."
 			w.WritingStyle = "Plain, dry prose."
 			return nil
-		}))
+		})))
 		w, err := env.Store.World(ctx, "alpha")
 		storetest.WantOK(t, "World alpha", err)
 		if w.Name != "Alpha Edited" || w.StoryFrame != "Escalate gently." || w.WritingStyle != "Plain, dry prose." ||
@@ -139,15 +139,15 @@ func testWorldSections(t *testing.T, design storetest.Design) {
 		newTrigs := []world.Trigger{{
 			Key: "t-custom", CharacterID: "aria", Nudge: "Mention the bell.", Every: storetest.IntPtr(3),
 		}}
-		storetest.WantOK(t, "UpdateWorld Triggers", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld Triggers", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.Triggers = newTrigs
 			return nil
-		}))
+		})))
 		newTrigs[0].Key = "changed after the save"
-		storetest.WantOK(t, "UpdateWorld again", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld again", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.Name = "Alpha Edited Again"
 			return nil
-		}))
+		})))
 		w, err = env.Store.World(ctx, "alpha")
 		storetest.WantOK(t, "World alpha again", err)
 		if w.Name != "Alpha Edited Again" || w.StoryFrame != "Escalate gently." || w.WritingStyle != "Plain, dry prose." ||
@@ -159,18 +159,18 @@ func testWorldSections(t *testing.T, design storetest.Design) {
 
 		refused := errors.New("refused")
 		env.Commits.Reset()
-		if err := env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		if err := env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.Name = "Half done"
 			w.Triggers[0].Key = "half_done"
 			w.Objectives = nil
 			return refused
-		}); err != refused { //nolint:errorlint // the error of the edit must come back unwrapped
+		})); err != refused { //nolint:errorlint // the error of the edit must come back unwrapped
 			t.Fatalf("UpdateWorld returned %v, want the error of the edit itself", err)
 		}
-		storetest.WantErr(t, "UpdateWorld changes the key", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantErr(t, "UpdateWorld changes the key", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.Key = "beta"
 			return nil
-		}), errtext.ErrInvalidInput)
+		})), errtext.ErrInvalidInput)
 		storetest.AssertCommits(t, "refused edits", env.Commits, 0)
 		after, err := env.Store.World(ctx, "alpha")
 		storetest.WantOK(t, "World alpha after refused edits", err)
@@ -183,10 +183,10 @@ func testWorldSections(t *testing.T, design storetest.Design) {
 		var wg sync.WaitGroup
 		for i := range editors {
 			wg.Go(func() {
-				errs[i] = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+				errs[i] = env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 					w.Description += "+"
 					return nil
-				})
+				}))
 			})
 		}
 		wg.Wait()
@@ -198,10 +198,10 @@ func testWorldSections(t *testing.T, design storetest.Design) {
 		}
 
 		shippedBeta := storetest.ShippedWorldBeta()
-		storetest.WantOK(t, "UpdateWorld beta", env.Store.UpdateWorld(ctx, "beta", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld beta", env.Store.UpdateWorld(ctx, "beta", storetest.OnWorld(func(w *world.World) error {
 			w.Triggers = []world.Trigger{{Key: "t-custom"}}
 			return nil
-		}))
+		})))
 		beta, err := env.Store.World(ctx, "beta")
 		storetest.WantOK(t, "World beta", err)
 		if beta.Name != "Beta Harbor" || beta.StoryFrame != shippedBeta.StoryFrame ||
@@ -313,8 +313,8 @@ func testDeleteWorldAndTombstones(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "CreateGame beta", err)
 		storetest.WantOK(t, "DeleteGame g-alpha", env.Store.DeleteGame(ctx, gid))
 
-		storetest.WantOK(t, "SaveCharacter aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria v2"}}))
-		storetest.WantOK(t, "SaveCharacter userc", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "userc", CardSheet: world.CardSheet{Name: "User Char"}}))
+		storetest.WantOK(t, "SaveCharacter aria", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria v2"}}))
+		storetest.WantOK(t, "SaveCharacter userc", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha", ID: "userc", CardSheet: world.CardSheet{Name: "User Char"}}))
 
 		storetest.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
 		storetest.WantErr(t, "DeleteWorld alpha again", env.Store.DeleteWorld(ctx, "alpha"), errtext.ErrNotFound)
@@ -332,10 +332,10 @@ func testDeleteWorldAndTombstones(t *testing.T, design storetest.Design) {
 			t.Fatalf("free persona = %+v", free)
 		}
 		storetest.WantErr(t, "UpdateWorld reserved", env.Store.UpdateWorld(ctx, "alpha", noEdit), errtext.ErrKeyReserved)
-		storetest.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha", WorldKey: "beta"}), errtext.ErrKeyReserved)
-		storetest.WantErr(t, "SaveCharacter alpha/bram reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "bram"}), errtext.ErrKeyReserved)
-		storetest.WantErr(t, "SaveCharacter new in tombstoned world", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "new-char"}), errtext.ErrKeyReserved)
-		storetest.WantErr(t, "SavePersona new in tombstoned world", env.Store.SavePersona(ctx, world.Persona{Key: "new-p", WorldKey: "alpha"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SavePersona hero-alpha reserved", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "hero-alpha", WorldKey: "beta"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SaveCharacter alpha/bram reserved", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha", ID: "bram"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SaveCharacter new in tombstoned world", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha", ID: "new-char"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SavePersona new in tombstoned world", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "new-p", WorldKey: "alpha"}), errtext.ErrKeyReserved)
 		betaAria, err := env.Store.Character(ctx, "beta", "aria")
 		storetest.WantOK(t, "beta/aria unaffected", err)
 		if betaAria.Name != "Aria of Beta" {
@@ -351,35 +351,35 @@ func testDeleteWorldAndTombstones(t *testing.T, design storetest.Design) {
 func testCardTombstones(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
-		storetest.WantErr(t, "SaveCharacter empty", env.Store.SaveCharacter(ctx, world.Character{}), errtext.ErrInvalidInput)
-		storetest.WantErr(t, "SaveCharacter missing world", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "missing", ID: "x"}), errtext.ErrNotFound)
-		storetest.WantOK(t, "DeleteCharacter alpha/aria", env.Store.DeleteCharacter(ctx, "alpha", "aria"))
-		storetest.WantErr(t, "DeleteCharacter again", env.Store.DeleteCharacter(ctx, "alpha", "aria"), errtext.ErrNotFound)
+		storetest.WantErr(t, "SaveCharacter empty", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha"}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "SaveCharacter missing world", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "missing", ID: "x"}), errtext.ErrNotFound)
+		storetest.WantOK(t, "DeleteCharacter alpha/aria", storetest.DeleteCharacter(ctx, env.Store, "alpha", "aria"))
+		storetest.WantErr(t, "DeleteCharacter again", storetest.DeleteCharacter(ctx, env.Store, "alpha", "aria"), errtext.ErrNotFound)
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
-		storetest.WantErr(t, "SaveCharacter alpha/aria reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria"}), errtext.ErrKeyReserved)
-		storetest.WantOK(t, "SaveCharacter beta/aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "beta", ID: "aria", CardSheet: world.CardSheet{Name: "Updated"}}))
+		storetest.WantErr(t, "SaveCharacter alpha/aria reserved", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha", ID: "aria"}), errtext.ErrKeyReserved)
+		storetest.WantOK(t, "SaveCharacter beta/aria", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "beta", ID: "aria", CardSheet: world.CardSheet{Name: "Updated"}}))
 
-		storetest.WantOK(t, "SaveCharacter user", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U1"}}))
-		storetest.WantOK(t, "DeleteCharacter user", env.Store.DeleteCharacter(ctx, "alpha", "u1"))
-		storetest.WantOK(t, "SaveCharacter user reused", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U2"}}))
+		storetest.WantOK(t, "SaveCharacter user", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U1"}}))
+		storetest.WantOK(t, "DeleteCharacter user", storetest.DeleteCharacter(ctx, env.Store, "alpha", "u1"))
+		storetest.WantOK(t, "SaveCharacter user reused", storetest.SaveCharacter(ctx, env.Store, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U2"}}))
 
-		storetest.WantErr(t, "SavePersona empty", env.Store.SavePersona(ctx, world.Persona{}), errtext.ErrInvalidInput)
-		storetest.WantErr(t, "SavePersona missing world", env.Store.SavePersona(ctx, world.Persona{Key: "p1", WorldKey: "nope"}), errtext.ErrNotFound)
+		storetest.WantErr(t, "SavePersona empty", storetest.SavePersona(ctx, env.Store, world.Persona{}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "SavePersona missing world", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "p1", WorldKey: "nope"}), errtext.ErrNotFound)
 		_, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-p", DisplayName: "P", Settings: storetest.SampleGameSettings(),
 		})
 		storetest.WantOK(t, "CreateGame", err)
-		storetest.WantErr(t, "DeletePersona in use", env.Store.DeletePersona(ctx, "traveler-free"), errtext.ErrInUse)
+		storetest.WantErr(t, "DeletePersona in use", storetest.DeletePersona(ctx, env.Store, "traveler-free"), errtext.ErrInUse)
 
-		storetest.WantOK(t, "DeletePersona hero-alpha", env.Store.DeletePersona(ctx, "hero-alpha"))
-		storetest.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha"}), errtext.ErrKeyReserved)
-		storetest.WantErr(t, "DeletePersona missing", env.Store.DeletePersona(ctx, "no-such"), errtext.ErrNotFound)
+		storetest.WantOK(t, "DeletePersona hero-alpha", storetest.DeletePersona(ctx, env.Store, "hero-alpha"))
+		storetest.WantErr(t, "SavePersona hero-alpha reserved", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "hero-alpha"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "DeletePersona missing", storetest.DeletePersona(ctx, env.Store, "no-such"), errtext.ErrNotFound)
 
-		storetest.WantOK(t, "SavePersona u-p", env.Store.SavePersona(ctx, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP"}}))
-		storetest.WantOK(t, "DeletePersona u-p", env.Store.DeletePersona(ctx, "u-p"))
-		storetest.WantOK(t, "SavePersona u-p reused", env.Store.SavePersona(ctx, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP2"}}))
+		storetest.WantOK(t, "SavePersona u-p", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP"}}))
+		storetest.WantOK(t, "DeletePersona u-p", storetest.DeletePersona(ctx, env.Store, "u-p"))
+		storetest.WantOK(t, "SavePersona u-p reused", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP2"}}))
 	})
 }
 
@@ -1058,30 +1058,29 @@ func testWorldImageGCAndProtection(t *testing.T, design storetest.Design) {
 		}))
 
 		for _, img := range []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared} {
-			storetest.WantOK(t, "DeleteImage while referenced", env.Store.DeleteImage(ctx, img.Hash))
 			if _, err := env.Store.Image(ctx, img.Hash); err != nil {
-				t.Fatalf("DeleteImage deleted World-referenced image %s: %v", img.Hash, err)
+				t.Fatalf("World-referenced image %s is missing: %v", img.Hash, err)
 			}
 		}
 
-		storetest.WantOK(t, "DeleteCharacter", env.Store.DeleteCharacter(ctx, "img_world", "c1"))
+		storetest.WantOK(t, "DeleteCharacter", storetest.DeleteCharacter(ctx, env.Store, "img_world", "c1"))
 		if _, err := env.Store.Image(ctx, imgShared.Hash); err != nil {
 			t.Fatalf("DeleteCharacter deleted image still referenced by World room: %v", err)
 		}
 
-		storetest.WantOK(t, "UpdateWorld drops imgDef", env.Store.UpdateWorld(ctx, "img_world", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld drops imgDef", env.Store.UpdateWorld(ctx, "img_world", storetest.OnWorld(func(w *world.World) error {
 			w.DefaultRoomImage = ""
 			return nil
-		}))
-		if _, err := env.Store.Image(ctx, imgDef.Hash); !errors.Is(err, errtext.ErrNotFound) {
-			t.Fatalf("UpdateWorld did not GC dropped DefaultRoomImage: %v", err)
+		})))
+		if _, err := env.Store.Image(ctx, imgDef.Hash); err != nil {
+			t.Fatalf("UpdateWorld dropped a DefaultRoomImage that the history names: %v", err)
 		}
 		if _, err := env.Store.Image(ctx, imgRoom.Hash); err != nil {
 			t.Fatalf("UpdateWorld dropped still-referenced room image: %v", err)
 		}
 
 		storetest.WantOK(t, "DeleteWorld", env.Store.DeleteWorld(ctx, "img_world"))
-		for _, img := range []world.Image{imgRoom, imgDesc, imgScen, imgShared} {
+		for _, img := range []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared} {
 			if _, err := env.Store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {
 				t.Fatalf("DeleteWorld left World image %s behind: %v", img.Hash, err)
 			}
@@ -1102,10 +1101,10 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "World alpha", err)
 
 		env.Commits.Reset()
-		err = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		err = env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.Map.Regions[0].Rooms = []world.Room{{ID: "hall", Name: "Entry Hall"}}
 			return nil
-		})
+		}))
 		storetest.WantErr(t, "remove yard with game in yard", err, errtext.ErrInUse)
 		if !strings.Contains(err.Error(), "Courtyard") || !strings.Contains(err.Error(), "yard") || !strings.Contains(err.Error(), "Courtyard Run") {
 			t.Fatalf("error %q should name removed Room and Game", err)
@@ -1131,10 +1130,10 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design storetest.Design) {
 			})
 			return e
 		}))
-		storetest.WantOK(t, "remove yard while only inactive swipe references yard", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "remove yard while only inactive swipe references yard", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.Map.Regions[0].Rooms = []world.Room{{ID: "hall", Name: "Entry Hall"}}
 			return nil
-		}))
+		})))
 
 		storetest.WantOK(t, "move game to added room", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{
@@ -1151,10 +1150,10 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design storetest.Design) {
 			})
 			return e
 		}))
-		storetest.WantOK(t, "remove hall with game in added room", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "remove hall with game in added room", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.Map.Regions[0].Rooms = []world.Room{{ID: "garden", Name: "Garden"}}
 			return nil
-		}))
+		})))
 
 		storetest.WantOK(t, "move game into garden", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{
@@ -1170,10 +1169,10 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design storetest.Design) {
 		go func() {
 			defer wg.Done()
 			<-start
-			updateWorldErr = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			updateWorldErr = env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 				w.Map.Regions[0].Rooms = []world.Room{{ID: "cellar", Name: "Cellar"}}
 				return nil
-			})
+			}))
 		}()
 		go func() {
 			defer wg.Done()

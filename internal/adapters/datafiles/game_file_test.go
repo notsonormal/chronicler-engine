@@ -643,7 +643,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 	srcClock := storetest.NewClock(storetest.BaseTime())
 	srcStore, err := memstore.Open(ports.Options{Shipped: shipped, Clock: srcClock.Now})
 	storetest.WantOK(t, "Open src memstore", err)
-	storetest.WantOK(t, "PutImage free", srcStore.PutImage(ctx, freeImg))
+	storetest.WantOK(t, "PutImage free", storetest.PutImage(ctx, srcStore, freeImg))
 	storetest.WantOK(t, "SavePersona", srcStore.SavePersona(ctx, world.Persona{
 		Key: "free_full",
 		CardSheet: world.CardSheet{

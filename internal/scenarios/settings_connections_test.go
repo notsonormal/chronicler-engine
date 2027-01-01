@@ -26,6 +26,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 // [docs/specs/settings.md] SCENARIO: 15
@@ -818,7 +819,7 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 	}
 	sum := sha256.Sum256(testPNGBytes)
 	imgHash := hex.EncodeToString(sum[:])
-	if err := a.Store.PutImage(t.Context(), world.Image{
+	if err := storetest.PutImage(t.Context(), a.Store, world.Image{
 		Hash:     imgHash,
 		Data:     testPNGBytes,
 		MIMEType: world.ImagePNG,
