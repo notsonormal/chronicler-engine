@@ -31,13 +31,13 @@ When a later Quantifier attempt succeeds and the client GET /screen?parts=failur
 Then the response carries no failure banner
 ```
 
-#### Scenario 2: A degraded Trigger role raises the banner and leaves the Connections marker empty
+#### Scenario 2: A degraded Event role raises the banner and leaves the Connections marker empty
 
 ```gherkin
-Given an active Game whose newest Trigger attempt carries an error message
+Given an active Game whose newest Event Narration attempt carries an error message
 When the client GET /screen?parts=failure-banner
-Then the response carries a failure banner naming the Trigger and its failure effect
-And its Details disclosure lists the Trigger role with that raw failure text
+Then the response carries a failure banner naming the Event role and its failure effect
+And its Details disclosure lists the Event role with that raw failure text
 When the client GET /screen?parts=settings
 Then the Connections sub-tab's warning marker stays empty
 ```

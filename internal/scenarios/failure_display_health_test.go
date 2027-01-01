@@ -203,24 +203,24 @@ func TestADegradedTriggerRoleRaisesTheBanner(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := a.Screen("failure-banner")
-	if !strings.Contains(body, "Trigger failed — skipping the trigger") || harness.BannerLines(body) != 1 {
-		t.Fatalf("the banner does not name the degraded Trigger: %s", body)
+	if !strings.Contains(body, "Event failed — skipping the Event") || harness.BannerLines(body) != 1 {
+		t.Fatalf("the banner does not name the degraded Event role: %s", body)
 	}
 	var found bool
 	for _, r := range harness.BannerRoles(body) {
-		if r.Name == "Trigger" {
+		if r.Name == "Event" {
 			found = true
 			if !r.Degraded() || !strings.Contains(r.Body, "trigger request failed") {
-				t.Errorf("the Trigger row: %+v", r)
+				t.Errorf("the Event row: %+v", r)
 			}
 		}
 	}
 	if !found {
-		t.Fatalf("the Details disclosure omits the Trigger role: %s", body)
+		t.Fatalf("the Details disclosure omits the Event role: %s", body)
 	}
 	settings := a.Screen("settings")
 	if !strings.Contains(settings, `<span class="subtab-marker-slot" id="subtab-connections-marker"></span>`) {
-		t.Errorf("a Trigger failure must leave the Connections warning marker empty: %s", settings)
+		t.Errorf("an Event failure must leave the Connections warning marker empty: %s", settings)
 	}
 }
 

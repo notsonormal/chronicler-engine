@@ -118,7 +118,7 @@ func personaNotFound(key ident.PersonaKey) error {
 }
 
 func triggerNotFound(key ident.TriggerKey) error {
-	return fmt.Errorf("%w: Trigger %q not found", errtext.ErrNotFound, key)
+	return fmt.Errorf("%w: Event or Nudge %q not found", errtext.ErrNotFound, key)
 }
 
 func invalid(msg string) error {

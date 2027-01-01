@@ -323,7 +323,7 @@ When the held Options call of the first Job fails after the second Narration sav
 Then the dock keeps set B and shows no Options failure
 ```
 
-#### Scenario 27: A failed Trigger event Narration keeps Send locked during Options and saves its failure line
+#### Scenario 27: A failed Event Narration keeps Send locked during Options and saves its failure line
 
 ```gherkin
 Given a World with the always-on toggle on, an options agent, and a Trigger for a Character that fires

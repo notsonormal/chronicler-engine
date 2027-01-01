@@ -372,11 +372,11 @@ func contextPartDisplayName(kind prompt.PartKind, item string) string {
 	case prompt.PartGuide:
 		return "Guided Generation"
 	case prompt.PartEvent:
-		return "Trigger event"
+		return "Event"
 	case prompt.PartAuthorsNote:
 		return "Author's Note"
 	case prompt.PartNudge:
-		return "Trigger nudge"
+		return "Nudge"
 	case prompt.PartStartPremise:
 		return "Start premise"
 	case prompt.PartRewrite:
@@ -601,7 +601,7 @@ func contextItemForPart(next storyview.NextNarrator, idx contextLookup, part pro
 		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Present", Value: body})
 	case prompt.PartNudge:
 		body := prompt.StripPartFraming(part.Kind, part.Text)
-		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "Active Trigger", tokens, ContextField{Label: "Nudge", Value: body})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "Active Nudge", tokens, ContextField{Label: "Nudge", Value: body})
 	case prompt.PartGuide:
 		text := strings.TrimSpace(next.Narration.Guide)
 		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Direction", Value: text})
@@ -998,7 +998,7 @@ func buildNotInPrompt(next storyview.NextNarrator) ContextNotInPrompt {
 		} else if len(entry.Keys) > 0 {
 			reason = fmt.Sprintf("Keyed Lore entry has not loaded; none of its key words (%s) matched yet", strings.Join(entry.Keys, ", "))
 		} else {
-			reason = "Keyed Lore entry has no key words and no Objective or Trigger loaded it"
+			reason = "Keyed Lore entry has no key words and no Objective, Event or Nudge loaded it"
 		}
 		loreExcluded = append(loreExcluded, ContextExcludedItem{
 			ID:     string(entry.Key),

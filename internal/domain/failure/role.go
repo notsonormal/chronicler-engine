@@ -22,7 +22,7 @@ func (r Role) Label() string {
 	case Options:
 		return "Options"
 	case Trigger:
-		return "Trigger"
+		return "Event"
 	case StoryMemory:
 		return "Story memory"
 	}
@@ -40,7 +40,7 @@ func (r Role) Effect() string {
 	case Options:
 		return "showing no options"
 	case Trigger:
-		return "skipping the trigger"
+		return "skipping the Event"
 	case StoryMemory:
 		return "keeping the earlier memory entries"
 	}

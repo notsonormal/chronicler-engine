@@ -311,7 +311,7 @@ func PrepareWorldImport(ctx context.Context, wf WorldFile, fileLabel string) (po
 	}
 	for _, tr := range w.Triggers {
 		if err := world.ValidateTriggerFields(tr); err != nil {
-			return ports.WorldImport{}, nil, invalid(fmt.Sprintf("Trigger %q: %s", tr.Key, err.Error()))
+			return ports.WorldImport{}, nil, invalid(fmt.Sprintf("Event or Nudge %q: %s", tr.Key, err.Error()))
 		}
 	}
 

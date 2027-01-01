@@ -13,7 +13,7 @@ func TestSentenceNamesTheRoleAndItsEffect(t *testing.T) {
 		failure.Quantifier:     "Quantifier failed — keeping the Room and the Characters present",
 		failure.ObjectiveCheck: "Objective check failed — keeping the Objectives unchanged",
 		failure.Options:        "Options failed — showing no options",
-		failure.Trigger:        "Trigger failed — skipping the trigger",
+		failure.Trigger:        "Event failed — skipping the Event",
 		failure.StoryMemory:    "Story memory failed — keeping the earlier memory entries",
 	}
 	for role, sentence := range want {
