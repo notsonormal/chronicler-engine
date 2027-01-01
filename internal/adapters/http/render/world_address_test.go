@@ -26,10 +26,27 @@ func TestAWorldAddressThatNamesNothingGivesTheNearestScreen(t *testing.T) {
 	t.Parallel()
 	for raw, want := range map[string]string{
 		"": "worlds", "bogus": "worlds", "world": "worlds", "world/": "worlds", "world/%zz": "worlds",
-		"world/keep/bogus": "world/keep", "world:keep": "worlds",
+		"world/keep/bogus": "world/keep", "world:": "worlds",
 	} {
 		if got := render.ParseWorldAddress(raw).String(); got != want {
 			t.Errorf("ParseAddress(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+// A tab of the browser can still hold a selection of the former tree.
+func TestASelectionOfTheFormerTreeReadsAsAnAddress(t *testing.T) {
+	t.Parallel()
+	for old, want := range map[string]string{
+		"world:keep":                        "world/keep",
+		"world:keep:story":                  "world/keep/story",
+		"world:keep:characters":             "world/keep/edit",
+		"world:a%2Fb:character:c%20d":       "world/a%2Fb/edit/character/c%20d",
+		"world:keep:objective:find_the_key": "world/keep/edit/objective/find_the_key",
+		"free:persona:nobody":               "worlds",
+	} {
+		if got := render.ParseWorldAddress(old).String(); got != want {
+			t.Errorf("ParseWorldAddress(%q) = %q, want %q", old, got, want)
 		}
 	}
 }
