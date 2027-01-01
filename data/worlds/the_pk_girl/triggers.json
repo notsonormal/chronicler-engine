@@ -416,7 +416,7 @@
         "key": "behind_the_dish",
         "narration": {
             "name": "Behind the Dish",
-            "narration_prompt": "Laurie gives {{user}} an opening. In this order:\n1. Octal's knives fly. Laurie pulls {{user}} behind the satellite dish, and they bounce off it.\n2. She throws everything loose on the roof at Octal, and he goes down.\n\nIf {{user}} has the upper hand, leave out step 1, and what she throws helps his own move. Stop there, while Octal is down for a moment and not beaten. {{user}} could reach him now. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Laurie gives {{user}} an opening. In this order:\n1. Octal's knives fly. Laurie pulls {{user}} behind the satellite dish, and they bounce off it.\n2. She throws everything loose on the roof at Octal. He goes down, and his knives drop to the roof around him.\n\nIf {{user}} has the upper hand, leave out step 1, and what she throws helps his own move. Stop there, while Octal is down and holds no knife in the air. He is not beaten yet, and {{user}} can reach him now: his next move comes before Octal is up. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "research_complex",
