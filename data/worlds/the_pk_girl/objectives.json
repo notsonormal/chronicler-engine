@@ -228,7 +228,7 @@
     {
         "key": "the_switch",
         "name": "The switch",
-        "direction": "Laurie is trapped behind the forcefield, urging {{user}} to hurry and get her out. Only the switch in the control room, next door, drops the barrier. Chadwick, left in charge while his leader is away, waits there in front of the switchboard. Nobody reaches the switch before Chadwick is dealt with.",
+        "direction": "Until the switch is thrown, Laurie is trapped behind the forcefield, urging {{user}} to hurry and get her out. Only the switch in the control room, next door, drops the barrier. Chadwick, left in charge while his leader is away, waits there in front of the switchboard. Nobody reaches the switch before Chadwick is dealt with.",
         "done_when": "The forcefield is down and Laurie is free.",
         "needs": [
             "the_empty_complex"
@@ -242,7 +242,7 @@
         "key": "the_roof",
         "name": "The roof",
         "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. The fight is short. {{user}} can beat him with his fists, once Octal is knocked down or out of knives. Octal fights to the end: when he is losing, he takes off in his helicopter to ram them with it. Laurie stops its tail rotor, he jumps back onto the roof before it crashes, and lies there beaten.",
-        "done_when": "Octal lies beaten.",
+        "done_when": "The fight with Octal is over: he is beaten and cannot fight on, or he is dead. Knocked down for a moment does not count.",
         "needs": [
             "the_switch"
         ],

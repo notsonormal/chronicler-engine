@@ -334,7 +334,7 @@
         "key": "laurie_behind_the_forcefield",
         "narration": {
             "name": "Behind the Forcefield",
-            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. If the forcefield is already down, she comes out to him, and only Katryn's line about the jittery woman is left of the steps. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused, and flirts with him in front of Laurie: \"My, but you are taking your time about rescuing this jittery woman.\" She tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Laurie in the detainment room. If Octal is already beaten, none of this happens: tell only what is in the room now, in a line or two. If he is in a fight, end it in a line first. If the forcefield is already down, she comes out to him, and only Katryn's line about the jittery woman is left of the steps. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused, and flirts with him in front of Laurie: \"My, but you are taking your time about rescuing this jittery woman.\" She tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "detainment",
@@ -357,7 +357,7 @@
         "key": "chadwick_attacks",
         "narration": {
             "name": "Chadwick Attacks",
-            "narration_prompt": "Chadwick is in the control room, between {{user}} and the switchboard. He says little: Octal has been told, and is on his way. If his glare has not hit {{user}} yet, it does now, and a blinding pain shoots through his skull. If it has, do not describe the pain again: Chadwick comes closer, and something in the room flies at {{user}}.\n\nStop there, while Chadwick still attacks. {{user}} is in pain, but he can still act. Katryn is close by, and has not stepped in yet. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Chadwick is in the control room, between {{user}} and the switchboard. If Octal is already beaten, none of this happens: tell only what is in the room now, in a line or two. He says little: Octal has been told, and is on his way. If his glare has not hit {{user}} yet, it does now, and a blinding pain shoots through his skull. If it has, do not describe the pain again: Chadwick comes closer, and something in the room flies at {{user}}.\n\nStop there, while Chadwick still attacks. {{user}} is in pain, but he can still act. Katryn is close by, and has not stepped in yet. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "control_room",
@@ -373,7 +373,7 @@
     },
     {
         "key": "katryn_ends_it",
-        "nudge": "Chadwick's attack moves on a step. Take the first of these that has not happened yet:\n1. The pain brings {{user}} to the floor. Chadwick walks up to him and looks down. \"So you're the intruder? Some intruder.\"\n2. Katryn has come in behind Chadwick with the fire extinguisher. One heavy clang on the head, and he crumples, out cold. The pain is gone at once. \"Chadwick, you won't be the complex administrator when I'm done with this place,\" she says. She points {{user}} to the switch that frees Laurie, if it is not thrown yet.\nOnly one step now. If Chadwick has not attacked yet, is beaten or has given up, or {{user}} is already winning in his own way, leave this out.",
+        "nudge": "Chadwick's attack moves on a step. Take the first of these that has not happened yet:\n1. The pain brings {{user}} to the floor. Chadwick walks up to him and looks down. \"So you're the intruder? Some intruder.\"\n2. Katryn has come in behind Chadwick with the fire extinguisher. One heavy clang on the head, and he crumples, out cold. The pain is gone at once. \"Chadwick, you won't be the complex administrator when I'm done with this place,\" she says. She points {{user}} to the switch that frees Laurie, if it is not thrown yet.\nOnly one step now, and the second only when an earlier Narration told the first. If Chadwick attacks for the first time in this Narration, is beaten or has given up, or {{user}} is already winning in his own way, leave this out.",
         "repeat": false,
         "room_id": "control_room",
         "after": 0,
@@ -381,7 +381,7 @@
     },
     {
         "key": "flip_the_switch",
-        "nudge": "Laurie or Katryn points toward the control room, next door to the detainment room. One switch on its board drops the forcefield. If a fight is going on, or {{user}} is already going for the switch, leave this out.",
+        "nudge": "Laurie or Katryn points toward the control room, next door to the detainment room. One switch on its board drops the forcefield. If a fight is going on, or {{user}} is already going for the switch or has thrown it, leave this out.",
         "repeat": false,
         "region_id": "research_complex",
         "objective": "the_switch",
@@ -392,7 +392,7 @@
         "key": "octal_on_the_roof",
         "narration": {
             "name": "The Roof",
-            "narration_prompt": "Octal waits for {{user}} and Laurie on the roof, beside his helicopter. If they are not up there yet, he calls them, and one sentence brings them up. In this order:\n1. Dustin comes up behind them and aims a revolver at Octal. Octal throws it off the roof with PK. Knives float out from under his garment. \"You don't scare me, Skippy,\" says Dustin, and charges at him all the same, and Octal beats him down. He lies unconscious, and lives.\n2. Katryn has come up too. Octal calls her to his side: she loves him even now, he says. She tells him that she never did, and goes to stand with {{user}}. \"He is a better man than you ever were or ever will be,\" she tells Octal. \"He will make a far more competent director!\"\n3. Octal, furious, turns his knives on {{user}} and Laurie.\n\nIt goes fast: tell it fast. Stop there, before the knives fly. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Octal waits for {{user}} and Laurie on the roof, beside his helicopter. If Chadwick is still attacking, Katryn knocks him out in one line first. If they are not up there yet, Octal calls them, and one sentence brings them up. In this order:\n1. Dustin comes up behind them and aims a revolver at Octal. Octal throws it off the roof with PK. Knives float out from under his garment. \"You don't scare me, Skippy,\" says Dustin, and charges at him all the same, and Octal beats him down. He lies unconscious, and lives.\n2. Katryn has come up too. Octal calls her to his side: she loves him even now, he says. She tells him that she never did, and goes to stand with {{user}}. \"He is a better man than you ever were or ever will be,\" she tells Octal. \"He will make a far more competent director!\"\n3. Octal, furious, turns his knives on {{user}} and Laurie.\n\nIt goes fast: tell it fast. Stop there, before the knives fly. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "research_complex",
@@ -408,7 +408,7 @@
     },
     {
         "key": "the_roof_fight_moves_on",
-        "nudge": "The fight on the roof moves on a step, and somebody helps {{user}}. Take the first of these that has not happened yet:\n1. Laurie pulls {{user}} behind the satellite dish, and the knives bounce off it.\n2. Laurie throws everything loose on the roof at Octal. He goes down for a moment, and {{user}} could reach him now.\n3. Katryn has brought the PK battery up from the repository. She yells \"Use the battery!\". Laurie puts her hands on it, and Octal's own knives turn on him. He climbs into his helicopter, to ram them with it.\n4. The helicopter turns in the air and comes at them. Laurie stops its tail rotor. Octal jumps back onto the roof before it crashes, and lies there beaten.\nOnly one step now. If Octal has not attacked yet, or {{user}} is already winning in his own way, leave this out.",
+        "nudge": "The fight on the roof moves on a step, and somebody helps {{user}}. Take the first of these that has not happened yet:\n1. Laurie pulls {{user}} behind the satellite dish, and the knives bounce off it.\n2. Laurie throws everything loose on the roof at Octal. He goes down for a moment, and {{user}} could reach him now, but he is not beaten yet.\n3. Katryn has brought the PK battery up from the repository. She yells \"Use the battery!\". Laurie puts her hands on it, and Octal's own knives turn on him. He climbs into his helicopter, to ram them with it.\n4. The helicopter turns in the air and comes at them. Laurie stops its tail rotor. Octal jumps back onto the roof before it crashes, and lies there beaten.\nOnly one step now. If Octal has not attacked yet, or {{user}} is already winning in his own way, leave this out.",
         "repeat": false,
         "region_id": "research_complex",
         "objective": "the_roof",

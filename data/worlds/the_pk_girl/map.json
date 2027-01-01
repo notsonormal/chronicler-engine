@@ -461,7 +461,7 @@
                     {
                         "id": "circular_corridor",
                         "name": "R.O.S.A. Complex: Circular Corridor",
-                        "description": "A corridor of stained steel, three people wide, curves away in both directions and loops around the complex. Red dome lamps along the outer wall light it. Doors line it: the detainment room, the control room next to it, and the laboratories. Nobody is here.",
+                        "description": "A corridor of stained steel, three people wide, curves away in both directions and loops around the complex. Red dome lamps along the outer wall light it. Doors line it: the detainment room, the control room next to it, and the laboratories.",
                         "exits": {
                             "west": "facility_entrance",
                             "north": "detainment",
