@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
@@ -20,8 +21,17 @@ type CardEdit struct {
 	ProfileImage    *string
 	HeadshotImage   *string
 
-	AddItem    string
-	RemoveItem string
+	AddItem string
+	// SetItem writes one item of the Inventory anew, and RemoveItem takes one out. Both name it by
+	// its place, which an edit of the text does not move.
+	SetItem    *ItemEdit
+	RemoveItem *int
+}
+
+// ItemEdit is the new text of the item at one place of the Inventory, counted from 0.
+type ItemEdit struct {
+	At   int
+	Text string
 }
 
 // apply changes sheet, which is the card key among samePlace.
@@ -40,13 +50,40 @@ func (e CardEdit) apply(sheet *CardSheet, key string, samePlace []NamedCard, kin
 	setText(&sheet.ExampleDialogue, e.ExampleDialogue)
 	setText(&sheet.ProfileImage, e.ProfileImage)
 	setText(&sheet.HeadshotImage, e.HeadshotImage)
+	if err := e.editItems(sheet); err != nil {
+		return err
+	}
 	if item := strings.TrimSpace(e.AddItem); item != "" && !slices.Contains(sheet.Inventory, item) {
 		sheet.Inventory = with(sheet.Inventory, item)
 	}
-	if slices.Contains(sheet.Inventory, e.RemoveItem) {
-		sheet.Inventory = without(sheet.Inventory, e.RemoveItem)
+	return nil
+}
+
+func (e CardEdit) editItems(sheet *CardSheet) error {
+	if set := e.SetItem; set != nil {
+		text := strings.TrimSpace(set.Text)
+		switch {
+		case set.At < 0 || set.At >= len(sheet.Inventory):
+			return itemMissing()
+		case text == "":
+			return errtext.New("An item needs a text. Use Remove to take it out.")
+		case text != sheet.Inventory[set.At] && slices.Contains(sheet.Inventory, text):
+			return errtext.Errorf("“%s” is already in the Inventory.", text)
+		}
+		sheet.Inventory = slices.Clone(sheet.Inventory)
+		sheet.Inventory[set.At] = text
+	}
+	if at := e.RemoveItem; at != nil {
+		if *at < 0 || *at >= len(sheet.Inventory) {
+			return itemMissing()
+		}
+		sheet.Inventory = slices.Concat(sheet.Inventory[:*at], sheet.Inventory[*at+1:])
 	}
 	return nil
+}
+
+func itemMissing() error {
+	return errtext.Wrap(errtext.ErrNotFound, "That item is no longer in the Inventory")
 }
 
 func namedCards[K ~string](sheets map[K]CardSheet) []NamedCard {

@@ -210,6 +210,7 @@ func TestAddingACharacterTrimsHerNameAndSavesEachFieldAndDropsBlankInventory(t *
 		"add_item", "   ",
 		"add_item", "lantern",
 	)
+	postExpectEmpty200(t, a, page, formOf("item_at", "1", "item_text", " brass lantern "))
 	postExpectEmpty200(t, a, page, formOf("partner", "character:gabriella", "relationship", "Old rival."))
 	uploadPortraits(t, a, page, map[string]string{
 		"headshot_image": "data/images/gabriella_headshot.png",
@@ -227,8 +228,8 @@ func TestAddingACharacterTrimsHerNameAndSavesEachFieldAndDropsBlankInventory(t *
 		got.ProfileImage != "data/images/gabriella.png" {
 		t.Fatalf("unexpected character fields: %+v", got)
 	}
-	if strings.Join(got.Inventory, "|") != "silver ring|lantern" {
-		t.Fatalf("inventory = %#v, want [silver ring lantern]", got.Inventory)
+	if strings.Join(got.Inventory, "|") != "silver ring|brass lantern" {
+		t.Fatalf("inventory = %#v, want [silver ring, brass lantern]", got.Inventory)
 	}
 	if len(got.Relationships) != 1 || got.Relationships[0].With != "gabriella" || got.Relationships[0].Static != "Old rival." {
 		t.Fatalf("relationships = %#v", got.Relationships)

@@ -485,7 +485,7 @@ func TestACharacterEditChangesHerFieldsAndHerLoading(t *testing.T) {
 	for _, edit := range []world.CharacterEdit{
 		{Description: text("Tall."), Personality: text("Calm."), Scenario: text("Waits."), Secrets: text("None."),
 			ExampleDialogue: text("Hm."), ProfileImage: text("p.png"), HeadshotImage: text("h.png"), Name: text("Anna")},
-		{AddItem: "lamp"}, {AddItem: "rope"}, {RemoveItem: "lamp"},
+		{AddItem: "lamp"}, {AddItem: "rope"}, {SetItem: &world.ItemEdit{At: 1, Text: " a rope "}}, {RemoveItem: new(0)},
 		{SetRelationship: &world.Relationship{WithPersona: true, Static: "Trusts."}},
 		{SetRelationship: &world.Relationship{With: "bo", Static: "Rivals."}},
 		{RemoveRelationship: &world.Relationship{WithPersona: true}},
@@ -496,7 +496,7 @@ func TestACharacterEditChangesHerFieldsAndHerLoading(t *testing.T) {
 
 	want(t, "card", c.Characters["ann"], world.CardSheet{
 		Name: "Anna", Description: "Tall.", Personality: "Calm.", Scenario: "Waits.", Secrets: "None.", ExampleDialogue: "Hm.",
-		ProfileImage: "p.png", HeadshotImage: "h.png", Inventory: []string{"rope"},
+		ProfileImage: "p.png", HeadshotImage: "h.png", Inventory: []string{"a rope"},
 		Relationships: []world.Relationship{{With: "bo", Static: "Rivals."}},
 	})
 	want(t, "rules", c.World.Lorebook.CharacterModes, []world.CharacterLoadRule{

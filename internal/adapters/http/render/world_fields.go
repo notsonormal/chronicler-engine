@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
@@ -95,6 +96,7 @@ type optionGroup struct {
 type chipsBlock struct {
 	blockForm
 	Input, Label, Hint string
+	Lines              []lineItem
 	Items              []chip
 	AddName            string
 	Text               bool
@@ -129,6 +131,13 @@ type checkBlock struct {
 	blockForm
 	Name, Label string
 	On          bool
+}
+
+// lineItem is one item of a list of texts, edited in place.
+type lineItem struct {
+	blockForm
+	At                  int
+	Label, Text, Remove string
 }
 
 // fieldSet makes the blocks of one page. part is what the ids of its forms end with.
@@ -192,6 +201,20 @@ func (f *fieldSet) keys(add, remove, label, hint, prompt string, words []string)
 		chips.Items = append(chips.Items, chip{Name: word, Remove: removeVals(remove, word)})
 	}
 	f.blocks = append(f.blocks, block{Chips: chips})
+}
+
+// inventory is the items of a card, each edited in place, and the form that adds one.
+func (f *fieldSet) inventory(items []string) {
+	f.keys("add_item", "", "Inventory", "", "Add an item", nil)
+	chips := f.blocks[len(f.blocks)-1].Chips
+	for i, text := range items {
+		n := strconv.Itoa(i + 1)
+		form := f.form("item")
+		form.ID, form.Slot = form.ID+"-"+n, form.Slot+"-"+n
+		chips.Lines = append(chips.Lines, lineItem{
+			blockForm: form, At: i, Label: "Item " + n, Text: text, Remove: removeVals("remove_item", strconv.Itoa(i)),
+		})
+	}
 }
 
 // parts is a list of parts of the World, chosen among those that are not in it yet.
@@ -316,7 +339,7 @@ func cardBlocks(f *fieldSet, page worldeditor.PartPage, images []views.PickableI
 		f.relationships(ch)
 		f.loading(page.Noun, ch.Loading)
 	}
-	f.keys("add_item", "remove_item", "Inventory", "", "Add an item", c.Inventory)
+	f.inventory(c.Inventory)
 	f.blocks = append(f.blocks, block{Images: pictures}, block{Hint: tab.Hint})
 }
 

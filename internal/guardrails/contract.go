@@ -181,7 +181,7 @@ func DefaultFormContracts() []FormContract {
 			Marker: `class="frame-rel-new"`,
 			Handlers: []HandlerContract{{Func: "saveCharacter", OptionalHandlerFields: []string{
 				"name", "description", "personality", "scenario", "example_dialogue", "secrets",
-				"add_item", "remove_item", "mode", "add_key", "remove_key", "remove_partner",
+				"add_item", "item_at", "item_text", "remove_item", "mode", "add_key", "remove_key", "remove_partner",
 			}}},
 		},
 		{

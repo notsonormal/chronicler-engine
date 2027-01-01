@@ -19,8 +19,8 @@ Endpoints:
 Given a World "redmist_estate" with an existing Character "gabriella"
 When the client POST /worlds/redmist_estate/characters with name "  Elara Vance  "
 Then the response is 200, the revision moves, and the address names the page of the new Character
-When the client saves, each on its own, description, personality, scenario, example_dialogue, secrets, the inventory items "  silver ring  ", "   " and "lantern", a relationship with "gabriella", and both pictures
-Then the stored Character has the trimmed name "Elara Vance", each saved text, the inventory ["silver ring", "lantern"], the relationship and both image paths
+When the client saves, each on its own, description, personality, scenario, example_dialogue, secrets, the inventory items "  silver ring  ", "   " and "lantern", the new text "brass lantern" of the second item, a relationship with "gabriella", and both pictures
+Then the stored Character has the trimmed name "Elara Vance", each saved text, the inventory ["silver ring", "brass lantern"], the relationship and both image paths
 ```
 
 #### Scenario 2: Adding a Character refuses a blank or a taken name with 400

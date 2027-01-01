@@ -168,21 +168,53 @@ func (s *server) saveLoreEntry(ctx context.Context, key ident.WorldKey, part str
 	})
 }
 
-func cardEditOf(form url.Values) world.CardEdit {
-	return world.CardEdit{
+func cardEditOf(form url.Values) (world.CardEdit, error) {
+	edit := world.CardEdit{
 		Name: textOf(form, "name"), Description: textOf(form, "description"), Personality: textOf(form, "personality"),
 		Scenario: textOf(form, "scenario"), ExampleDialogue: textOf(form, "example_dialogue"), Secrets: textOf(form, "secrets"),
-		AddItem: form.Get("add_item"), RemoveItem: form.Get("remove_item"),
+		AddItem: form.Get("add_item"),
 	}
+	if form.Has("item_at") {
+		at, err := placeOf(form, "item_at")
+		if err != nil {
+			return edit, err
+		}
+		edit.SetItem = &world.ItemEdit{At: at, Text: form.Get("item_text")}
+	}
+	if form.Has("remove_item") {
+		at, err := placeOf(form, "remove_item")
+		if err != nil {
+			return edit, err
+		}
+		edit.RemoveItem = &at
+	}
+	return edit, nil
+}
+
+// placeOf reads the place of an item in its list.
+func placeOf(form url.Values, name string) (int, error) {
+	at, err := strconv.Atoi(form.Get(name))
+	if err != nil {
+		return 0, errtext.Wrap(errtext.ErrInvalidInput, "Name the item by its place in the list")
+	}
+	return at, nil
 }
 
 func (s *server) savePersona(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
-	return s.Personas.Edit(ctx, key, ident.PersonaKey(part), cardEditOf(form), catalogue.PortraitUploads{})
+	edit, err := cardEditOf(form)
+	if err != nil {
+		return world.AlsoChanged{}, err
+	}
+	return s.Personas.Edit(ctx, key, ident.PersonaKey(part), edit, catalogue.PortraitUploads{})
 }
 
 func (s *server) saveCharacter(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
+	card, err := cardEditOf(form)
+	if err != nil {
+		return world.AlsoChanged{}, err
+	}
 	edit := world.CharacterEdit{
-		CardEdit: cardEditOf(form), Mode: modeOf(form),
+		CardEdit: card, Mode: modeOf(form),
 		AddKey: form.Get("add_key"), RemoveKey: form.Get("remove_key"),
 	}
 	if form.Has("remove_partner") {
