@@ -28,6 +28,10 @@ _Avoid_: Narrator Action, World alteration
 A static, authored template of the places, people and plot that a Game plays. Many Games can share one World.
 _Avoid_: Setting, environment
 
+**Version**:
+A World with its Characters and World Personas as it stood at one point of its editing. A sitting of edits with less than an hour between them makes one Version, and the newest Version is the World as it is now.
+_Avoid_: Revision, snapshot, backup
+
 **World file**:
 A zip file holding one World, its Characters, its World Personas, and the images they use, in the layout of a data folder. Exporting saves a World to a World file, and importing adds it to an install without overwriting existing Worlds.
 _Avoid_: World archive, World bundle, World package
