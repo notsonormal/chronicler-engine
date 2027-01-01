@@ -496,7 +496,7 @@
                     },
                     {
                         "id": "top_of_the_silo",
-                        "name": "R.O.S.A. Complex: Top of the Silo",
+                        "name": "R.O.S.A. Complex: Roof of the Silo",
                         "description": "A panoramic view of the mountains is to be had outside the silo. The sun is low on the horizon. The barren valley lies below in a shade of crimson, as if the sky and the surrounding landscape, oblivious to all else, complacently reflect the mood of the setting sun. The entire complex rests below the surface that one stands on. It is like the top of a drum, flat, circular, stretching for yards and yards without aberration, except for a lone satellite dish. A helicopter rests atop the building, its back facing the hatch.",
                         "exits": {
                             "down": "control_room"
