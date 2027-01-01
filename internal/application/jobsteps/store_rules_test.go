@@ -1588,7 +1588,7 @@ func TestStoreAdapterReadCheckActiveRoomAndStoryHasText(t *testing.T) {
 	}
 }
 
-func TestTxAdapterGameAndSettingsSuccessAndError(t *testing.T) {
+func TestTransactionReadsGameAndSettingsAndPropagatesErrors(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	env := newBridgeEnv(t, nil)

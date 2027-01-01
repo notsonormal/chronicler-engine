@@ -8,9 +8,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
-
-func intPtr(v int) *int { return &v }
 
 func TestStoryEditorLinesPictureAndObjectiveForm(t *testing.T) {
 	t.Parallel()
@@ -102,7 +101,7 @@ func TestStoryEditorLinesPictureAndObjectiveForm(t *testing.T) {
 			{
 				Key:         "ev_main",
 				Objective:   "root",
-				After:       intPtr(2),
+				After:       storetest.IntPtr(2),
 				RoomID:      "yard",
 				CharacterID: "ann",
 				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
@@ -111,20 +110,20 @@ func TestStoryEditorLinesPictureAndObjectiveForm(t *testing.T) {
 			{
 				Key:       "ev_empty_name",
 				Objective: "root",
-				After:     intPtr(0),
+				After:     storetest.IntPtr(0),
 				Narration: &world.TriggerNarration{Name: "", Direction: "Quiet wind."},
 			},
 			{
 				Key:       "nudge_root",
 				Objective: "root",
 				Nudge:     "Hurry inside.",
-				Every:     intPtr(3),
+				Every:     storetest.IntPtr(3),
 			},
 			{
 				Key:       "nudge_zero",
 				Objective: "b1",
 				Nudge:     "Check corner.",
-				Every:     intPtr(0),
+				Every:     storetest.IntPtr(0),
 			},
 			{
 				Key:       "ev_cross_obj",

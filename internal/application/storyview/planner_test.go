@@ -37,7 +37,7 @@ func (s *spyWindowStore) StoryWindow(ctx context.Context, id ident.GameID, q por
 	return s.Store.StoryWindow(ctx, id, q)
 }
 
-func TestRowsFromOutline(t *testing.T) {
+func TestOutlineRowsPreserveEventHeaderOnlyForEventNarrations(t *testing.T) {
 	t.Parallel()
 	rec := &story.EventRecord{Name: "Sudden Storm"}
 	outline := []story.OutlineRow{
@@ -57,7 +57,7 @@ func TestRowsFromOutline(t *testing.T) {
 	}
 }
 
-func TestOpeningStartPremise(t *testing.T) {
+func TestOpeningStartPremiseReadsActiveSwipeOrReturnsEmpty(t *testing.T) {
 	t.Parallel()
 	swipes := []story.Swipe{
 		{StartPremise: "Premise 0"},
@@ -82,7 +82,7 @@ func TestOpeningStartPremise(t *testing.T) {
 	}
 }
 
-func TestLoadWindowedRows(t *testing.T) {
+func TestWindowedStoryLoadsOpeningAndTailLeavingMiddleAsOutlineStubs(t *testing.T) {
 	t.Parallel()
 
 	t.Run("empty outline returns nil without calling store", func(t *testing.T) {
@@ -258,12 +258,12 @@ func TestPlanWindowedCutsEdgeCasesAndBackfill(t *testing.T) {
 			t.Fatalf("backfilled row[%d] text mismatch: row=%q result=%q", earliest, plan.Rows[earliest].Text, plan.Results[0].Narration.History[earliest].Text)
 		}
 
-		// Verify error on the EnsureRowsFrom StoryWindow call is returned.
+		// Verify error on the EnsureRowsFrom StoryWindow backfill call (bounded by BeforeID) is returned.
 		wantErr := errors.New("backfill failed")
 		errSpy := &spyWindowStore{
 			Store: e.store,
-			onWindow: func(_ ports.StoryWindowQuery, call int) (ports.StoryWindow, bool, error) {
-				if call == 3 {
+			onWindow: func(q ports.StoryWindowQuery, _ int) (ports.StoryWindow, bool, error) {
+				if q.BeforeID != 0 {
 					return ports.StoryWindow{}, false, wantErr
 				}
 				return ports.StoryWindow{}, false, nil
@@ -278,7 +278,7 @@ func TestPlanWindowedCutsEdgeCasesAndBackfill(t *testing.T) {
 	})
 }
 
-func TestEnsureRowsFromBoundariesAndResultHistorySync(t *testing.T) {
+func TestWindowedCutBackfillLoadsEarlierMessagesAndSyncsCandidateHistory(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	e := newTestEnv(t)

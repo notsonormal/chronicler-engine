@@ -19,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
@@ -485,7 +486,7 @@ func TestBrowserStorageImageCodecAndValidation(t *testing.T) {
 		{"zero_mime_len", img.Hash, zeroMime, "invalid browser storage image mime length"},
 		{"mime_len_past_end", img.Hash, overMime, "invalid browser storage image mime length"},
 		{"empty_payload", img.Hash, packBrowserImage(world.ImagePNG, nil), "invalid browser storage image mime length"},
-		{"mismatched_mime", img.Hash, packBrowserImage(world.ImageJPEG, minimalValidPNG), "does not match mime type"},
+		{"mismatched_mime", img.Hash, packBrowserImage(world.ImageJPEG, testimages.PNG("mismatched")), "does not match mime type"},
 		{"non_image_payload", img.Hash, packBrowserImage(world.ImagePNG, []byte("not-an-image")), "must be a PNG, JPEG or WebP file"},
 	}
 
@@ -861,7 +862,7 @@ func TestBrowserStorageMinimalEmptyRoundTripAndNormalization(t *testing.T) {
 func TestBrowserStorageCanonicalOrderingAcrossInputPermutations(t *testing.T) {
 	t.Parallel()
 
-	img := storetest.MakeImage(world.ImagePNG, minimalValidPNG)
+	img := storetest.MakeImage(world.ImagePNG, testimages.PNG("canonical"))
 	sortedState := datafiles.BrowserStorageState{
 		Worlds: []world.World{
 			{WorldMeta: world.WorldMeta{Key: "world_a", Name: "World A"}},
@@ -1035,7 +1036,7 @@ func TestBrowserStorageCanonicalOrderingAcrossInputPermutations(t *testing.T) {
 func TestBrowserStorageStateValidationRejectsMalformedInputs(t *testing.T) {
 	t.Parallel()
 
-	validImg := storetest.MakeImage(world.ImagePNG, minimalValidPNG)
+	validImg := storetest.MakeImage(world.ImagePNG, testimages.PNG("state-validation"))
 	validConn := settings.Connection{
 		ID: "c1", Name: "Conn", Provider: settings.ProviderOpenRouter,
 		Model: "openai/gpt-4o-mini", APIKey: "sk-test",

@@ -7,7 +7,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-func TestMergeCallLogsCombinesMessagesAndSkipFlags(t *testing.T) {
+func TestCombiningModelCallRecordsPreservesMessagesAndSkipState(t *testing.T) {
 	t.Parallel()
 	m1 := story.LLMMessage{ID: 1}
 	m2 := story.LLMMessage{ID: 2}
@@ -72,7 +72,7 @@ func TestMergeCallLogsCombinesMessagesAndSkipFlags(t *testing.T) {
 	}
 }
 
-func TestPickSelectsLastOrMatchingMessage(t *testing.T) {
+func TestTargetingStoryMessageSelectsLastWhenUnsetOrMatchingID(t *testing.T) {
 	t.Parallel()
 	s := jobspec.Story{{ID: 10}, {ID: 20}}
 
@@ -90,7 +90,7 @@ func TestPickSelectsLastOrMatchingMessage(t *testing.T) {
 	}
 }
 
-func TestHasChunkDataChecksAllFields(t *testing.T) {
+func TestStagedStoryMemoryIsNonEmptyForEntriesCardChangesOrHistoryCuts(t *testing.T) {
 	t.Parallel()
 	if hasChunkData(jobspec.MemoryChunk{}) {
 		t.Fatal("empty chunk reported data")

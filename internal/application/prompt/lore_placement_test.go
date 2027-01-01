@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
@@ -229,6 +230,27 @@ func TestSteeringMatchesPlacePreCutLoreOnlyForGuideAndImpersonateAction(t *testi
 		{
 			name: "normal narration action does not steer pre-cut lore",
 			edit: func(n *prompt.Narration) {
+				n.Action = "I head toward the vault."
+			},
+			wantCard: false,
+		},
+		{
+			name: "input rewrite with action does not steer pre-cut lore",
+			edit: func(n *prompt.Narration) {
+				n.Rewrite = &prompt.Rewrite{
+					Of:          story.DraftOfInput,
+					CurrentText: "Wait quietly.",
+					Chat:        []story.ChatLine{story.RequestLine("Shorter.")},
+				}
+				n.Action = "I head toward the vault."
+			},
+			wantCard: false,
+		},
+		{
+			name: "options call with action does not steer pre-cut lore",
+			edit: func(n *prompt.Narration) {
+				n.Impersonate = true
+				n.Options = &prompt.Options{Count: 3}
 				n.Action = "I head toward the vault."
 			},
 			wantCard: false,
@@ -494,35 +516,77 @@ func TestExtraPartnerDeltaTokensAccountsForCandidateRelationshipsInMemoryBudget(
 	inspWith := prompt.InspectWithCut(withPartner, budget, resWith)
 	resWithout := prompt.ReserveCut(withoutPartner, budget)
 	inspWithout := prompt.InspectWithCut(withoutPartner, budget, resWithout)
-	if len(inspWith.Built.DroppedMemoryEntries) != 0 {
-		t.Fatalf("expected memory entry to fit under 500 history budget, dropped=%d", len(inspWith.Built.DroppedMemoryEntries))
-	}
-	if inspWith.MemoryUsed != 139 || inspWithout.MemoryUsed != 111 {
-		t.Fatalf("MemoryUsed with=%d without=%d, want 139 and 111 (delta 28)", inspWith.MemoryUsed, inspWithout.MemoryUsed)
+	if len(inspWithout.Built.DroppedMemoryEntries) != 0 || len(inspWith.Built.DroppedMemoryEntries) != 0 {
+		t.Fatalf("expected memory entry to fit under 500 history budget, dropped with=%d without=%d",
+			len(inspWith.Built.DroppedMemoryEntries), len(inspWithout.Built.DroppedMemoryEntries))
 	}
 
-	// Fixed literal budgets around MemorySpace == 139 (exact fit) and 138 (1 token short for withPartner).
-	exactBudget := prompt.Budget{MaxContext: 4096, MaxHistory: 278, MaxOutput: 512}
+	// Derive the expected partner delta from the actual rendered per-kept <LoadedLore> blocks
+	// in Built.Parts, independently of extraPartnerDeltaTokens (inspWith.MemoryUsed).
+	addedBlockRunes := func(parts []prompt.Part) []int {
+		var blocks []int
+		inAdded := false
+		for _, p := range parts {
+			if p.Kind != prompt.PartLoadedCharacter && p.Kind != prompt.PartLoadedLore {
+				continue
+			}
+			if strings.Contains(p.Text, "<LoadedLore>\nAdded to the story here:") {
+				blocks = append(blocks, 0)
+				inAdded = true
+			} else if strings.Contains(p.Text, "<LoadedLore>") {
+				inAdded = false
+			}
+			if inAdded && p.Kind == prompt.PartLoadedCharacter {
+				blocks[len(blocks)-1] += utf8.RuneCountInString(p.Text)
+			}
+			if strings.Contains(p.Text, "</LoadedLore>") {
+				inAdded = false
+			}
+		}
+		return blocks
+	}
+	withRunes := addedBlockRunes(inspWith.Built.Parts)
+	withoutRunes := addedBlockRunes(inspWithout.Built.Parts)
+	if len(withRunes) == 0 || len(withRunes) != len(withoutRunes) {
+		t.Fatalf("unexpected per-kept character card blocks: with=%v without=%v", withRunes, withoutRunes)
+	}
+	expectedDelta := 0
+	for i := range withRunes {
+		expectedDelta += prompt.EstimateTokensFromRunes(withRunes[i] - withoutRunes[i])
+	}
+	if expectedDelta <= 0 {
+		t.Fatalf("expected positive partner delta from rendered cards, got %d", expectedDelta)
+	}
+
+	baseline := inspWithout.MemoryUsed
+	target := baseline + expectedDelta
+	if inspWith.MemoryUsed != target {
+		t.Fatalf("MemoryUsed = %d, want baseline (%d) + expected partner delta (%d) = %d",
+			inspWith.MemoryUsed, baseline, expectedDelta, target)
+	}
+
+	// Derive tight budgets from the baseline plus expected partner delta (MemorySpace == MaxHistory / 2).
+	exactBudget := prompt.Budget{MaxContext: 4096, MaxHistory: target * 2, MaxOutput: 512}
 	exactRes := prompt.ReserveCut(withPartner, exactBudget)
 	exactInsp := prompt.InspectWithCut(withPartner, exactBudget, exactRes)
-	if exactInsp.MemorySpace != 139 || len(exactInsp.Built.DroppedMemoryEntries) != 0 {
-		t.Fatalf("exact boundary: MemorySpace=%d want 139, dropped=%d", exactInsp.MemorySpace, len(exactInsp.Built.DroppedMemoryEntries))
+	if exactInsp.MemorySpace != target || len(exactInsp.Built.DroppedMemoryEntries) != 0 {
+		t.Fatalf("exact boundary: MemorySpace=%d want %d, dropped=%d", exactInsp.MemorySpace, target, len(exactInsp.Built.DroppedMemoryEntries))
 	}
 
-	tightBudget := prompt.Budget{MaxContext: 4096, MaxHistory: 276, MaxOutput: 512}
+	tightBudget := prompt.Budget{MaxContext: 4096, MaxHistory: (target - 1) * 2, MaxOutput: 512}
 	tightRes := prompt.ReserveCut(withPartner, tightBudget)
 	tightInsp := prompt.InspectWithCut(withPartner, tightBudget, tightRes)
-	if tightInsp.MemorySpace != 138 || len(tightInsp.Built.DroppedMemoryEntries) != 1 {
-		t.Fatalf("tight boundary: MemorySpace=%d want 138, dropped=%d want 1", tightInsp.MemorySpace, len(tightInsp.Built.DroppedMemoryEntries))
+	if tightInsp.MemorySpace != target-1 || len(tightInsp.Built.DroppedMemoryEntries) != 1 {
+		t.Fatalf("tight boundary: MemorySpace=%d want %d, dropped=%d want 1", tightInsp.MemorySpace, target-1, len(tightInsp.Built.DroppedMemoryEntries))
 	}
 	if _, err := prompt.AssembleWithCut(withPartner, tightBudget, tightRes); err != nil {
 		t.Fatalf("AssembleWithCut at tight boundary must not overflow: %v", err)
 	}
 
-	// Baseline without the Katryn relationships still fits comfortably in MemorySpace 138.
+	// Baseline without the Katryn relationships still fits comfortably in the tight MemorySpace.
 	tightNoRelRes := prompt.ReserveCut(withoutPartner, tightBudget)
 	tightNoRelInsp := prompt.InspectWithCut(withoutPartner, tightBudget, tightNoRelRes)
 	if len(tightNoRelInsp.Built.DroppedMemoryEntries) != 0 {
-		t.Fatalf("without relationships should fit in MemorySpace=138, dropped=%d", len(tightNoRelInsp.Built.DroppedMemoryEntries))
+		t.Fatalf("without relationships should fit in MemorySpace=%d, dropped=%d", target-1, len(tightNoRelInsp.Built.DroppedMemoryEntries))
 	}
 }

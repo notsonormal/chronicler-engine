@@ -877,52 +877,36 @@ func TestEventsInstantInActionJob(t *testing.T) {
 func TestReadyEventSuccessAndErrors(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	shipped := storetest.DefaultShipped()
-	for i := range shipped.Worlds {
-		if shipped.Worlds[i].Key == "alpha" {
-			shipped.Worlds[i].Triggers = append(shipped.Worlds[i].Triggers, world.Trigger{
-				Key:       "manual_bell",
-				RoomID:    "yard",
-				Narration: &world.TriggerNarration{Name: "Bell", Direction: "{{user}} hears the bell."},
-			})
-		}
-	}
-	clock := storetest.NewClock(storetest.BaseTime())
-	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
-	storetest.WantOK(t, "Open", err)
-	t.Cleanup(func() { _ = st.Close() })
+	rig := newTriggerRig(t, []world.Trigger{{
+		Key:       "manual_bell",
+		RoomID:    "yard",
+		Narration: &world.TriggerNarration{Name: "Bell", Direction: "{{user}} hears the bell."},
+	}})
+	updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
 
-	gs := storetest.SampleGameSettings()
-	gs.Events = story.EventsManual
-	gid, err := st.CreateGame(ctx, story.NewGame{
-		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1", Settings: gs,
-	})
-	storetest.WantOK(t, "CreateGame", err)
-	msgs, err := st.Story(ctx, gid)
+	msgs, err := rig.store.Story(ctx, rig.game)
 	storetest.WantOK(t, "Story", err)
 	msgID := msgs[len(msgs)-1].ID
+	jstore := rig.bridge.Store()
 
-	steps := jobsteps.New(st, func(settings.Connection) (ports.Model, error) { return mock.New(), nil }, clock, func(string) string { return "" }, nil)
-	jstore := steps.Store()
-
-	fired, err := jstore.ReadyEvent(ctx, gid, msgID, "manual_bell")
+	fired, err := jstore.ReadyEvent(ctx, rig.game, msgID, "manual_bell")
 	storetest.WantOK(t, "ReadyEvent", err)
 	if !fired.Manual || fired.TriggerKey != "manual_bell" || fired.Name != "Bell" || !strings.Contains(fired.Text, "hears the bell") {
 		t.Fatalf("ReadyEvent fired = %+v", fired)
 	}
 
 	var inv *jobspec.InvalidError
-	if _, err := jstore.ReadyEvent(ctx, gid, msgID, "unknown_trigger"); !errors.As(err, &inv) {
+	if _, err := jstore.ReadyEvent(ctx, rig.game, msgID, "unknown_trigger"); !errors.As(err, &inv) {
 		t.Fatalf("ReadyEvent(unknown) = %v, want InvalidError", err)
 	}
-	if _, err := jstore.ReadyEvent(ctx, gid, msgID+1, "manual_bell"); !errors.As(err, &inv) {
+	if _, err := jstore.ReadyEvent(ctx, rig.game, msgID+1, "manual_bell"); !errors.As(err, &inv) {
 		t.Fatalf("ReadyEvent(wrong msg) = %v, want InvalidError", err)
 	}
 
 	boom := errors.New("boom")
 	for _, method := range []string{"Game", "World", "Persona", "StoryWindow", "CardChanges", "PlayerChanges"} {
-		faulty := &faultStore{Store: st, failMethod: method, err: boom}
-		if _, err := jobsteps.New(faulty, nil, clock, nil, nil).Store().ReadyEvent(ctx, gid, msgID, "manual_bell"); err == nil {
+		faulty := &faultStore{Store: rig.store, failMethod: method, err: boom}
+		if _, err := jobsteps.New(faulty, nil, fixedClock{}, nil, nil).Store().ReadyEvent(ctx, rig.game, msgID, "manual_bell"); err == nil {
 			t.Fatalf("ReadyEvent(%s err) = nil, want error", method)
 		}
 	}

@@ -18,7 +18,7 @@ func newTestRenderer(t *testing.T) *Renderer {
 	return r
 }
 
-func TestSlugContextID(t *testing.T) {
+func TestContextAssignsUniqueSanitizedItemIDs(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		in   string
@@ -50,7 +50,7 @@ func TestSlugContextID(t *testing.T) {
 	}
 }
 
-func TestFormatTokenCount(t *testing.T) {
+func TestContextShowsTokenCountsWithThousandsSeparators(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		in   int
@@ -72,7 +72,7 @@ func TestFormatTokenCount(t *testing.T) {
 	}
 }
 
-func TestContextEditAction(t *testing.T) {
+func TestContextBuildsEditActionsForPersonaAndCharacterCards(t *testing.T) {
 	t.Parallel()
 	seen := make(map[string]int)
 
@@ -98,7 +98,7 @@ func TestContextEditAction(t *testing.T) {
 	}
 }
 
-func TestBuildContextSlices(t *testing.T) {
+func TestContextSlicesActivateFirstSectionCountChangesAndOmitSentEditActions(t *testing.T) {
 	t.Parallel()
 	seenIDs := make(map[string]int)
 	seenEditIDs := make(map[string]int)
@@ -161,7 +161,7 @@ func TestContextRenderBranches(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			hasOver := strings.Contains(html, "is-memory is-over")
+			hasOver := strings.Contains(html, "is-over")
 			if hasOver != tc.wantOver {
 				t.Errorf("%s: hasOver=%v, want %v", tc.name, hasOver, tc.wantOver)
 			}
@@ -280,7 +280,7 @@ func TestContextSentRenderBranches(t *testing.T) {
 			t.Errorf("missing %q in changed sent output", want)
 		}
 	}
-	if strings.Contains(changedHTML, "context-item-edit-btn") {
+	if strings.Contains(changedHTML, ">Edit</button>") || strings.Contains(changedHTML, `hx-get="/fragment/game/`) {
 		t.Errorf("sent mode must not include edit buttons")
 	}
 }

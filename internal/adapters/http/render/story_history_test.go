@@ -10,7 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-func TestStoryHistoryTicks(t *testing.T) {
+func TestStoryHistoryTimelinePlacesRulerTicksAcrossMessageRange(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		total int
@@ -30,7 +30,7 @@ func TestStoryHistoryTicks(t *testing.T) {
 	}
 }
 
-func TestStoryHistoryTagDotClass(t *testing.T) {
+func TestStoryHistoryAssignsCharacterDotClassesWithinPalette(t *testing.T) {
 	t.Parallel()
 	if got := storyHistoryTagDotClass(0); got != "" {
 		t.Errorf("slot 0 = %q, want empty", got)
@@ -48,7 +48,7 @@ func TestStoryHistoryTagDotClass(t *testing.T) {
 	}
 }
 
-func TestRenderStoryHistoryMemoryWrite(t *testing.T) {
+func TestStoryHistoryFormatsMemoryWritesCutsAndCardChanges(t *testing.T) {
 	t.Parallel()
 	if got := renderStoryHistoryMemoryWrite(nil); got != nil {
 		t.Fatalf("nil input gave %+v, want nil", got)
@@ -120,7 +120,7 @@ func TestRenderStoryHistoryMemoryWrite(t *testing.T) {
 	}
 }
 
-func TestRenderStoryHistoryStateHeader(t *testing.T) {
+func TestStoryHistoryStateHeaderMarksStoryStartAndCharactersPresent(t *testing.T) {
 	t.Parallel()
 	if got := renderStoryHistoryStateHeader(1, nil); got != nil {
 		t.Fatalf("nil header gave %+v, want nil", got)
@@ -142,6 +142,23 @@ func TestRenderStoryHistoryStateHeader(t *testing.T) {
 	if second.StoryStart {
 		t.Errorf("index 2 StoryStart = true, want false")
 	}
+}
+
+func elementSpan(t *testing.T, html, attr, openTag, closeTag string) string {
+	t.Helper()
+	idx := strings.Index(html, attr)
+	if idx < 0 {
+		t.Fatalf("missing element with %s", attr)
+	}
+	start := strings.LastIndex(html[:idx], openTag)
+	if start < 0 {
+		t.Fatalf("missing %s before %s", openTag, attr)
+	}
+	end := strings.Index(html[idx:], closeTag)
+	if end < 0 {
+		t.Fatalf("missing %s after %s", closeTag, attr)
+	}
+	return html[start : idx+end+len(closeTag)]
 }
 
 func TestStoryHistoryRenderBranches(t *testing.T) {
@@ -174,13 +191,23 @@ func TestStoryHistoryRenderBranches(t *testing.T) {
 		}
 		wantPrev := fmt.Sprintf("← Previous %d", views.StoryWindowSize)
 		wantNext := fmt.Sprintf("Next %d →", views.StoryWindowSize)
-		for _, want := range []string{wantPrev, wantNext, `data-jump-page="2"`, `is-narration`} {
+		for _, want := range []string{wantPrev, wantNext} {
 			if !strings.Contains(html, want) {
 				t.Errorf("missing %q", want)
 			}
 		}
-		if strings.Count(html, "is-event") != 1 {
-			t.Errorf("non-event narration should only have legend is-event swatch, got %d", strings.Count(html, "is-event"))
+		ev51 := elementSpan(t, html, `data-jump-index="51"`, "<button", "</button>")
+		for _, want := range []string{`data-jump-page="2"`, `#51`, `Dawn`} {
+			if !strings.Contains(ev51, want) {
+				t.Errorf("event marker 51 missing %q: %s", want, ev51)
+			}
+		}
+		msg1 := elementSpan(t, html, `id="history-msg-1"`, "<article", "</article>")
+		if strings.Contains(msg1, "is-event") {
+			t.Errorf("non-event narration marked as event: %s", msg1)
+		}
+		if !strings.Contains(msg1, "Narration") || !strings.Contains(msg1, "Start.") {
+			t.Errorf("message 1 missing expected content: %s", msg1)
 		}
 	})
 
@@ -209,15 +236,20 @@ func TestStoryHistoryRenderBranches(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{
-			`data-jump-page="1"`,
-			`data-jump-page="2"`,
-			`data-tooltip="#10 · Story memory updated · Card change"`,
-			`data-tooltip="#11 · Story memory updated (&#43;2 entries, #8–#9)"`,
-		} {
-			if !strings.Contains(html, want) {
-				t.Errorf("missing %q", want)
+		mw10 := elementSpan(t, html, `data-jump-memory="10"`, "<button", "</button>")
+		for _, want := range []string{`data-jump-page="1"`, `#10`, `Card change`} {
+			if !strings.Contains(mw10, want) {
+				t.Errorf("memory marker 10 missing %q: %s", want, mw10)
 			}
+		}
+		mw11 := elementSpan(t, html, `data-jump-memory="11"`, "<button", "</button>")
+		for _, want := range []string{`data-jump-page="2"`, `#11`, `2 entries`, `#8–#9`} {
+			if !strings.Contains(mw11, want) {
+				t.Errorf("memory marker 11 missing %q: %s", want, mw11)
+			}
+		}
+		if strings.Contains(mw11, "Card change") {
+			t.Errorf("memory marker 11 unexpectedly mentions Card change: %s", mw11)
 		}
 	})
 
@@ -272,13 +304,38 @@ func TestStoryHistoryRenderBranches(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		band1 := elementSpan(t, html, `data-start="1"`, "<span", "</span>")
+		if !strings.Contains(band1, "Roof") || !strings.Contains(band1, "Upper") {
+			t.Errorf("band 1 missing room/region: %s", band1)
+		}
+		band2 := elementSpan(t, html, `data-start="9"`, "<span", "</span>")
+		if !strings.Contains(band2, "Loft") || strings.Contains(band2, "(") {
+			t.Errorf("band 2 = %s", band2)
+		}
+		ev10 := elementSpan(t, html, `data-jump-index="10"`, "<button", "</button>")
+		for _, want := range []string{`data-jump-page="1"`, `#10`, `Bell`, `Roof`} {
+			if !strings.Contains(ev10, want) {
+				t.Errorf("event marker 10 missing %q: %s", want, ev10)
+			}
+		}
+		ev11 := elementSpan(t, html, `data-jump-index="11"`, "<button", "</button>")
+		for _, want := range []string{`data-jump-page="2"`, `#11`, `Alarm`} {
+			if !strings.Contains(ev11, want) {
+				t.Errorf("event marker 11 missing %q: %s", want, ev11)
+			}
+		}
+		if strings.Contains(ev11, "(") {
+			t.Errorf("event marker 11 without room should omit parens: %s", ev11)
+		}
+		msg1 := elementSpan(t, html, `id="history-msg-1"`, "<article", "</article>")
+		if strings.Contains(msg1, "is-event") {
+			t.Errorf("opening message marked as event: %s", msg1)
+		}
+		msg2 := elementSpan(t, html, `id="history-msg-2"`, "<article", "</article>")
+		if !strings.Contains(msg2, "is-event") || !strings.Contains(msg2, "Bell") {
+			t.Errorf("event message missing event marker or header: %s", msg2)
+		}
 		for _, want := range []string{
-			`data-label="Roof (Upper)"`,
-			`data-label="Loft"`,
-			`data-jump-page="1"`,
-			`data-jump-page="2"`,
-			`data-tooltip="#10 · Bell (Roof)"`,
-			`data-tooltip="#11 · Alarm"`,
 			`<img src="shown.png"`,
 			`Swipe 2 / 2`,
 			`· Story start`,
@@ -290,9 +347,6 @@ func TestStoryHistoryRenderBranches(t *testing.T) {
 			if !strings.Contains(html, want) {
 				t.Errorf("missing %q", want)
 			}
-		}
-		if strings.Count(html, "is-event") != 2 {
-			t.Errorf("expected 2 is-event occurrences (legend + event entry), got %d", strings.Count(html, "is-event"))
 		}
 		if strings.Contains(html, `hidden.png`) {
 			t.Errorf("ShowsImages=false should filter out image markdown: %s", html)

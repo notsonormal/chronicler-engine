@@ -50,7 +50,7 @@ func newLoreScan(n Narration) loreScan {
 	switch {
 	case n.Guide != "":
 		steeringMatches = scanText(n.Guide)
-	case n.Impersonate && n.Action != "":
+	case n.Impersonate && n.Rewrite == nil && n.Options == nil && n.Action != "":
 		steeringMatches = scanText(n.Action)
 	}
 	memoryEntryMatches := make([]map[world.LoadedEntryKey]bool, len(n.MemoryEntries))

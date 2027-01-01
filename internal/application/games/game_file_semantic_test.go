@@ -57,7 +57,7 @@ func TestSemanticEqualHandlesNilContainersTimesAndUnexportedFields(t *testing.T)
 	}
 }
 
-func TestPresetsEqualAndSemanticFloatPtrMapTime(t *testing.T) {
+func TestPresetComparisonIgnoresIdentityAndDetectsParameterDifferences(t *testing.T) {
 	t.Parallel()
 
 	if !semanticEqual(nil, nil) {
@@ -133,7 +133,7 @@ func TestPresetsEqualAndSemanticFloatPtrMapTime(t *testing.T) {
 	}
 }
 
-func TestExportGameFilename(t *testing.T) {
+func TestExportedGameFileUsesSanitizedDisplayNameOrGameFallback(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {

@@ -19,9 +19,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func newHistoryFixture(t *testing.T) fixture {
+func newHistoryFixture(t *testing.T, editShipped ...func(*ports.Shipped)) fixture {
 	t.Helper()
-	f := newFixture(t)
+	f := newFixture(t, editShipped...)
 	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine)
 	return f
 }
@@ -399,25 +399,19 @@ func TestStoryHistoryPaginationBoundariesAndCutTimeline(t *testing.T) {
 	t.Run("room_region_fallbacks_and_event_headers", func(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
-		shipped := storetest.SampleShipped()
-		shipped.Worlds[0].Map.Regions = append(shipped.Worlds[0].Map.Regions, world.Region{
-			ID:    "nameless_reg",
-			Name:  "",
-			Rooms: []world.Room{{ID: "attic", Name: "Attic"}},
+		var regID ident.RegionID
+		var regName string
+		f := newHistoryFixture(t, func(shipped *ports.Shipped) {
+			shipped.Worlds[0].Map.Regions = append(shipped.Worlds[0].Map.Regions, world.Region{
+				ID:    "nameless_reg",
+				Name:  "",
+				Rooms: []world.Room{{ID: "attic", Name: "Attic"}},
+			})
+			regID = shipped.Worlds[0].Map.Regions[0].ID
+			regName = shipped.Worlds[0].Map.Regions[0].Name
 		})
-		store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-		storetest.WantOK(t, "Open", err)
-		id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-		storetest.WantOK(t, "Create", err)
 
-		eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
-			id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
-		}}
-		reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
-
-		regID := shipped.Worlds[0].Map.Regions[0].ID
-		regName := shipped.Worlds[0].Map.Regions[0].Name
-		storetest.WantOK(t, "seed messages", store.Update(ctx, id, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "seed messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(
 				story.NewMessage{
 					Kind: story.MessageEventNarration,
@@ -463,7 +457,7 @@ func TestStoryHistoryPaginationBoundariesAndCutTimeline(t *testing.T) {
 			return e
 		}))
 
-		h, err := reader.StoryHistory(ctx, id, 1)
+		h, err := f.reader.StoryHistory(ctx, f.game, 1)
 		storetest.WantOK(t, "StoryHistory", err)
 		if len(h.Entries) != 5 {
 			t.Fatalf("entries = %d, want 5", len(h.Entries))
@@ -484,26 +478,18 @@ func TestStoryHistoryPaginationBoundariesAndCutTimeline(t *testing.T) {
 	t.Run("merge_multiple_cuts_and_timeline_markers", func(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
-		shipped := storetest.SampleShipped()
-		shipped.Worlds[0].Lorebook.Entries = append(shipped.Worlds[0].Lorebook.Entries, world.LoreEntry{
-			Key:  "known_lore",
-			Name: "Known Lore",
+		f := newHistoryFixture(t, func(shipped *ports.Shipped) {
+			shipped.Worlds[0].Lorebook.Entries = append(shipped.Worlds[0].Lorebook.Entries, world.LoreEntry{
+				Key:  "known_lore",
+				Name: "Known Lore",
+			})
 		})
-		store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-		storetest.WantOK(t, "Open", err)
-		id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-		storetest.WantOK(t, "Create", err)
 
-		eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
-			id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
-		}}
-		reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
-
-		msgs0, err := store.Story(ctx, id)
+		msgs0, err := f.store.Story(ctx, f.game)
 		storetest.WantOK(t, "Story", err)
 		m1 := msgs0[0].ID
 
-		storetest.WantOK(t, "seed cuts, memory, and card change", store.Update(ctx, id, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "seed cuts, memory, and card change", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 			st := story.SwipeState{CurrentRoomID: "roof"}
 			ids, e := tx.SaveText(
 				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "M2", State: st}},
@@ -550,7 +536,7 @@ func TestStoryHistoryPaginationBoundariesAndCutTimeline(t *testing.T) {
 			return e
 		}))
 
-		h, err := reader.StoryHistory(ctx, id, 1)
+		h, err := f.reader.StoryHistory(ctx, f.game, 1)
 		storetest.WantOK(t, "StoryHistory", err)
 
 		cut4 := h.Entries[3].MemoryWrite.HistoryCut
