@@ -167,10 +167,10 @@ func allowedModesFromForm(form url.Values) []world.NarratorMode {
 		return nil
 	}
 	modes := make([]world.NarratorMode, 0, 2)
-	if formBool(form.Get("allowed_mode_novel")) {
+	if ticked(form, "allowed_mode_novel") {
 		modes = append(modes, world.ModeNovel)
 	}
-	if formBool(form.Get("allowed_mode_if")) {
+	if ticked(form, "allowed_mode_if") {
 		modes = append(modes, world.ModeInteractiveFiction)
 	}
 	return modes

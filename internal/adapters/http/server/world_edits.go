@@ -164,9 +164,7 @@ func parseSettingsForm(form url.Values) (world.SettingsEdit, error) {
 		edit.SystemPreset = new(ident.PresetID(strings.TrimSpace(form.Get("system_preset"))))
 	}
 	// The checkbox follows a hidden field that says "false", so the last value counts.
-	if values := form["options_always_on"]; len(values) > 0 {
-		edit.OptionsAlwaysOn = new(formBool(values[len(values)-1]))
-	}
+	edit.OptionsAlwaysOn = checkboxOf(form, "options_always_on")
 	return edit, nil
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -88,8 +87,8 @@ func (s *server) saveTrigger(ctx context.Context, key ident.WorldKey, part strin
 	if form.Has("kind") {
 		return s.Triggers.Switch(ctx, key, trigger, render.TriggerKindOf(form.Get("kind")))
 	}
-	if form.Has("ends") {
-		return s.Triggers.SetEnds(ctx, key, trigger, formBool(form.Get("ends")))
+	if ends := checkboxOf(form, "ends"); ends != nil {
+		return s.Triggers.SetEnds(ctx, key, trigger, *ends)
 	}
 	edit, err := triggerEditOf(form)
 	if err != nil {
@@ -113,10 +112,7 @@ func triggerEditOf(form url.Values) (world.TriggerEdit, error) {
 	if form.Has("objective") {
 		edit.Objective = new(ident.ObjectiveKey(form.Get("objective")))
 	}
-	if form.Has("repeat") {
-		// The form posts "false" and then, for a ticked box, "true".
-		edit.Repeat = new(slices.ContainsFunc(form["repeat"], formBool))
-	}
+	edit.Repeat = checkboxOf(form, "repeat")
 	var err error
 	if edit.After, err = countOf(form, "after"); err != nil {
 		return edit, err

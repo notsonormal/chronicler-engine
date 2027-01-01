@@ -51,3 +51,11 @@ And the player clicks the stale ready-event button
 Then the notice reports the refusal ("The last Message changed, so the event was not started.")
 And the page refreshes the ready-event buttons for the new state
 ```
+
+#### Scenario 4: The box "Ends the Objective" of an Event keeps its tick
+
+```gherkin
+Given the editor of a World shows the page of an Event of an Objective that does not end it
+When the client ticks "Ends the Objective" and reloads the page
+Then the box is still ticked
+```

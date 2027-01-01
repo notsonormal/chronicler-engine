@@ -248,3 +248,20 @@ test("stale ready-event button press shows a refusal notice and updates the butt
   await expect(page.locator("#story-log .log-entry[data-id]").last()).toContainText("A bronze bell tolls at last.");
   await expect(bellBtn).toHaveCount(0);
 });
+
+// [docs/specs/browser_triggers.md] SCENARIO: 4
+test("an Event that the person ticks to end its Objective is still ticked after a reload", needsLayout, async ({ page, launch }) => {
+  await openDashboard(page, await launch());
+  await openWorldEditor(page, "the_pk_girl");
+  const address = "world/the_pk_girl/edit/trigger/helicopter_leaves";
+  await page.evaluate((to) => {
+    window.location.hash = to;
+  }, address);
+  const ends = page.getByRole("checkbox", { name: /^Ends the Objective/ });
+  await expect(ends).not.toBeChecked();
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/events/helicopter_leaves"));
+  await ends.check();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(ends).toBeChecked();
+});

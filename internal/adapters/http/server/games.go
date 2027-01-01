@@ -37,8 +37,9 @@ func writeDialog(w http.ResponseWriter, html string, err error) {
 
 func settingsFieldsFromForm(form url.Values) games.SettingsFields {
 	field := func(name string) *string {
-		if values, ok := form[name]; ok && len(values) > 0 {
-			return &values[0]
+		// The last value is what a checkbox with a hidden "false" says.
+		if values := form[name]; len(values) > 0 {
+			return &values[len(values)-1]
 		}
 		return nil
 	}

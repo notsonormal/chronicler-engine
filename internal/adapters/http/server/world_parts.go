@@ -282,18 +282,10 @@ const (
 )
 
 // boolOf reads a checkbox, whose form sends "false" before it, so the last value counts.
-func boolOf(form url.Values, name string) *bool {
-	values := form[name]
-	if len(values) == 0 {
-		return nil
-	}
-	return new(values[len(values)-1] == "true")
-}
-
 func (s *server) saveRoom(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
 	edit := world.RoomEdit{
 		Name: textOf(form, "name"), Description: textOf(form, "description"), Navigation: textOf(form, "navigation"),
-		Hidden: boolOf(form, "hidden"),
+		Hidden: checkboxOf(form, "hidden"),
 	}
 	if form.Has("region") {
 		edit.Region = new(ident.RegionID(form.Get("region")))
@@ -312,7 +304,7 @@ func (s *server) saveRoom(ctx context.Context, key ident.WorldKey, part string, 
 }
 
 func (s *server) saveRegion(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
-	edit := world.RegionEdit{Name: textOf(form, "name"), Hidden: boolOf(form, "hidden")}
+	edit := world.RegionEdit{Name: textOf(form, "name"), Hidden: checkboxOf(form, "hidden")}
 	if form.Has("travel_room") {
 		edit.TravelRoom = new(ident.RoomID(form.Get("travel_room")))
 	}

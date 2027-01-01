@@ -25,9 +25,11 @@ type pageForm struct {
 	// values are what a browser posts, with the line breaks of a textarea as CRLF.
 	values url.Values
 	// choices are the values that a select, a radio group, a checkbox or an image slot can take.
-	choices   map[string][]string
-	texts     []string
-	numbers   []string
+	choices map[string][]string
+	texts   []string
+	numbers []string
+	// checks are the names of the checkboxes. An unticked box posts nothing of its own.
+	checks    []string
 	multipart bool
 	// adds is a form that adds an entry to a list, and holds no stored value.
 	adds bool
@@ -41,7 +43,7 @@ func (f pageForm) post(t *testing.T, a *harness.App, values url.Values) {
 	}
 	fields := map[string]string{}
 	for name := range values {
-		fields[name] = values.Get(name)
+		fields[name] = last(values[name])
 	}
 	if rec := postMultipart(t, a, f.url, fields); rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Fatalf("POST %s %v = %d %q, want empty 200", f.url, fields, rec.Code, rec.Body)
@@ -101,7 +103,14 @@ func pageForms(page, base string) []pageForm {
 		case token.Data == "input" && name != "":
 			switch inputType, _ := token.Attr("type"); inputType {
 			case "file":
-			case "checkbox", "radio":
+			case "checkbox":
+				offer(name, value)
+				form.checks = append(form.checks, name)
+				// A browser posts the hidden field of the box and then the box.
+				if _, checked := token.Attr("checked"); checked {
+					form.values.Add(name, value)
+				}
+			case "radio":
 				offer(name, value)
 				if _, checked := token.Attr("checked"); checked {
 					form.values.Set(name, value)
@@ -126,6 +135,28 @@ func pageForms(page, base string) []pageForm {
 	return out
 }
 
+func last(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return values[len(values)-1]
+}
+
+// fieldNames gives the names of the fields of a form, also of the boxes that post nothing now.
+func (f pageForm) fieldNames() []string {
+	return slices.Compact(slices.Sorted(slices.Values(append(slices.Collect(maps.Keys(f.values)), f.checks...))))
+}
+
+// ticked gives what a browser posts for the box after a click on it.
+func (f pageForm) ticked(name string) []string {
+	box := f.choices[name][0]
+	values := slices.Clone(f.values[name])
+	if slices.Contains(values, box) {
+		return slices.DeleteFunc(values, func(v string) bool { return v == box })
+	}
+	return append(values, box)
+}
+
 // changeEveryField changes each field of each form that holds a stored value, reads the change back
 // from the page, and puts the stored value back.
 func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []pageForm) {
@@ -143,29 +174,28 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 		if f.adds {
 			continue
 		}
-		for name := range f.values {
-			changed := ""
+		for _, name := range f.fieldNames() {
+			var changed []string
 			switch {
+			case slices.Contains(f.checks, name):
+				changed = f.ticked(name)
 			case slices.Contains(f.numbers, name):
 				n, _ := strconv.Atoi(f.values.Get(name))
-				changed = strconv.Itoa(n + 1)
+				changed = []string{strconv.Itoa(n + 1)}
 			case slices.Contains(f.texts, name):
-				changed = strings.TrimSpace(f.values.Get(name) + " changed")
+				changed = []string{strings.TrimSpace(f.values.Get(name) + " changed")}
 			case len(f.choices[name]) > 0:
 				others := slices.DeleteFunc(slices.Clone(f.choices[name]), func(c string) bool { return c == f.values.Get(name) })
 				if len(others) == 0 {
 					continue
 				}
-				changed = others[0]
+				changed = []string{others[0]}
 			default:
 				// A hidden field says which entry the form edits.
 				continue
 			}
-			values := url.Values{}
-			for other := range f.values {
-				values.Set(other, f.values.Get(other))
-			}
-			values.Set(name, changed)
+			values := url.Values(maps.Clone(f.values))
+			values[name] = changed
 			// A change may also change something else, which the answer then says.
 			if f.multipart {
 				f.post(t, a, values)
@@ -175,7 +205,7 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 			} else if rec.Code != http.StatusOK {
 				t.Fatalf("POST %s %v = %d %q", f.url, values, rec.Code, rec.Body)
 			}
-			if got := read(f.id).Get(name); got != changed {
+			if got := read(f.id)[name]; !slices.Equal(got, changed) {
 				t.Errorf("%s: %s of %s = %q after the change to %q", page, name, f.id, got, changed)
 			}
 			if strings.HasPrefix(name, "exit_") || name == "region" {
@@ -243,7 +273,7 @@ func pageShape(forms []pageForm) string {
 	for _, f := range forms {
 		var fields []string
 		for name := range f.values {
-			switch value := f.values.Get(name); value {
+			switch value := last(f.values[name]); value {
 			case "true", "false":
 				fields = append(fields, name+"="+value)
 			default:
