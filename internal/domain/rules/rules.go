@@ -40,6 +40,9 @@ type Outcome struct {
 	Fired         *story.EventRecord
 	UnknownRegion ident.RegionID
 	UnknownJoin   string
+	// Events are the Events and what only loads, each with its reasons. An event Narration
+	// evaluates none.
+	Events []Evaluated
 }
 
 func Keeping(state story.SwipeState) QuantifierResult {
@@ -92,8 +95,10 @@ func Apply(
 	}
 	heldBackDoneBy := advanceObjectives(&state, done, w, currentMessage, keptHistoryFloor)
 	var fired *story.EventRecord
+	var evaluated []Evaluated
 	if !isEvent {
-		matching := evaluateTriggers(state, w, heldBackDoneBy, events)
+		var matching []world.Trigger
+		matching, evaluated = evaluateTriggers(state, w, heldBackDoneBy, events)
 		fired = applyMatchingTriggers(&state, w, persona, perspective, tense, dueOnStart, matching, currentMessage, keptHistoryFloor)
 		if done := doneByMatched(state, matching, w); len(done) > 0 {
 			advanceObjectives(&state, done, w, currentMessage, keptHistoryFloor)
@@ -111,7 +116,7 @@ func Apply(
 			state.Encounters[id] = e
 		}
 	}
-	return Outcome{State: state, Fired: fired, UnknownRegion: unknownRegion, UnknownJoin: unknownJoin}, nil
+	return Outcome{State: state, Fired: fired, UnknownRegion: unknownRegion, UnknownJoin: unknownJoin, Events: evaluated}, nil
 }
 
 func moveIfNamed(state *story.SwipeState, r QuantifierResult, m world.Map) (unknownRegion ident.RegionID, unknownJoin string) {

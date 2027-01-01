@@ -37,7 +37,7 @@ func TestCanComeTogetherMatchesWhatIsDue(t *testing.T) {
 				state := story.SwipeState{Objectives: story.ObjectiveProgress{
 					"first": {Status: first}, "then": {Status: then}, "beside": {Status: beside},
 				}}
-				due := evaluateTriggers(state, w, nil, story.EventsInstant)
+				due, _ := evaluateTriggers(state, w, nil, story.EventsInstant)
 				for _, a := range due {
 					for _, b := range due {
 						both[[2]ident.TriggerKey{a.Key, b.Key}] = true
