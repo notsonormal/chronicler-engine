@@ -2,6 +2,7 @@ package storesuite
 
 import (
 	"database/sql"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -9,7 +10,9 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -29,6 +32,9 @@ func historyGroup() group {
 			{Name: "an_edit_whose_history_cannot_be_written_is_not_stored", Run: testHistoryWriteFails},
 			{Name: "edits_at_the_same_time_are_all_in_the_history", Run: testHistoryOfEditsAtTheSameTime},
 			{Name: "a_deleted_world_has_no_history", Run: testDeletedWorldHasNoHistory},
+			{Name: "a_new_world_takes_no_history_of_a_shipped_world_that_is_gone", Run: testOrphanHistory},
+			{Name: "a_restore_of_what_the_world_holds_changes_nothing", Run: testRestoreOfTheSame},
+			{Name: "a_damaged_history_row_refuses_edits_and_undo_and_goes_with_its_world", Run: testDamagedHistoryRow},
 		},
 	}
 }
@@ -444,5 +450,102 @@ func testDeletedWorldHasNoHistory(t *testing.T, design storetest.Design) {
 			storetest.WantErr(t, "the history of a deleted World", err, errtext.ErrNotFound)
 			e.reopen(b)
 		}
+	})
+}
+
+func testOrphanHistory(t *testing.T, design storetest.Design) {
+	create := map[string]func(*editing) error{
+		"create": func(e *editing) error {
+			return e.worlds.Create(e.t.Context(), world.WorldMeta{Key: "alpha", Name: "New"})
+		},
+		"import": func(e *editing) error {
+			return e.env.Store.ImportWorld(e.t.Context(), ports.WorldImport{
+				World: world.World{WorldMeta: world.WorldMeta{Key: "alpha", Name: "New"}},
+			})
+		},
+	}
+	for name, add := range create {
+		t.Run(name, func(t *testing.T) {
+			forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
+				if !b.SQLite {
+					return // a restore of the memory store leaves such a history out
+				}
+				ctx := t.Context()
+				e := newEditing(t, env)
+				// Only a card changes, so the World itself stays a shipped one.
+				storetest.WantOK(t, "delete bram", e.characters.Delete(ctx, "alpha", "bram"))
+
+				shipped := storetest.DefaultShipped()
+				shipped.Worlds = shipped.Worlds[1:]
+				shipped.Characters = slices.DeleteFunc(shipped.Characters, func(c world.Character) bool { return c.WorldKey == "alpha" })
+				shipped.Personas = slices.DeleteFunc(shipped.Personas, func(p world.Persona) bool { return p.WorldKey == "alpha" })
+				env.Opts.Shipped = shipped
+				e.reopen(b)
+
+				storetest.WantOK(t, name, add(e))
+				e.wantVersions("a new World", "alpha")
+				storetest.WantErr(t, "Undo in a new World", e.undo("alpha"), errtext.ErrInvalidInput)
+			})
+		})
+	}
+}
+
+func testRestoreOfTheSame(t *testing.T, design storetest.Design) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		e := newEditing(t, env)
+		const key = "alpha"
+		e.describe(key, "one")
+		env.Clock.Advance(2 * time.Hour)
+		storetest.WantOK(t, "Undo", e.undo(key))
+		before := e.history(key)
+		env.Commits.Reset()
+		storetest.WantOK(t, "Restore version 1", e.worlds.Restore(t.Context(), key, 1))
+		storetest.AssertCommits(t, "a restore of what is there", env.Commits, 0)
+		if !reflect.DeepEqual(e.history(key), before) {
+			t.Fatalf("the restore changed the history")
+		}
+		storetest.WantOK(t, "Redo", e.redo(key))
+	})
+}
+
+func testDamagedHistoryRow(t *testing.T, design storetest.Design) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
+		if !b.SQLite {
+			return // the memory store holds no encoded rows
+		}
+		ctx := t.Context()
+		e := newEditing(t, env)
+		const key = "alpha"
+		e.describe(key, "one")
+		held := e.contents()
+		raw, err := sql.Open("sqlite", env.Path)
+		storetest.WantOK(t, "open raw", err)
+		defer func() { _ = raw.Close() }()
+		_, err = raw.ExecContext(ctx, `UPDATE world_history SET patch='{"characters":5}'`)
+		storetest.WantOK(t, "damage the rows", err)
+
+		env.Commits.Reset()
+		edit := env.Store.UpdateWorld(ctx, key, func(c *world.Contents) error {
+			c.World.Description = "two"
+			return nil
+		})
+		for name, err := range map[string]error{"edit": edit, "Undo": e.undo(key)} {
+			var read *ports.ReadError
+			if !errors.As(err, &read) || read.Record != failure.RecordWorld {
+				t.Fatalf("%s: err = %v, want a failed read of the World", name, err)
+			}
+		}
+		storetest.AssertCommits(t, "a refused edit and Undo", env.Commits, 0)
+		got, err := env.Store.World(ctx, key)
+		storetest.WantOK(t, "World", err)
+		if got.Description != held.World.Description {
+			t.Fatalf("the World changed: %q", got.Description)
+		}
+		has, err := env.Store.HasUndo(ctx, key)
+		storetest.WantOK(t, "HasUndo reads no row", err)
+		if !has {
+			t.Fatal("HasUndo = false")
+		}
+		storetest.WantOK(t, "Delete", e.worlds.Delete(ctx, key))
 	})
 }
