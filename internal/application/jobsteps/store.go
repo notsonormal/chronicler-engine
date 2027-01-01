@@ -729,11 +729,10 @@ func reconstructSwipeState(
 	case story.MessageImpersonateInput:
 		dir = sw.ImpersonateDirection
 	case story.MessageEventNarration:
-		rules.MarkEventFired(&swState, sw.EventRecord)
-		if worldSnap != nil && sw.EventRecord != nil {
-			if tr, ok := storyview.TriggerByKey(worldSnap.Triggers, sw.EventRecord.TriggerKey); ok {
-				rules.ApplyEventLoads(&swState, tr, *worldSnap, msgID, keptHistoryFloor)
-			}
+		if worldSnap != nil {
+			rules.ApplyEventNarration(&swState, sw.EventRecord, *worldSnap, sw.Text, msgID, keptHistoryFloor)
+		} else {
+			rules.MarkEventFired(&swState, sw.EventRecord)
 		}
 	case story.MessageOpeningNarration:
 		if worldSnap != nil && sw.StartPremise != "" {
@@ -876,20 +875,9 @@ func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap *wor
 	if err != nil {
 		return err
 	}
-	if worldSnap != nil {
-		w := *worldSnap
-		changed := false
-		if evRecord != nil {
-			if tr, ok := storyview.TriggerByKey(w.Triggers, evRecord.TriggerKey); ok {
-				changed = rules.ApplyEventLoads(&swState, tr, w, eid, resolveCutFloor(cf, eid))
-			}
-		}
-		baseCount := len(swState.LoadedEntries.Characters) + len(swState.LoadedEntries.Lore)
-		swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, eid)
-		if changed || len(swState.LoadedEntries.Characters)+len(swState.LoadedEntries.Lore) > baseCount {
-			if err := t.gtx.SaveSwipeState(eid, swState); err != nil {
-				return err
-			}
+	if worldSnap != nil && rules.ApplyEventNarration(&swState, evRecord, *worldSnap, text, eid, resolveCutFloor(cf, eid)) {
+		if err := t.gtx.SaveSwipeState(eid, swState); err != nil {
+			return err
 		}
 	}
 	return nil
