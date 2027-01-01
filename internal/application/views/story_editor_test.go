@@ -413,13 +413,13 @@ func TestNewObjectiveFormAndStoryEditNotes(t *testing.T) {
 
 	t.Run("added_edited_deleted_notes", func(t *testing.T) {
 		t.Parallel()
-		plainAdded := views.AddedNote(w, "a", world.StoryChanges{})
+		plainAdded := views.AddedNote(w, "a", world.AlsoChanged{})
 		if !strings.Contains(plainAdded, "Alpha") || !strings.Contains(plainAdded, "is added") || strings.Contains(plainAdded, "waits for") {
 			t.Errorf("AddedNote plain = %q", plainAdded)
 		}
-		fullAdded := views.AddedNote(w, "a", world.StoryChanges{
-			Needs:     []ident.ObjectiveKey{"b"},
-			Scenarios: []ident.ScenarioID{"sc_with"},
+		fullAdded := views.AddedNote(w, "a", world.AlsoChanged{
+			Needs:  []ident.ObjectiveKey{"b"},
+			Starts: []ident.ScenarioID{"sc_with"},
 		})
 		for _, part := range []string{"Alpha", "Beta", "waits for it", "Opening", "now starts with"} {
 			if !strings.Contains(fullAdded, part) {
@@ -428,21 +428,21 @@ func TestNewObjectiveFormAndStoryEditNotes(t *testing.T) {
 		}
 
 		noObjs := world.World{WorldMeta: world.WorldMeta{Key: "w", Scenarios: []world.Scenario{{ID: "sc", Name: "Opening"}}}}
-		if got := views.EditedNote(noObjs, world.StoryChanges{Scenarios: []ident.ScenarioID{"sc"}}); got != "" {
+		if got := views.EditedNote(noObjs, world.AlsoChanged{Starts: []ident.ScenarioID{"sc"}}); got != "" {
 			t.Errorf("EditedNote with 0 starting objectives = %q, want empty", got)
 		}
-		edited := views.EditedNote(w, world.StoryChanges{Needs: []ident.ObjectiveKey{"b", "a"}})
+		edited := views.EditedNote(w, world.AlsoChanged{Needs: []ident.ObjectiveKey{"b", "a"}})
 		for _, part := range []string{"Beta", "Alpha", "waits for nothing"} {
 			if !strings.Contains(edited, part) {
 				t.Errorf("EditedNote %q missing %q", edited, part)
 			}
 		}
 
-		plainDel := views.DeletedNote(w, world.Objective{Key: "x", Name: "X"}, world.StoryChanges{})
+		plainDel := views.DeletedNote(w, world.Objective{Key: "x", Name: "X"}, world.AlsoChanged{})
 		if !strings.Contains(plainDel, "X") || !strings.Contains(plainDel, "is deleted") || strings.Contains(plainDel, "and so is") {
 			t.Errorf("DeletedNote plain = %q", plainDel)
 		}
-		trigDel := views.DeletedNote(w, world.Objective{Key: "x", Name: "X"}, world.StoryChanges{
+		trigDel := views.DeletedNote(w, world.Objective{Key: "x", Name: "X"}, world.AlsoChanged{
 			Triggers: []world.Trigger{{Key: "t1", Narration: &world.TriggerNarration{Name: "Boom"}}},
 			Needs:    []ident.ObjectiveKey{"a"},
 		})
