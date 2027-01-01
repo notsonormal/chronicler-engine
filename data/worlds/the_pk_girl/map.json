@@ -485,7 +485,7 @@
                     {
                         "id": "control_room",
                         "name": "R.O.S.A. Complex: Control Room",
-                        "description": "A tiny room with a switchboard occupying much of one of the walls, and a chair beside it. Lights from the switchboard bathe the dark room in a mix of colors; each switch has a pictorial symbol beside it. The exit is west, to the circular corridor. Elsewhere in the complex lie the laboratories, a checkpoint with machine guns, and the repository that holds Octal's map and the PK battery.",
+                        "description": "A tiny room with a switchboard occupying much of one of the walls, and a chair beside it. A fire extinguisher hangs on the wall. Lights from the switchboard bathe the dark room in a mix of colors; each switch has a pictorial symbol beside it. The exit is west, to the circular corridor. Elsewhere in the complex lie the laboratories, a checkpoint with machine guns, and the repository that holds Octal's map and the PK battery.",
                         "exits": {
                             "west": "circular_corridor",
                             "up": "top_of_the_silo"

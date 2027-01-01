@@ -226,22 +226,44 @@
         ]
     },
     {
+        "key": "chadwick_on_guard",
+        "name": "Chadwick on guard",
+        "direction": "Chadwick, left in charge while his leader is away, guards the switchboard in the control room. He stays there, and he attacks {{user}} when {{user}} comes in.",
+        "done_when": "Chadwick has attacked {{user}}, or Laurie's forcefield is down.",
+        "needs": [
+            "the_valley_road"
+        ],
+        "material": []
+    },
+    {
+        "key": "chadwick_beaten",
+        "name": "Chadwick is beaten",
+        "direction": "Chadwick attacks {{user}} in the control room. His glare drives a blinding pain into the skull. Under that glare {{user}} can hardly stand. He is too weak to hit Chadwick or to get past him to the switch, but he can reach the fire extinguisher on the wall. The pain stops when something breaks Chadwick's glare, such as a blast of the extinguisher in his face. That gives {{user}} one free move, and Chadwick is no fighter: a good blow puts him down. If {{user}} wastes that move, the pain comes back, and Chadwick throws the extinguisher behind him, out of reach. If nothing breaks the glare, {{user}} ends up on the floor.",
+        "done_when": "Chadwick is out of the fight: he is knocked out, overpowered, dead, or has given up. Or Laurie's forcefield is down.",
+        "needs": [
+            "chadwick_on_guard"
+        ],
+        "material": [
+            "chadwick",
+            "the_control_room"
+        ]
+    },
+    {
         "key": "the_switch",
         "name": "The switch",
-        "direction": "Until the switch is thrown, Laurie is trapped behind the forcefield, urging {{user}} to hurry and get her out. Only the switch in the control room, next door, drops the barrier. Chadwick, left in charge while his leader is away, waits there in front of the switchboard. Nobody reaches the switch before Chadwick is dealt with.",
+        "direction": "Until the switch is thrown, Laurie is trapped behind the forcefield, urging {{user}} to hurry and get her out. Only the switch in the control room, next door, drops the barrier.",
         "done_when": "The forcefield is down and Laurie is free.",
         "needs": [
             "the_empty_complex"
         ],
         "material": [
-            "the_control_room",
-            "chadwick"
+            "the_control_room"
         ]
     },
     {
         "key": "the_roof",
         "name": "The roof",
-        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. The fight is short. {{user}} can beat him with his fists, once Octal is knocked down or out of knives. Octal fights to the end: when he is losing, he takes off in his helicopter to ram them with it. Laurie stops its tail rotor, he jumps back onto the roof before it crashes, and lies there beaten.",
+        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. He never runs away. While his knives are in the air, nobody gets near him. {{user}} can beat him, with his fists too, once Octal is knocked down or out of knives. Laurie helps with what {{user}} tries.",
         "done_when": "The fight with Octal is over: he is beaten and cannot fight on, or he is dead. Knocked down for a moment does not count.",
         "needs": [
             "the_switch"
