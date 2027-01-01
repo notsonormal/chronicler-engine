@@ -734,3 +734,14 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		t.Fatalf("legacy settings = %+v, want normal/normal", decodedLegacy.Game.Settings)
 	}
 }
+
+func TestABrowserSaveWithoutAHistoryOpens(t *testing.T) {
+	t.Parallel()
+	state, err := datafiles.DecodeBrowserStorageState([]byte(`{"schema_version":1,"has_active":false}`))
+	if err != nil {
+		t.Fatalf("DecodeBrowserStorageState: %v", err)
+	}
+	if len(state.Histories) != 0 {
+		t.Fatalf("histories = %v", state.Histories)
+	}
+}

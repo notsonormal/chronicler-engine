@@ -103,3 +103,12 @@ And the client POST /action and the Game is no longer busy
 Then the Narration call holds the new direction
 And the debug state shows the new Objective waiting
 ```
+
+#### Scenario 8: Undo takes back an edit that was made before a restart
+
+```gherkin
+Given a World with one edited Objective
+When the server restarts and the client POST /worlds/{key}/undo
+Then the response names the Objective
+And the World is as it was before the edit
+```

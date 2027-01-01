@@ -279,6 +279,21 @@ func TestUndoTakesBackTheLastEditOfTheWorld(t *testing.T) {
 	assertRefused(t, a, "/worlds/keep/undo", nil, "The last change was not undone: There is nothing to undo.")
 }
 
+// [docs/specs/story_editor.md] SCENARIO: 8
+func TestUndoTakesBackAnEditThatWasMadeBeforeARestart(t *testing.T) {
+	t.Parallel()
+	a := appWithStory(t, []world.Objective{written("mall", "The mall")})
+	before := keepWorld(t, a)
+	mustPost(t, a, "/worlds/keep/objectives/mall", url.Values{"name": {"The lake"}})
+	a.Restart()
+	if note, _ := mustPost(t, a, "/worlds/keep/undo", nil); note != "Undone: “The mall” is as it was." {
+		t.Errorf("note %q", note)
+	}
+	if got := keepWorld(t, a); !reflect.DeepEqual(got, before) {
+		t.Errorf("after the undo: %+v, want %+v", got, before)
+	}
+}
+
 // [docs/specs/story_editor.md] SCENARIO: 7
 func TestARunningGamePlaysTheEditedStory(t *testing.T) {
 	t.Parallel()
