@@ -69,4 +69,4 @@ When a sealer is configured, SQLite seals non-empty Connection API keys with the
 
 ## Document References
 
-- [Game Flow Reference](game-flow.md) — the initial Game pointer and the lock order.
+- [Game Flow Reference](game-flow.md) — the Initial Game pointer and the lock order.

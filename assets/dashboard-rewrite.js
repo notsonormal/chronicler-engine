@@ -196,7 +196,7 @@ function findEntryWithNewDraft(part, knownDraftIds) {
   for (let i = drafts.length - 1; i >= 0; i -= 1) {
     const id = drafts[i].dataset.draft;
     if (id && !knownDraftIds.has(id)) {
-      return drafts[i].closest(".rewrite-turn");
+      return drafts[i].closest(".rewrite-entry");
     }
   }
   return null;
@@ -302,7 +302,7 @@ function updateRewriteScrollOnLoad(part, before) {
   }
   const pending = part.querySelector(".rewrite-pending");
   if (pending && !hadPending) {
-    const pendingEntry = pending.closest(".rewrite-turn");
+    const pendingEntry = pending.closest(".rewrite-entry");
     if (pendingEntry) scrollPendingEntryIntoView(part, pendingEntry);
   }
 }

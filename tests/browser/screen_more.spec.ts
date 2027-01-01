@@ -172,7 +172,7 @@ test("writing new markup keeps a kept view state and the entry in edit", async (
     document.body.appendChild(host);
     host.innerHTML =
       '<div id="view" data-keep="data-view" data-view="open">View</div>' +
-      '<div id="entry" data-editing>Draft</div>';
+      '<div id="entry" data-editing>Unsaved text</div>';
     (
       window as unknown as { Idiomorph: { morph(target: Element, html: string, opts: unknown): void } }
     ).Idiomorph.morph(
@@ -191,7 +191,7 @@ test("writing new markup keeps a kept view state and the entry in edit", async (
 
   expect(result.view).toBe("open");
   expect(result.entryEditing).toBe(true);
-  expect(result.entryText).toBe("Draft");
+  expect(result.entryText).toBe("Unsaved text");
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 28

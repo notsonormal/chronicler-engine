@@ -28,7 +28,7 @@ The writer receives every World Character card unfiltered by Lorebook mode, the 
 
 The writer only records what happened, so its calls turn reasoning off: reasoning would spend the output token limit that the large Character card prompt leaves.
 
-Updating cards inside the same cut call avoids a second pass over the leaving transcript and keeps each Character's role, scenario, secrets, and relationships consistent with the Memory entries written from that scene. On the final retry attempt, if scene entries validate cleanly and only card changes fail validation, the writer drops the refused card changes and keeps the valid scene entries. Valid memory progression therefore never stalls behind a minor card-edit refusal.
+Updating cards inside the same cut call avoids a second pass over the leaving transcript and keeps each Character's role, scenario, secrets, and relationships consistent with the Memory entries written from that scene. On the final retry attempt, if Memory entries validate cleanly and only card changes fail validation, the writer drops the refused card changes and keeps the valid Memory entries. Valid memory progression therefore never stalls behind a minor card-edit refusal.
 
 The model names only where each scene starts (`from`). The engine computes where each scene ends (`to`), so the entries of one call always cover its Messages in order with no gap and no overlap. A model that misjudges a scene boundary cannot silently drop a Message from Story memory.
 

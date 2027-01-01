@@ -20,7 +20,7 @@ Run `mise install` to install every pinned tool listed in `mise.toml`, or instal
 - **Lightpanda 1.0.10** for most of the browser tests, on x86-64 Linux. The browser tests need Linux. On another CPU, set `CHRONICLER_BROWSER=chromium`.
 - **Python 3** to run repository scripts, slot coordination, browser tests, and diagram checks.
 - **golangci-lint, gitleaks, a JDK and tla2tools** for the gate commands, at the versions in `mise.toml`.
-- **`harper-ls` 3.4.0** (optional) for spell and grammar checking of player Actions.
+- **`harper-ls` 3.4.0** (optional) for Text Check of typed Inputs.
   The release bundles include it. To run from source, put it on `PATH`.
   Text Check is off by default. With Text Check on and no helper, a typed Action is refused with an error.
 

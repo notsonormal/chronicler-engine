@@ -46,7 +46,7 @@ func do(h http.Handler, method string, headers map[string]string) *httptest.Resp
 	return rec
 }
 
-var words = httpkit.Words{Noun: "busy state", Predicate: "was not read"}
+var words = httpkit.Words{Subject: "the busy state", Predicate: "was not read"}
 
 func guarded(a active, ran *int) http.Handler {
 	return httpkit.GameBound(a, words, nil, nil, func(w http.ResponseWriter, _ *http.Request, game ident.GameID) {
@@ -55,7 +55,7 @@ func guarded(a active, ran *int) http.Handler {
 	})
 }
 
-func TestGameBoundRunsForNoNameOrTheActiveGame(t *testing.T) {
+func TestGameBoundRunsForNoNameOrTheInitialGame(t *testing.T) {
 	t.Parallel()
 	ran := 0
 	h := guarded(active{id: 3, ok: true}, &ran)

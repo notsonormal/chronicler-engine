@@ -81,7 +81,7 @@ func TestExportCLI(t *testing.T) {
 	if err := json.Unmarshal([]byte(listOut), &list); err != nil {
 		t.Fatalf("unmarshal list: %v\n%s", err, listOut)
 	}
-	if list.ActiveGameID == nil || *list.ActiveGameID != gameID || len(list.GameIDs) != 1 {
+	if list.InitialGameID == nil || *list.InitialGameID != gameID || len(list.GameIDs) != 1 {
 		t.Fatalf("unexpected GameList: %+v (want active %d)", list, gameID)
 	}
 

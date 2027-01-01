@@ -177,8 +177,8 @@ func toDatafilesState(snap memstore.Snapshot) datafiles.BrowserStorageState {
 		tombs[i] = datafiles.BrowserStorageTombstone{Kind: t.Kind, Scope: t.Scope, ID: t.ID}
 	}
 	return datafiles.BrowserStorageState{
-		HasActive: snap.HasActive,
-		ActiveID:  snap.ActiveID,
+		HasInitial:    snap.HasInitial,
+		InitialGameID: snap.InitialGameID,
 		Seqs: datafiles.BrowserStorageSeqs{
 			Game:       snap.Seqs.Game,
 			Msg:        snap.Seqs.Msg,
@@ -311,8 +311,8 @@ func decodeBrowserStorageSnapshot(
 	}
 
 	return memstore.Snapshot{
-		HasActive: state.HasActive,
-		ActiveID:  state.ActiveID,
+		HasInitial:    state.HasInitial,
+		InitialGameID: state.InitialGameID,
 		Seqs: memstore.SnapshotSeqs{
 			Game:       state.Seqs.Game,
 			Msg:        state.Seqs.Msg,

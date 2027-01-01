@@ -579,13 +579,13 @@ func TestNudgesModesInNarratorPrompt(t *testing.T) {
 		t.Fatalf("narrator calls = %d, want 3", len(narrTexts))
 	}
 	if !strings.Contains(narrTexts[0], "Notice the keyhole.") || !strings.Contains(narrTexts[0], "The clock ticks.") {
-		t.Fatalf("turn 0 with instant missing nudges:\n%s", narrTexts[0])
+		t.Fatalf("narration 0 with instant missing nudges:\n%s", narrTexts[0])
 	}
 	if strings.Contains(narrTexts[1], "Notice the keyhole.") || strings.Contains(narrTexts[1], "The clock ticks.") {
-		t.Fatalf("turn 1 showed one-shot or off-cadence repeating nudge:\n%s", narrTexts[1])
+		t.Fatalf("narration 1 showed one-shot or off-cadence repeating nudge:\n%s", narrTexts[1])
 	}
 	if strings.Contains(narrTexts[2], "Notice the keyhole.") || !strings.Contains(narrTexts[2], "The clock ticks.") {
-		t.Fatalf("turn 2 did not repeat n_rep on every=2:\n%s", narrTexts[2])
+		t.Fatalf("narration 2 did not repeat n_rep on every=2:\n%s", narrTexts[2])
 	}
 }
 

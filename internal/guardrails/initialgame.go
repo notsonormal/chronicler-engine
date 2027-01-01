@@ -8,37 +8,37 @@ import (
 	"strings"
 )
 
-const activeGameSQLTarget = "sql.active_game"
+const initialGameSQLTarget = "sql.active_game"
 
 // When Type is empty, Method names a package-level function.
-type ActiveReadRule struct {
+type InitialGameReadRule struct {
 	Name   string
 	Pkg    string
 	Type   string
 	Method string
 }
 
-type ActiveReadPlace struct {
+type InitialGameReadPlace struct {
 	Target   string
 	File     string
 	Function string
 }
 
-var activeGameRules = []ActiveReadRule{
-	{Name: "ports.Store.ActiveGame", Pkg: "internal/application/ports", Type: "Store", Method: "ActiveGame"},
-	{Name: "ports.InitialGame", Pkg: "internal/application/ports", Method: "InitialGame"},
+var initialGameRules = []InitialGameReadRule{
+	{Name: "ports.Store.InitialGame", Pkg: "internal/application/ports", Type: "Store", Method: "InitialGame"},
+	{Name: "ports.ResolveInitialGame", Pkg: "internal/application/ports", Method: "ResolveInitialGame"},
 	{Name: "jobspec.Store.Initial", Pkg: "internal/application/jobspec", Type: "Store", Method: "Initial"},
 	{Name: "jobs.Engine.initialGame", Pkg: "internal/application/jobs", Type: "Engine", Method: "initialGame"},
 	{Name: "httpkit.GameLookup.Initial", Pkg: "internal/adapters/http/httpkit", Type: "GameLookup", Method: "Initial"},
 	{Name: "httpkit.ResolveGame", Pkg: "internal/adapters/http/httpkit", Method: "ResolveGame"},
 }
 
-var activeGamePlaces = []ActiveReadPlace{
-	{Target: "ports.Store.ActiveGame", File: "internal/application/ports/store.go", Function: "InitialGame"},
-	{Target: "ports.Store.ActiveGame", File: "internal/application/games/games.go", Function: "activeGame"},
-	{Target: "ports.Store.ActiveGame", File: "internal/bootstrap/export.go", Function: "Export"},
-	{Target: "ports.InitialGame", File: "internal/application/games/games.go", Function: "Initial"},
-	{Target: "ports.InitialGame", File: "internal/application/jobsteps/store.go", Function: "Initial"},
+var initialGamePlaces = []InitialGameReadPlace{
+	{Target: "ports.Store.InitialGame", File: "internal/application/ports/store.go", Function: "ResolveInitialGame"},
+	{Target: "ports.Store.InitialGame", File: "internal/application/games/games.go", Function: "initialGame"},
+	{Target: "ports.Store.InitialGame", File: "internal/bootstrap/export.go", Function: "Export"},
+	{Target: "ports.ResolveInitialGame", File: "internal/application/games/games.go", Function: "Initial"},
+	{Target: "ports.ResolveInitialGame", File: "internal/application/jobsteps/store.go", Function: "Initial"},
 	{Target: "jobspec.Store.Initial", File: "internal/application/jobs/requests.go", Function: "initialGame"},
 	// jobspec.Store also satisfies httpkit.GameLookup, so each of the two reads matches both rules.
 	{Target: "httpkit.GameLookup.Initial", File: "internal/application/jobs/requests.go", Function: "initialGame"},
@@ -48,27 +48,27 @@ var activeGamePlaces = []ActiveReadPlace{
 	{Target: "httpkit.ResolveGame", File: "internal/adapters/http/httpkit/httpkit.go", Function: "GameBound"},
 	{Target: "httpkit.ResolveGame", File: "internal/adapters/http/server/server.go", Function: "screen"},
 	{Target: "httpkit.ResolveGame", File: "internal/adapters/http/server/games.go", Function: "newGameForm"},
-	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/sql.go"},
-	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "activeID"},
-	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "setActive"},
-	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "ResetGame"},
-	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "DeleteGame"},
+	{Target: initialGameSQLTarget, File: "internal/adapters/storage/sqlite/sql.go"},
+	{Target: initialGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "initialID"},
+	{Target: initialGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "setInitial"},
+	{Target: initialGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "ResetGame"},
+	{Target: initialGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "DeleteGame"},
 }
 
-func ActiveGameProblems(root string) ([]string, error) {
-	return CheckActiveGame(root, activeGameRules, activeGamePlaces)
+func InitialGameProblems(root string) ([]string, error) {
+	return CheckInitialGame(root, initialGameRules, initialGamePlaces)
 }
 
-func CheckActiveGame(root string, rules []ActiveReadRule, places []ActiveReadPlace) ([]string, error) {
+func CheckInitialGame(root string, rules []InitialGameReadRule, places []InitialGameReadPlace) ([]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {
 		return nil, err
 	}
-	problems := p.activeGameProblems(rules, places)
+	problems := p.initialGameProblems(rules, places)
 	return problems, nil
 }
 
-func (p *product) activeGameProblems(rules []ActiveReadRule, places []ActiveReadPlace) []string {
+func (p *product) initialGameProblems(rules []InitialGameReadRule, places []InitialGameReadPlace) []string {
 	symbolRules := make([]symbolRule, len(rules))
 	for i, r := range rules {
 		symbolRules[i] = symbolRule{name: r.Name, pkg: r.Pkg, typ: r.Type, method: r.Method}
@@ -78,17 +78,17 @@ func (p *product) activeGameProblems(rules []ActiveReadRule, places []ActiveRead
 		allowed[i] = allowedPlace{target: pl.Target, file: pl.File, function: pl.Function}
 	}
 	return p.checkSymbolRules(symbolCheckConfig{
-		guardrailName: "active-Game",
+		guardrailName: "initial-Game",
 		rules:         symbolRules,
 		places:        allowed,
 		forbiddenMsg: func(rel, fnName string, line int, target string) string {
-			return fmt.Sprintf("%s:%d (%s): forbidden read of stored active Game via %s", rel, line, fnNameOrTop(fnName), target)
+			return fmt.Sprintf("%s:%d (%s): forbidden read of stored Initial Game via %s", rel, line, fnNameOrTop(fnName), target)
 		},
-		extraNodeCheck: checkActiveGameSQLLiteral,
+		extraNodeCheck: checkInitialGameSQLLiteral,
 	})
 }
 
-func checkActiveGameSQLLiteral(p *product, rel, fnName string, n ast.Node, allow func(string) bool, problems *[]string) {
+func checkInitialGameSQLLiteral(p *product, rel, fnName string, n ast.Node, allow func(string) bool, problems *[]string) {
 	lit, ok := n.(*ast.BasicLit)
 	if !ok || lit.Kind != token.STRING {
 		return
@@ -97,7 +97,7 @@ func checkActiveGameSQLLiteral(p *product, rel, fnName string, n ast.Node, allow
 	if err != nil || !strings.Contains(text, "active_game") {
 		return
 	}
-	if allow(activeGameSQLTarget) {
+	if allow(initialGameSQLTarget) {
 		return
 	}
 	pos := p.fset.Position(lit.Pos())

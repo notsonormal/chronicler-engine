@@ -164,7 +164,7 @@ var (
 	separator         = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
 
-// Quantifier outputs can name the same Room by id, plain name, or variant spelling across turns.
+// Quantifier outputs can name the same Room by id, plain name, or variant spelling across Messages.
 func nameKey(name string) string {
 	joined := joinedIntoTheWord.ReplaceAllString(strings.ToLower(name), "")
 	var words []string

@@ -62,7 +62,7 @@ type gameCardFieldData struct {
 	PartnerLabel        string
 	IsNewRelationship   bool
 	EffectiveText       string
-	DraftText           string
+	UnsavedText         string
 	StartingText        string
 	WorldText           string
 	LastEditor          story.CardFieldEditor
@@ -129,7 +129,7 @@ func (r *Renderer) GameCharacterCard(v views.GameCharacterCard) (string, error) 
 	}
 
 	rels := make([]gameCardFieldData, 0, len(v.Relationships))
-	draftRels := make([]views.GameRelationshipDraftItem, 0, len(v.Relationships))
+	unsavedRels := make([]views.GameRelationshipUnsavedItem, 0, len(v.Relationships))
 	for _, rv := range v.Relationships {
 		fd, err := buildGameCardFieldData(v.TargetKind, v.TargetID, rv, gameCardFieldSpec{})
 		if err != nil {
@@ -141,15 +141,15 @@ func (r *Renderer) GameCharacterCard(v views.GameCharacterCard) (string, error) 
 			w := rv.WorldText
 			worldPtr = &w
 		}
-		draftRels = append(draftRels, views.GameRelationshipDraftItem{
+		unsavedRels = append(unsavedRels, views.GameRelationshipUnsavedItem{
 			PartnerKind:       rv.PartnerKind,
 			PartnerID:         rv.PartnerID,
 			StartingText:      rv.StartingText,
 			StartingWorldText: worldPtr,
-			NewText:           rv.DraftText,
+			NewText:           rv.UnsavedText,
 		})
 	}
-	rawRels, err := json.Marshal(draftRels)
+	rawRels, err := json.Marshal(unsavedRels)
 	if err != nil {
 		return "", err
 	}
@@ -290,7 +290,7 @@ func buildGameCardFieldData(
 		PartnerLabel:        partnerLabel,
 		IsNewRelationship:   fv.IsNewRelationship,
 		EffectiveText:       fv.EffectiveText,
-		DraftText:           fv.DraftText,
+		UnsavedText:         fv.UnsavedText,
 		StartingText:        fv.StartingText,
 		WorldText:           fv.WorldText,
 		LastEditor:          fv.LastEditor,

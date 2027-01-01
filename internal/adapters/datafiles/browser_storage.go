@@ -50,18 +50,18 @@ type BrowserStorageChatKey struct {
 }
 
 type BrowserStorageState struct {
-	HasActive   bool
-	ActiveID    ident.GameID
-	Seqs        BrowserStorageSeqs
-	HasSettings bool
-	Settings    settings.Settings
-	Worlds      []world.World
-	Characters  []world.Character
-	Personas    []world.Persona
-	Presets     []preset.Preset
-	Tombstones  []BrowserStorageTombstone
-	ImageHashes []string
-	Histories   map[ident.WorldKey]world.History
+	HasInitial    bool
+	InitialGameID ident.GameID
+	Seqs          BrowserStorageSeqs
+	HasSettings   bool
+	Settings      settings.Settings
+	Worlds        []world.World
+	Characters    []world.Character
+	Personas      []world.Persona
+	Presets       []preset.Preset
+	Tombstones    []BrowserStorageTombstone
+	ImageHashes   []string
+	Histories     map[ident.WorldKey]world.History
 }
 
 type BrowserStorageGame struct {
@@ -86,8 +86,8 @@ type browserStorageSchemaEnvelope struct {
 
 type browserStorageStateDTO struct {
 	SchemaVersion int                       `json:"schema_version"`
-	HasActive     bool                      `json:"has_active"`
-	ActiveGameID  ident.GameID              `json:"active_game_id,omitempty"`
+	HasInitial    bool                      `json:"has_active"`
+	InitialGameID ident.GameID              `json:"active_game_id,omitempty"`
 	Seqs          BrowserStorageSeqs        `json:"seqs"`
 	HasSettings   bool                      `json:"has_settings"`
 	Settings      *settings.Settings        `json:"settings,omitempty"`
@@ -220,8 +220,8 @@ type browserStoragePlayerChangDTO struct {
 func EncodeBrowserStorageState(state BrowserStorageState) (EncodedBrowserStorage, error) {
 	dto := browserStorageStateDTO{
 		SchemaVersion: BrowserStorageSchemaVersion,
-		HasActive:     state.HasActive,
-		ActiveGameID:  state.ActiveID,
+		HasInitial:    state.HasInitial,
+		InitialGameID: state.InitialGameID,
 		Seqs:          state.Seqs,
 		HasSettings:   state.HasSettings,
 		ImageHashes:   slices.Clone(state.ImageHashes),
@@ -324,10 +324,10 @@ func DecodeBrowserStorageState(raw []byte, maxHistoryBytes int64) (BrowserStorag
 	if err := decodeStrictJSON(migrated, &dto); err != nil {
 		return BrowserStorageState{}, invalidSave("invalid browser storage state: %v", err)
 	}
-	if dto.HasActive && dto.ActiveGameID <= 0 {
+	if dto.HasInitial && dto.InitialGameID <= 0 {
 		return BrowserStorageState{}, invalidSave("active game id must be positive when has_active is true")
 	}
-	if !dto.HasActive && dto.ActiveGameID != 0 {
+	if !dto.HasInitial && dto.InitialGameID != 0 {
 		return BrowserStorageState{}, invalidSave("active game id must be zero when has_active is false")
 	}
 	if dto.Seqs.Game < 0 || dto.Seqs.Msg < 0 || dto.Seqs.Req < 0 || dto.Seqs.Draft < 0 ||
@@ -336,11 +336,11 @@ func DecodeBrowserStorageState(raw []byte, maxHistoryBytes int64) (BrowserStorag
 	}
 
 	out := BrowserStorageState{
-		HasActive:   dto.HasActive,
-		ActiveID:    dto.ActiveGameID,
-		Seqs:        dto.Seqs,
-		HasSettings: dto.HasSettings,
-		ImageHashes: slices.Clone(dto.ImageHashes),
+		HasInitial:    dto.HasInitial,
+		InitialGameID: dto.InitialGameID,
+		Seqs:          dto.Seqs,
+		HasSettings:   dto.HasSettings,
+		ImageHashes:   slices.Clone(dto.ImageHashes),
 	}
 	histories, err := decodeHistories(dto.History, maxHistoryBytes)
 	if err != nil {

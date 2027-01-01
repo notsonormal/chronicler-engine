@@ -23,7 +23,7 @@ func gamesGroup() group {
 	return group{
 		Name: "games",
 		Scenarios: []scenario{
-			{Name: "active_game_unset_and_missing", Run: testActiveGame},
+			{Name: "initial_game_unset_and_missing", Run: testInitialGame},
 			{Name: "create_game_scenarios_and_validation", Run: testCreateGame},
 			{Name: "game_settings_round_trip_create_update_reset", Run: testGameSettingsRoundTrip},
 			{Name: "new_game_starts_with_named_entries_loaded", Run: testNewGameLoadsNamedEntries},
@@ -34,24 +34,24 @@ func gamesGroup() group {
 	}
 }
 
-func testActiveGame(t *testing.T, design storetest.Design) {
+func testInitialGame(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
-		id, ok, err := env.Store.ActiveGame(ctx)
-		storetest.WantOK(t, "ActiveGame unset", err)
+		id, ok, err := env.Store.InitialGame(ctx)
+		storetest.WantOK(t, "InitialGame unset", err)
 		if ok || id != 0 {
-			t.Fatalf("ActiveGame = (%d, %v), want (0, false)", id, ok)
+			t.Fatalf("InitialGame = (%d, %v), want (0, false)", id, ok)
 		}
-		storetest.WantErr(t, "SetActiveGame missing", env.Store.SetActiveGame(ctx, 42), errtext.ErrNotFound)
+		storetest.WantErr(t, "SetInitialGame missing", env.Store.SetInitialGame(ctx, 42), errtext.ErrNotFound)
 
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "One", Settings: storetest.SampleGameSettings(),
 		})
 		storetest.WantOK(t, "CreateGame", err)
-		id, ok, err = env.Store.ActiveGame(ctx)
-		storetest.WantOK(t, "ActiveGame set", err)
+		id, ok, err = env.Store.InitialGame(ctx)
+		storetest.WantOK(t, "InitialGame set", err)
 		if !ok || id != gid {
-			t.Fatalf("ActiveGame = (%d, %v), want (%d, true)", id, ok, gid)
+			t.Fatalf("InitialGame = (%d, %v), want (%d, true)", id, ok, gid)
 		}
 	})
 }
@@ -337,7 +337,7 @@ func testResetGame(t *testing.T, design storetest.Design) {
 		_ = otherID
 
 		storetest.WantOK(t, "populate old", env.Store.Update(ctx, oldID, func(tx ports.GameTx) error {
-			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "turn 1"}})
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "message 1"}})
 			if e != nil {
 				return e
 			}
@@ -386,17 +386,17 @@ func testResetGame(t *testing.T, design storetest.Design) {
 		if ng.Name != "new-name" || ng.DisplayName != "Keep Me" || !ng.Settings.AllowRoomChange || ng.Settings.Presets.System != "sys-default" {
 			t.Fatalf("new game = %+v", ng)
 		}
-		active, ok, err := env.Store.ActiveGame(ctx)
-		storetest.WantOK(t, "ActiveGame after non-active reset", err)
-		if !ok || active != otherID {
-			t.Fatalf("active after non-active reset = (%d,%v), want (%d,true)", active, ok, otherID)
+		initial, ok, err := env.Store.InitialGame(ctx)
+		storetest.WantOK(t, "InitialGame after reset of another Game", err)
+		if !ok || initial != otherID {
+			t.Fatalf("initial after reset of another Game = (%d,%v), want (%d,true)", initial, ok, otherID)
 		}
-		resetActiveID, err := env.Store.ResetGame(ctx, otherID, "active-reset")
-		storetest.WantOK(t, "ResetGame active", err)
-		active, ok, err = env.Store.ActiveGame(ctx)
-		storetest.WantOK(t, "ActiveGame after active reset", err)
-		if !ok || active != resetActiveID {
-			t.Fatalf("active after active reset = (%d,%v), want (%d,true)", active, ok, resetActiveID)
+		resetInitialID, err := env.Store.ResetGame(ctx, otherID, "initial-reset")
+		storetest.WantOK(t, "ResetGame initial", err)
+		initial, ok, err = env.Store.InitialGame(ctx)
+		storetest.WantOK(t, "InitialGame after reset of Initial Game", err)
+		if !ok || initial != resetInitialID {
+			t.Fatalf("initial after reset of Initial Game = (%d,%v), want (%d,true)", initial, ok, resetInitialID)
 		}
 		story, err := env.Store.Story(ctx, newID)
 		storetest.WantOK(t, "Story new", err)
@@ -455,9 +455,9 @@ func testDeleteGame(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "DeleteGame g1", env.Store.DeleteGame(ctx, g1))
 		storetest.AssertCommits(t, "DeleteGame g1", env.Commits, 1)
 
-		storetest.WantOK(t, "DeleteGame active g2", env.Store.DeleteGame(ctx, g2))
-		if _, ok, err := env.Store.ActiveGame(ctx); err != nil || ok {
-			t.Fatalf("ActiveGame after deleting active = (%v, %v)", ok, err)
+		storetest.WantOK(t, "DeleteGame initial g2", env.Store.DeleteGame(ctx, g2))
+		if _, ok, err := env.Store.InitialGame(ctx); err != nil || ok {
+			t.Fatalf("InitialGame after deleting Initial Game = (%v, %v)", ok, err)
 		}
 		g3, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g3", DisplayName: "G3", Settings: gs})
 		storetest.WantOK(t, "g3", err)

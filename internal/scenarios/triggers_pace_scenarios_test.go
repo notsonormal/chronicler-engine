@@ -71,10 +71,10 @@ func TestNudgesAndEventsModesControlPromptsAndFiring(t *testing.T) {
 	b := harness.New(t, harness.WithSeed(paceSeed(triggers)))
 	setGamePace(t, b, story.NudgesInstant, story.EventsInstant)
 	b.Model.Queue("narration",
-		mock.Reply{Text: "Turn 1 main."},
+		mock.Reply{Text: "Message 1 main."},
 		mock.Reply{Text: "The bell rings right away."},
-		mock.Reply{Text: "Turn 2 main."},
-		mock.Reply{Text: "Turn 3 main."},
+		mock.Reply{Text: "Message 2 main."},
+		mock.Reply{Text: "Message 3 main."},
 	).Queue("quantifier",
 		harness.QuantifierResult("", "", "ann"),
 		harness.QuantifierResult("", "", "ann"),
@@ -91,13 +91,13 @@ func TestNudgesAndEventsModesControlPromptsAndFiring(t *testing.T) {
 	}
 	prompts := b.RequestTexts("narration")
 	if !strings.Contains(prompts[0], "Notice the keyhole.") || !strings.Contains(prompts[0], "The clock ticks.") {
-		t.Fatalf("Turn 1 with Nudges=instant missing nudges:\n%s", prompts[0])
+		t.Fatalf("Narration 1 with Nudges=instant missing nudges:\n%s", prompts[0])
 	}
 	if strings.Contains(prompts[2], "Notice the keyhole.") || strings.Contains(prompts[2], "The clock ticks.") {
-		t.Fatalf("Turn 2 showed one-shot or off-cadence repeating nudge:\n%s", prompts[2])
+		t.Fatalf("Narration 2 showed one-shot or off-cadence repeating nudge:\n%s", prompts[2])
 	}
 	if strings.Contains(prompts[3], "Notice the keyhole.") || !strings.Contains(prompts[3], "The clock ticks.") {
-		t.Fatalf("Turn 3 did not repeat n_rep on every=2:\n%s", prompts[3])
+		t.Fatalf("Narration 3 did not repeat n_rep on every=2:\n%s", prompts[3])
 	}
 }
 

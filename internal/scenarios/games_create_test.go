@@ -14,7 +14,7 @@ import (
 )
 
 // [docs/specs/games.md] SCENARIO: 1
-func TestACreateWithAWorldAndAPersonaAnswersNothingAndMakesTheNewGameActive(t *testing.T) {
+func TestACreateWithAWorldAndAPersonaAnswersNothingAndMakesTheNewGameTheInitialGame(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	before := a.Game
@@ -22,9 +22,9 @@ func TestACreateWithAWorldAndAPersonaAnswersNothingAndMakesTheNewGameActive(t *t
 	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get("HX-Refresh") != "" || rec.Header().Get("X-Revision") == "" {
 		t.Fatalf("%d %q %v", rec.Code, rec.Body, rec.Header())
 	}
-	id := activeGame(t, a)
+	id := initialGame(t, a)
 	if id == before {
-		t.Fatal("the old Game is still active")
+		t.Fatal("the old Game is still the Initial Game")
 	}
 	entries := storyEntriesOf(t, a, id)
 	if len(entries) != 1 || entries[0].LogType != "narration" || entries[0].Text != "You stand on the roof." {
@@ -34,7 +34,7 @@ func TestACreateWithAWorldAndAPersonaAnswersNothingAndMakesTheNewGameActive(t *t
 		t.Fatal(log)
 	}
 	if rec := a.Get("/screen?parts=header"); rec.Header().Get("X-Game") != id.String() {
-		t.Fatalf("X-Game %q, active %s", rec.Header().Get("X-Game"), id)
+		t.Fatalf("X-Game %q, initial %s", rec.Header().Get("X-Game"), id)
 	}
 }
 
@@ -78,7 +78,7 @@ func TestACreateWithABlankDisplayNameGetsTheNameGeneratedFromTheStableName(t *te
 	if rec := a.Post("/games", form); rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	id := activeGame(t, a)
+	id := initialGame(t, a)
 	gf := exportGameFile(t, a, id)
 	if gf.Game.Name != "The Tower_2026-05-17_2" || gf.Game.DisplayName != story.DefaultDisplayName(gf.Game.Name) ||
 		gf.Game.DisplayName != "The Tower — 17 May 2026 (2)" {
@@ -128,8 +128,8 @@ func TestACreateWithIncompleteSettingsOrARejectedValueAnswers400AndMakesNoGame(t
 			t.Errorf("%s: %d %s", tc.name, rec.Code, rec.Body)
 		}
 	}
-	if id := activeGame(t, a); id != a.Game {
-		t.Errorf("the active Game changed to %s", id)
+	if id := initialGame(t, a); id != a.Game {
+		t.Errorf("the Initial Game changed to %s", id)
 	}
 	if len(a.GameNames()) != 1 {
 		t.Errorf("a Game was made: %v", a.GameNames())
@@ -144,8 +144,8 @@ func TestAnEmptyCreateFormAnswers400AndMakesNoGame(t *testing.T) {
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "The Game settings are incomplete") {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if id := activeGame(t, a); id != a.Game || len(a.GameNames()) != 1 {
-		t.Fatalf("active %s, Games %v", id, a.GameNames())
+	if id := initialGame(t, a); id != a.Game || len(a.GameNames()) != 1 {
+		t.Fatalf("initial %s, Games %v", id, a.GameNames())
 	}
 }
 
@@ -168,7 +168,7 @@ func TestANewGameOpensOnTheFirstScenarioWhenTheWorldNamesNoDefault(t *testing.T)
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	entries := storyEntriesOf(t, a, activeGame(t, a))
+	entries := storyEntriesOf(t, a, initialGame(t, a))
 	if len(entries) != 1 || entries[0].SwipeCount != 2 || entries[0].ActiveSwipeIndex != 0 || entries[0].Text != "First opening for Julian." {
 		t.Fatalf("%+v", entries)
 	}
@@ -182,7 +182,7 @@ func TestANewGameOpensOnTheWorldsDefaultScenarioWithOneSwipeForEachScenario(t *t
 	if rec := a.Post("/games", harness.CreateForm(t, a, "duo", "julian")); rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	entries := storyEntriesOf(t, a, activeGame(t, a))
+	entries := storyEntriesOf(t, a, initialGame(t, a))
 	if len(entries) != 1 || entries[0].SwipeCount != 2 || entries[0].ActiveSwipeIndex != 1 || entries[0].Text != "Second opening for Julian." {
 		t.Fatalf("%+v", entries)
 	}
@@ -201,14 +201,14 @@ func TestAPersonaOfAnotherWorldIsRefusedWhileAFreePersonaPlaysInAnyWorld(t *test
 	if rec.Code != 400 || !strings.Contains(body, "Ada") || !strings.Contains(body, "cannot play in 'World B'") {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
-	if id := activeGame(t, a); id != before {
-		t.Fatalf("the active Game changed to %s", id)
+	if id := initialGame(t, a); id != before {
+		t.Fatalf("the Initial Game changed to %s", id)
 	}
 	games := len(a.GameNames())
 	if rec := a.Post("/games", harness.CreateForm(t, a, "b", "pf")); rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	id := activeGame(t, a)
+	id := initialGame(t, a)
 	settingsForm, found, err := a.Reader.GameSettingsForm(context.Background(), id)
 	if err != nil || !found {
 		t.Fatalf("GameSettingsForm = (%v, %v)", found, err)
@@ -245,7 +245,7 @@ func TestScenarioStartPremiseRendersForModelsAndStaysOutOfStoryLog(t *testing.T)
 	if rec := a.Post("/games", harness.CreateForm(t, a, "prem", "julian")); rec.Code != 200 {
 		t.Fatalf("POST /games: %d %s", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 	storyLog := a.Screen("story-log")
 	if !strings.Contains(storyLog, "You enter the quiet hall.") || strings.Contains(storyLog, "already knows about the vault") || strings.Contains(storyLog, "<StartPremise>") {
 		t.Fatalf("story-log leaked StartPremise:\n%s", storyLog)

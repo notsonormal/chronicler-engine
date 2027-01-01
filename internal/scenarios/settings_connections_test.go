@@ -1184,7 +1184,7 @@ func TestZeroConnectionSettingsPanelAsksForOneAndHidesRoleSelects(t *testing.T) 
 }
 
 // [docs/specs/settings.md] SCENARIO: 66
-func TestFirstConnectionFillsRoleSlotsAndATurnRuns(t *testing.T) {
+func TestFirstConnectionFillsRoleSlotsAndAJobRuns(t *testing.T) {
 	t.Parallel()
 	a := appWithSettings(t, zeroConnectionSettings())
 	postExpectEmpty200(t, a, "/connections/add", connForm("First", "mock", "mock-1"))
@@ -1205,6 +1205,6 @@ func TestFirstConnectionFillsRoleSlotsAndATurnRuns(t *testing.T) {
 	}
 	a.Run("look")
 	if status := a.Status(); strings.Contains(status, `data-status="failed"`) {
-		t.Fatalf("turn with the first Connection failed: %s", status)
+		t.Fatalf("Job with the first Connection failed: %s", status)
 	}
 }

@@ -48,20 +48,20 @@ type GameSnapshot struct {
 }
 
 type Snapshot struct {
-	HasActive   bool
-	ActiveID    ident.GameID
-	Seqs        SnapshotSeqs
-	HasSettings bool
-	Settings    settings.Settings
-	Worlds      []world.World
-	Characters  []world.Character
-	Personas    []world.Persona
-	Presets     []preset.Preset
-	Tombstones  []Tombstone
-	ImageHashes []string
-	Games       map[ident.GameID]GameSnapshot
-	Images      map[string]world.Image
-	Histories   map[ident.WorldKey]world.History
+	HasInitial    bool
+	InitialGameID ident.GameID
+	Seqs          SnapshotSeqs
+	HasSettings   bool
+	Settings      settings.Settings
+	Worlds        []world.World
+	Characters    []world.Character
+	Personas      []world.Persona
+	Presets       []preset.Preset
+	Tombstones    []Tombstone
+	ImageHashes   []string
+	Games         map[ident.GameID]GameSnapshot
+	Images        map[string]world.Image
+	Histories     map[ident.WorldKey]world.History
 }
 
 func (s *Store) DataVersion() uint64 {
@@ -75,13 +75,13 @@ func (s *Store) Snapshot() (Snapshot, uint64) {
 	defer s.mu.RUnlock()
 
 	snap := Snapshot{
-		HasActive:   s.games.HasActive,
-		ActiveID:    s.games.ActiveID,
-		Seqs:        SnapshotSeqs(s.games.Seqs),
-		HasSettings: s.hasSettings,
-		ImageHashes: cloneSliceOrNil(s.imageOrder),
-		Games:       make(map[ident.GameID]GameSnapshot, len(s.games.Games)),
-		Images:      make(map[string]world.Image, len(s.images)),
+		HasInitial:    s.games.HasInitial,
+		InitialGameID: s.games.InitialGameID,
+		Seqs:          SnapshotSeqs(s.games.Seqs),
+		HasSettings:   s.hasSettings,
+		ImageHashes:   cloneSliceOrNil(s.imageOrder),
+		Games:         make(map[ident.GameID]GameSnapshot, len(s.games.Games)),
+		Images:        make(map[string]world.Image, len(s.images)),
 	}
 	if s.hasSettings {
 		snap.Settings = cloneSettings(s.settings)
@@ -652,14 +652,14 @@ func (s *memStore) restoreGames(snap Snapshot) error {
 		s.gamesBytes += rec.bytes
 	}
 
-	if snap.HasActive {
-		if _, ok := s.games.Games[snap.ActiveID]; !ok {
-			return bad("snapshot active_id %d does not exist in games", snap.ActiveID)
+	if snap.HasInitial {
+		if _, ok := s.games.Games[snap.InitialGameID]; !ok {
+			return bad("snapshot active_id %d does not exist in games", snap.InitialGameID)
 		}
-		s.games.HasActive = true
-		s.games.ActiveID = snap.ActiveID
-	} else if snap.ActiveID != 0 {
-		return bad("snapshot active_id %d must be zero when has_active is false", snap.ActiveID)
+		s.games.HasInitial = true
+		s.games.InitialGameID = snap.InitialGameID
+	} else if snap.InitialGameID != 0 {
+		return bad("snapshot active_id %d must be zero when has_active is false", snap.InitialGameID)
 	}
 
 	if snap.Seqs.Game < maxGame || snap.Seqs.Msg < maxMsg || snap.Seqs.Req < maxReq ||

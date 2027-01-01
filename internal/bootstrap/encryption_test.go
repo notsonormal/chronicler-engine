@@ -440,7 +440,7 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 		}
 	}
 
-	if status, body := httpPostFormWithClient(t, c1, base1+"/action", url.Values{"command": {"second-turn-action"}}); status != http.StatusOK {
+	if status, body := httpPostFormWithClient(t, c1, base1+"/action", url.Values{"command": {"second-message-action"}}); status != http.StatusOK {
 		t.Fatalf("POST /action 2 = (%d, %s)", status, body)
 	}
 	waitHTTPIdleWithClient(t, c1, base1, sig1)
@@ -495,7 +495,7 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 	if code, body := postRestoreMultipart(t, cRot, baseRot, strconv.FormatUint(save2.manifest.Generation, 10), save2.state, save2.games, save2.images); code != http.StatusOK {
 		t.Fatalf("rotated restore = (%d, %s)", code, body)
 	}
-	if status, body := httpPostFormWithClient(t, cRot, baseRot+"/action", url.Values{"command": {"rotated-browser-turn"}}); status != http.StatusOK {
+	if status, body := httpPostFormWithClient(t, cRot, baseRot+"/action", url.Values{"command": {"rotated-browser-message"}}); status != http.StatusOK {
 		t.Fatalf("POST /action on rotated = (%d, %s)", status, body)
 	}
 	waitHTTPIdleWithClient(t, cRot, baseRot, sigRot)

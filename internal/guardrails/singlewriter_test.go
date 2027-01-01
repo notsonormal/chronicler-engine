@@ -42,7 +42,7 @@ type GameTx interface{ Touch() }
 
 type Store interface {
 	Update(ctx context.Context, id ident.GameID, fn func(GameTx) error) error
-	SetActiveGame(ctx context.Context, id ident.GameID) error
+	SetInitialGame(ctx context.Context, id ident.GameID) error
 	Read(ctx context.Context, id ident.GameID) (int, error)
 }
 `,
@@ -58,7 +58,7 @@ type Tx interface{ Touch() }
 
 type Store interface {
 	Update(ctx context.Context, id ident.GameID, fn func(Tx) error) error
-	SetActive(ctx context.Context, id ident.GameID) error
+	SetInitial(ctx context.Context, id ident.GameID) error
 	Game(ctx context.Context, id ident.GameID) (int, error)
 }
 `,
@@ -174,8 +174,8 @@ func OddCall(o odd) error {
 `,
 	})
 	rules := []guardrails.StoreRule{
-		{Name: "ports.Store", Pkg: "internal/application/ports", Type: "Store", Writes: []string{"Update", "SetActiveGame"}, Other: []string{"Read"}},
-		{Name: "jobspec.Store", Pkg: "internal/application/jobspec", Type: "Store", Writes: []string{"Update", "SetActive"}, Other: []string{"Game"}},
+		{Name: "ports.Store", Pkg: "internal/application/ports", Type: "Store", Writes: []string{"Update", "SetInitialGame"}, Other: []string{"Read"}},
+		{Name: "jobspec.Store", Pkg: "internal/application/jobspec", Type: "Store", Writes: []string{"Update", "SetInitial"}, Other: []string{"Game"}},
 	}
 	places := []guardrails.WritePlace{
 		{Store: "ports.Store", File: "internal/application/jobsteps/store.go", Methods: []string{"Update"}},
@@ -236,7 +236,7 @@ type ExtraStore interface {
 
 type TwoWritesStore interface {
 	Update(ctx context.Context, id int, fn func(GameTx) error) error
-	SetActiveGame(ctx context.Context, id int) error
+	SetInitialGame(ctx context.Context, id int) error
 	Read(ctx context.Context, id int) (int, error)
 }
 
@@ -261,13 +261,13 @@ func Save(s ports.Store) error {
 	rules := []guardrails.StoreRule{
 		{Name: "ports.Store", Pkg: "internal/application/ports", Type: "Store", Writes: []string{"Update"}, Other: []string{"Read"}},
 		{Name: "ports.ExtraStore", Pkg: "internal/application/ports", Type: "ExtraStore", Writes: []string{"Update"}, Other: []string{"Read"}},
-		{Name: "ports.TwoWritesStore", Pkg: "internal/application/ports", Type: "TwoWritesStore", Writes: []string{"Update", "SetActiveGame"}, Other: []string{"Read"}},
+		{Name: "ports.TwoWritesStore", Pkg: "internal/application/ports", Type: "TwoWritesStore", Writes: []string{"Update", "SetInitialGame"}, Other: []string{"Read"}},
 		{Name: "ports.GoneStore", Pkg: "internal/application/ports", Type: "GoneStore", Writes: []string{"Update"}, Other: []string{"Read", "Gone"}},
 		{Name: "ports.MissingStore", Pkg: "internal/application/missing", Type: "Store", Writes: []string{"Update"}},
 	}
 	places := []guardrails.WritePlace{
 		{Store: "ports.Store", File: "internal/application/jobsteps/store.go", Methods: []string{"Update"}},
-		{Store: "ports.TwoWritesStore", File: "internal/application/games/games.go", Function: "Boot", Methods: []string{"SetActiveGame"}},
+		{Store: "ports.TwoWritesStore", File: "internal/application/games/games.go", Function: "Boot", Methods: []string{"SetInitialGame"}},
 	}
 	problems, err := guardrails.CheckSingleWriter(root, rules, places)
 	if err != nil {
@@ -279,7 +279,7 @@ func Save(s ports.Store) error {
 	for _, want := range []string{
 		"ports.ExtraStore.Write is not marked as a Game write or as something else",
 		"the single-writer check marks ports.GoneStore.Gone, which the interface does not have",
-		"the allowed place ports.TwoWritesStore in internal/application/games/games.go Boot names SetActiveGame, but no call matches: remove the stale entry",
+		"the allowed place ports.TwoWritesStore in internal/application/games/games.go Boot names SetInitialGame, but no call matches: remove the stale entry",
 		"the single-writer check cannot find the interface ports.MissingStore (internal/application/missing.Store)",
 	} {
 		if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, want) }) {

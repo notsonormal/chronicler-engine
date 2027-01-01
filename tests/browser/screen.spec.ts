@@ -676,7 +676,7 @@ test("a tab change empties the closing tab and loads the opening tab once", asyn
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 16
-test("an error or refusal keeps the dialog open with its draft", async ({ page, launch }) => {
+test("an error or refusal keeps the dialog open with its unsaved text", async ({ page, launch }) => {
   const engine = await launch(undefined, {
     prepareData(dataDir) {
       writeBothModePreset(dataDir, "quantifier", "quantifier_both", "Both Quantifier", "Quantifier");
@@ -691,7 +691,7 @@ test("an error or refusal keeps the dialog open with its draft", async ({ page, 
   await expect(page.locator("#edit-dialog .game-settings-form form")).toBeVisible();
 
   const form = page.locator("#edit-dialog .game-settings-form form");
-  await form.locator('input[name="display_name"]').fill("Draft Game Name");
+  await form.locator('input[name="display_name"]').fill("Typed Game Name");
   await form.locator('select[name="narrator_mode"]').selectOption("interactive_fiction");
   await form.locator('select[name="narrative_perspective"]').selectOption("third");
   await form.locator("details.game-settings-advanced summary").click();
@@ -718,7 +718,7 @@ test("an error or refusal keeps the dialog open with its draft", async ({ page, 
     if (!document.getElementById("edit-dialog")?.hasAttribute("open")) return "dialog closed";
     if (f !== w.__gsForm) return "form replaced";
     if (document.activeElement !== w.__gsFocus) return "focus moved";
-    if ((f.elements.namedItem("display_name") as HTMLInputElement).value !== "Draft Game Name") return "name lost";
+    if ((f.elements.namedItem("display_name") as HTMLInputElement).value !== "Typed Game Name") return "name lost";
     if ((f.elements.namedItem("narrator_mode") as HTMLSelectElement).value !== "interactive_fiction") return "mode lost";
     if ((f.elements.namedItem("narrative_perspective") as HTMLSelectElement).value !== "third") return "perspective lost";
     if ((f.elements.namedItem("quantifier_preset_id") as HTMLSelectElement).value !== "quantifier_both")
@@ -746,7 +746,7 @@ test("an error or refusal keeps the dialog open with its draft", async ({ page, 
   await expect(page.locator("#edit-dialog-status")).toHaveText(
     "The Game is busy, so the Game settings were not saved.",
   );
-  await expect(form.locator('input[name="display_name"]')).toHaveValue("Draft Game Name");
+  await expect(form.locator('input[name="display_name"]')).toHaveValue("Typed Game Name");
   await page.locator("#edit-dialog [data-close-dialog]").click();
   await expect(page.locator("#edit-dialog")).toBeHidden();
 
@@ -984,7 +984,7 @@ test("after the save, the next load sets the select to the server value", async 
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 22
-test("no part of any tab holds a draft control", async ({ page, launch }) => {
+test("no part of any tab holds an unsaved-text control", async ({ page, launch }) => {
   const engine = await launch({ options: [{ text: "<Option>Look around</Option><Option>Wait</Option>" }] });
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -1012,7 +1012,7 @@ test("no part of any tab holds a draft control", async ({ page, launch }) => {
       expect(allPartsPopulated, `the parts of ${tab} are populated`).toBe(true);
     }
 
-    const drafts = await page.evaluate((name) => {
+    const unsavedControls = await page.evaluate((name) => {
       const controls = "input:not([type=hidden]):not([type=button]):not([type=submit]), textarea, select";
       const savesOnChange = (control: Element) =>
         control.matches('[hx-trigger="change"]') ||
@@ -1025,7 +1025,7 @@ test("no part of any tab holds a draft control", async ({ page, launch }) => {
         .map((control) => control.outerHTML.slice(0, 120));
     }, tab);
 
-    expect(drafts, `${tab} holds no draft controls inside a part`).toEqual([]);
+    expect(unsavedControls, `${tab} holds no unsaved-text controls inside a part`).toEqual([]);
   }
 });
 
@@ -1250,7 +1250,7 @@ test("ending an inline edit clears the cached story_token so the entry restores 
 
   const original = await page.locator("#entry-1 .text").innerText();
   await page.locator("#entry-1 .edit-btn").click();
-  await page.locator("#edit-textarea").fill("Temporary draft");
+  await page.locator("#edit-textarea").fill("Temporary text");
 
   const loads = recordScreenLoads(page);
   await bumpRevision(page, engine);

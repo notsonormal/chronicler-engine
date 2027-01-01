@@ -386,7 +386,7 @@ func TestTwoTabsPlayIndependentlyThroughNamedRequests(t *testing.T) {
 	if rec := a.Post("/games", form2); rec.Code != 200 {
 		t.Fatalf("create g2 = %d %s", rec.Code, rec.Body)
 	}
-	g2 := activeGame(t, a)
+	g2 := initialGame(t, a)
 
 	s1 := a.Get("/screen?parts=header,story-log,games&game=" + g1.String())
 	s2 := a.Get("/screen?parts=header,story-log,games&game=" + g2.String())
@@ -423,8 +423,8 @@ func TestTwoTabsPlayIndependentlyThroughNamedRequests(t *testing.T) {
 	if d1.Code != 200 || d2.Code != 200 || d1.Body.String() == d2.Body.String() {
 		t.Fatalf("debug state: %d %s / %d %s", d1.Code, d1.Body, d2.Code, d2.Body)
 	}
-	if initial := activeGame(t, a); initial != g2 {
-		t.Fatalf("initial Game = %s, want %s", initial, g2)
+	if initial := initialGame(t, a); initial != g2 {
+		t.Fatalf("Initial Game = %s, want %s", initial, g2)
 	}
 	room1 := "/fragment/message/" + strconv.FormatInt(int64(log1.Entries[len(log1.Entries)-1].ID), 10) + "/room"
 	if rec := a.Get(room1, "X-Chronicler-Game", g1.String()); rec.Code != 200 {
@@ -566,7 +566,7 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 	if rec := a.Post("/games", g2Form); rec.Code != 200 {
 		t.Fatalf("create g2 = %d %s", rec.Code, rec.Body)
 	}
-	g2 := activeGame(t, a)
+	g2 := initialGame(t, a)
 	bodyG2 := a.Get("/screen?parts=story-log&game=" + g2.String() + "&story_token=" + url.QueryEscape(tok)).Body.String()
 	tokG2 := extractStoryToken(t, bodyG2)
 	if tokG2 == tok {

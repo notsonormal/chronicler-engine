@@ -175,7 +175,7 @@ And the story log is as it was when the pause began
 #### Scenario 14: A Job before Send frees or a run refuses a Save of the Game settings
 
 ```gherkin
-Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense and four preset selections
+Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense and five preset selections
 And a run between its first Job and its second Job
 When the client POST /games/:id/settings with another Display name, another Perspective and Tense, and the other mode
 Then the response status is 409
@@ -215,11 +215,11 @@ And the debug response body is "true"
 And the debug state reports the status "Busy", with no step
 ```
 
-#### Scenario 16: A run goes on when the client switches the active Game
+#### Scenario 16: A run goes on when the client switches the Initial Game
 
 ```gherkin
 Given a run whose first Job is held at its narrator call
-When the client creates a second Game, which becomes the active Game
+When the client creates a second Game, which becomes the Initial Game
 And the Job's model answer arrives
 And the run ends
 Then the story log of the first Game holds the Messages of the run
@@ -241,7 +241,7 @@ And no further Job of the run starts
 #### Scenario 18: A delete of the Game ends its run
 
 ```gherkin
-Given a run on a Game that is not the active Game, whose first Job is held at its narrator call
+Given a run on a Game that is not the Initial Game, whose first Job is held at its narrator call
 When the client POST /games/:id/delete for that Game
 And the Job's model answer arrives after the delete
 And the run ends

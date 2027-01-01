@@ -108,14 +108,14 @@ func gameOther() []scenario {
 			c.Settle()
 			create := func() (jobspec.GameID, error) {
 				id := c.Store.AddGame("New Game", false)
-				return id, c.Store.SetActive(c.T.Context(), id)
+				return id, c.Store.SetInitial(c.T.Context(), id)
 			}
 			if _, err := c.Eng.HoldGameCreate(create); err != nil {
 				c.T.Fatalf("create: %v", err)
 			}
 			now, ok, _ := c.Store.Initial(c.T.Context())
 			if !ok || now == a || c.Store.Peek(now) == nil {
-				c.T.Errorf("active Game after a create: %d %v", now, ok)
+				c.T.Errorf("Initial Game after a create: %d %v", now, ok)
 			}
 			c.Thinking(a, jobspec.StepWrite, jobspec.LabelNarration)
 		}},

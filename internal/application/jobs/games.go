@@ -71,7 +71,7 @@ func (e *Engine) Reset(ctx context.Context, ref jobspec.GameRef) (jobspec.Reply,
 func (e *Engine) SwitchGame(ctx context.Context, game jobspec.GameID) jobspec.Reply {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if err := e.store.SetActive(ctx, game); err != nil {
+	if err := e.store.SetInitial(ctx, game); err != nil {
 		if errors.Is(err, jobspec.ErrNotFound) {
 			return e.refuse(400, jobspec.ReasonInvalid, "The Game was not switched: Game not found")
 		}

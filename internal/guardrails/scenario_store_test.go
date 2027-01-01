@@ -22,7 +22,7 @@ func TestGood() {
 	a.Store.DeleteGame(nil, 1)
 	a.Store.CreateGame(nil, g)
 	a.Store.ResetGame(nil, 1, "n")
-	a.Store.SetActiveGame(nil, 1)
+	a.Store.SetInitialGame(nil, 1)
 	a.Store.PruneLLMMessages(nil, 1)
 	a.Store.PurgeLLMPrompts(nil, nil)
 	a.Store.ImportWorld(nil, w)

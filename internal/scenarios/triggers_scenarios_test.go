@@ -640,7 +640,7 @@ func TestNewGameFromScenarioWithFiredTriggersStartsMarkedFired(t *testing.T) {
 	if rec.Code != 200 || rec.Body.Len() != 0 {
 		t.Fatalf("POST /games = %d %q", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 
 	dbg := readObjDebug(t, a)
 	if !slices.Contains(dbg.FiredTriggers, "ch1_intro") {

@@ -15,7 +15,7 @@ Endpoints:
 ```gherkin
 Given a Game whose World has a Character with ProfileImage, HeadshotImage, {{user}} placeholders, Description, Personality, Inventory, Scenario, Secrets, Example dialogue, and Relationships
 And a second Character with only HeadshotImage and empty Description, Personality, and Inventory
-And the first Character has an applied story Card change and a Player change
+And the first Character has an applied Card change and a Player change
 When the client GET /fragment/game/characters/:id/view for the first Character
 Then the response is 200
 And the preview shows ProfileImage (falling back to HeadshotImage on the second Character), overlaid Description, overlaid Personality, and Inventory with {{user}} expanded
@@ -24,16 +24,16 @@ When the client GET /fragment/game/characters/:id/view for the second Character
 Then the response shows "No public details yet."
 ```
 
-#### Scenario 2: Opening a Character or Persona card omits Name, Key, and Inventory and shows waiting story changes
+#### Scenario 2: Opening a Character or Persona card omits Name, Key, and Inventory and shows waiting Card changes
 
 ```gherkin
 Given a Game with a Character present, a second Character absent, and a Persona
-And a waiting story Card change whose source Message is still in kept history
+And a waiting Card change whose source Message is still in kept history
 When the client GET /fragment/game/persona and GET /fragment/game/characters/:id for the absent Character
 Then both responses are 200
 And each form renders Description, Personality, Scenario, Example dialogue, Secrets, and Relationships
 And neither form renders Name, Key, portrait, or Inventory inputs
-And the field with the waiting story Card change shows its updated text, "Changed by the story", its prior text, an "Undo" button, and "Use the World's text"
+And the field with the waiting Card change shows its updated text, "Changed by the story", its prior text, an "Undo" button, and "Use the World's text"
 ```
 
 #### Scenario 3: Saving changes stores only fields whose text changed, skips no-op saves, and isolates other Games
@@ -57,10 +57,10 @@ Then the response is 200
 And the next Narration prompt omits the Persona relationship line and includes the new relationship toward the second Character
 ```
 
-#### Scenario 5: Resetting a field with "Use the World's text" follows the World and covers earlier story changes
+#### Scenario 5: Resetting a field with "Use the World's text" follows the World and covers earlier Card changes
 
 ```gherkin
-Given a Game where a Character field has a Player change and a later applied story Card change
+Given a Game where a Character field has a Player change and a later applied Card change
 When the client POST /game/characters/reset for that field
 Then the response is 200 with an empty body
 And the card form shows the World's text for that field without "Changed by you" or "Changed by the story"
@@ -68,37 +68,37 @@ When the World's author later edits that field on the World
 Then the Game's card and next Narration prompt immediately show the updated World text
 ```
 
-#### Scenario 6: Undoing and redoing a story Card change moves step by step and persists across Rewrites
+#### Scenario 6: Undoing and redoing a Card change moves step by step and persists across Rewrites
 
 ```gherkin
-Given a Game where a field has a Player change followed by an applied story Card change
+Given a Game where a field has a Player change followed by an applied Card change
 When the client POST /game/characters/card-change with undone="true"
 Then the response is 200 with an empty body
-And the card form shows the Player's text, "Changed by you", and a "Redo" button for the undone story change
+And the card form shows the Player's text, "Changed by you", and a "Redo" button for the undone Card change
 When the player Rewrites and uses a Draft on the last Message
-Then the undone mark stays and the undone story change does not return in prompts
+Then the undone mark stays and the undone Card change does not return in prompts
 When the client POST /game/characters/card-change with undone="false"
-Then the response is 200 and the story Card change is active again with "Changed by the story" and an "Undo" button
+Then the response is 200 and the Card change is active again with "Changed by the story" and an "Undo" button
 ```
 
-#### Scenario 7: A concurrent World or story change refuses the save with 409 and shows the current text beside the draft
+#### Scenario 7: A concurrent World or Card change refuses the save with 409 and shows the current text beside the unsaved text
 
 ```gherkin
 Given a Game whose card dialog was opened with the starting text of a field
-When the World's author or a story Card change alters that field before the player submits POST /game/characters/save with a draft text
+When the World's author or a Card change alters that field before the player submits POST /game/characters/save with unsaved text
 Then the response is 409 with X-Chronicler-Card-Conflict set to "1" and X-Revision
-And the response body re-renders the form holding the player's typed draft text in the textarea and showing the new current text beside it
-And submitting the form again with the updated starting text saves the draft cleanly
+And the response body re-renders the form holding the player's typed unsaved text in the textarea and showing the new current text beside it
+And submitting the form again with the updated starting text saves the unsaved text cleanly
 ```
 
-#### Scenario 8: A World edit after a player edit shows the World-changed notice, and a skipped story change shows its notice
+#### Scenario 8: A World edit after a Player change shows the World-changed notice, and a skipped Card change shows its notice
 
 ```gherkin
 Given a Game with a Player change on one field
 When the World's author edits that field so the World text differs from what the player started from
 Then GET /fragment/game/characters/:id shows a notice that the World's text changed since the player edited it, along with "Use the World's text"
-And given a story Card change whose replaced passage no longer exists in the card
-Then GET /fragment/game/characters/:id shows a notice that the story Card change was skipped
+And given a Card change whose replaced passage no longer exists in the card
+Then GET /fragment/game/characters/:id shows a notice that the Card change was skipped
 ```
 
 #### Scenario 9: Busy Games refuse saves, resets, and undo updates with 409 and the route's busy words
@@ -113,9 +113,9 @@ And no Player change or undone mark is written
 Examples:
 | route | words of the route |
 | --- | --- |
-| POST /game/characters/save | the card changes were not saved |
+| POST /game/characters/save | your changes to the card were not saved |
 | POST /game/characters/reset | the field was not reset to the World's text |
-| POST /game/characters/card-change | the story card change was not updated |
+| POST /game/characters/card-change | the Card change was not updated |
 
 #### Scenario 10: Character-in-Game routes follow X-Chronicler-Game and reject gone Games and deleted Characters
 

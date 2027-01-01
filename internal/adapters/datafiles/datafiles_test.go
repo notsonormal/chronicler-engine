@@ -201,11 +201,11 @@ func TestThePKGirlPlaysTheCardBeforeTheDrunksWithoutAnEarlierMeeting(t *testing.
 		Objectives:    story.StartingObjectives(w.Objectives, []ident.ObjectiveKey{"the_plaza"}),
 	}
 	var fired []ident.TriggerKey
-	for turn := range 2 {
+	for i := range 2 {
 		out, err := rules.Apply(rules.KindNarration, state, rules.Keeping(state), nil, "", w,
 			world.Persona{CardSheet: world.CardSheet{Name: "Jake"}}, w.Perspective, w.Tense,
 			story.NudgesNormal, story.EventsNormal,
-			ident.MessageID(turn+1), 0)
+			ident.MessageID(i+1), 0)
 		if err != nil {
 			t.Fatal(err)
 		}

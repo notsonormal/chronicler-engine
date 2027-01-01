@@ -158,7 +158,7 @@ func TestOpenReadOnly(t *testing.T) {
 		if rec.Game.ID != gid {
 			t.Fatalf("read Game ID = %d, want %d", rec.Game.ID, gid)
 		}
-		if err := ro.SetActiveGame(ctx, gid); err == nil {
+		if err := ro.SetInitialGame(ctx, gid); err == nil {
 			t.Fatal("expected write on read-only store to fail")
 		}
 		storetest.WantOK(t, "Close ro", ro.Close())
@@ -195,14 +195,14 @@ func TestOpenReadOnly(t *testing.T) {
 
 		storetest.WantOK(t, "SaveText", rw.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
-				Text: "live wal turn", State: storetest.SampleSwipeState("yard"),
+				Text: "live wal message", State: storetest.SampleSwipeState("yard"),
 			}})
 			return e
 		}))
 
 		rec, err := ro.GameRecords(ctx, gid)
 		storetest.WantOK(t, "GameRecords live", err)
-		if len(rec.Story) != 2 || rec.Story[1].Swipes[0].Text != "live wal turn" {
+		if len(rec.Story) != 2 || rec.Story[1].Swipes[0].Text != "live wal message" {
 			t.Fatalf("a live read missed committed write: %+v", rec.Story)
 		}
 	})
