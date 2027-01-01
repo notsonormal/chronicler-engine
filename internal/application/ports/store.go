@@ -180,7 +180,6 @@ type Store interface {
 	DeleteConnection(ctx context.Context, id ident.ConnectionID) error
 	SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error
 
-	// InitialGame returns the stored Initial Game, when one is set.
 	InitialGame(ctx context.Context) (ident.GameID, bool, error)
 	// SetInitialGame stores the Game a request opens when it names none.
 	SetInitialGame(ctx context.Context, id ident.GameID) error
@@ -248,7 +247,7 @@ type WorldImport struct {
 	Images     []world.Image
 }
 
-// ResolveInitialGame returns the stored Initial Game, else the newest saved Game.
+// A missing stored Initial Game falls back to the newest saved Game.
 func ResolveInitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
 	id, ok, err := s.InitialGame(ctx)
 	if err == nil && ok {
