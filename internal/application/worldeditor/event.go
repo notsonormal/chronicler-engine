@@ -9,8 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
-// This file holds the page of an Event or a Nudge.
-
 // EventFields are the fields of an Event or a Nudge, and what the engine does with them.
 type EventFields struct {
 	Kind       world.TriggerKind
@@ -55,14 +53,12 @@ type EventFields struct {
 	Blocker  string
 }
 
-// PlaceGroup is a Region and its Rooms, as the places of a condition.
 type PlaceGroup struct {
 	Name   string
 	Region Option
 	Rooms  []Option
 }
 
-// The choices of a meeting condition that the page can make.
 const (
 	MeetsBefore = "met"
 	MeetsNotYet = "not_met"

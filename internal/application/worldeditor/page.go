@@ -47,16 +47,13 @@ type Card struct {
 	Texts []PartText
 }
 
-// Passage is a named text.
 type Passage struct {
-	Key  string
-	Name string
-	Text string
-	// Texts are the other written fields, each with its name.
+	Key   string
+	Name  string
+	Text  string
 	Texts []PartText
 }
 
-// written gives the fields that have a text.
 func written(fields ...PartText) []PartText {
 	return slices.DeleteFunc(fields, func(f PartText) bool { return f.Text == "" })
 }

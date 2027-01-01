@@ -21,7 +21,6 @@ import (
 
 func worldKeyOf(r *http.Request) ident.WorldKey { return ident.WorldKey(r.PathValue("world_key")) }
 
-// newPartForm opens the dialog that asks for the name of a new part.
 func (s *server) newPartForm(kind world.PartKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		stored, err := s.Worlds.Get(r.Context(), worldKeyOf(r))
@@ -48,7 +47,6 @@ func (s *server) newPartForm(kind world.PartKind) http.HandlerFunc {
 	}
 }
 
-// addPart makes a new part from the dialog, and opens its page.
 func (s *server) addPart(
 	kind world.PartKind, words httpkit.Words,
 	add func(ctx context.Context, key ident.WorldKey, form url.Values) (string, error),
@@ -73,7 +71,6 @@ func (s *server) addPart(
 	}
 }
 
-// editPart saves the posted fields of a part, and answers with what else that changed.
 func (s *server) editPart(
 	words httpkit.Words, save func(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error),
 ) http.HandlerFunc {
@@ -111,7 +108,6 @@ func (s *server) editImages(
 	}
 }
 
-// deletePart deletes a part, and answers with what else that changed.
 func (s *server) deletePart(
 	words httpkit.Words,
 	name func(world.World, string) string,
@@ -146,7 +142,6 @@ func loreName(w world.World, key string) string {
 	return ""
 }
 
-// textOf gives the posted value of a field, and nil for a field that the form does not have.
 func textOf(form url.Values, name string) *string {
 	if !form.Has(name) {
 		return nil
@@ -222,7 +217,6 @@ func (s *server) saveCharacter(ctx context.Context, key ident.WorldKey, part str
 	return s.Characters.Edit(ctx, key, ident.CharacterID(part), edit, catalogue.PortraitUploads{})
 }
 
-// partnerOf reads the partner of a Relationship from the value of a form.
 func partnerOf(value string) (world.Relationship, error) {
 	if value == worldeditor.PersonaPartner {
 		return world.Relationship{WithPersona: true}, nil

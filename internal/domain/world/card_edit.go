@@ -109,12 +109,10 @@ func addCard[K ~string](sheets map[K]CardSheet, name, tag, kind, worldName strin
 	return key, nil
 }
 
-// AddPersona puts a new World Persona into the World and gives her key.
 func (c *Contents) AddPersona(name, tag string) (ident.PersonaKey, error) {
 	return addCard(c.Personas, name, tag, "Persona", c.World.Name)
 }
 
-// EditPersona changes the fields that edit names of a World Persona.
 func (c *Contents) EditPersona(key ident.PersonaKey, edit CardEdit) (AlsoChanged, error) {
 	stored, ok := c.Personas[key]
 	if !ok {

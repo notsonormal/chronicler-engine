@@ -17,7 +17,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// copyEditHeader names the dialog that a copy opens.
 const copyEditHeader = "X-Chronicler-Copy-Edit"
 
 func (s *server) newFreePersonaForm(w http.ResponseWriter, r *http.Request) {

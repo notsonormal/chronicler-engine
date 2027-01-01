@@ -56,7 +56,6 @@ type tryWaiting struct {
 	Reasons []worldeditor.TryReason
 }
 
-// tryStart is the part that the address names: its start, when one was asked.
 func tryStart(play worldeditor.TryPlay) world.PartRef {
 	switch {
 	case play.Objective != "":
@@ -69,8 +68,7 @@ func tryStart(play worldeditor.TryPlay) world.PartRef {
 
 // tryBody is all of the screen below its head. Each Narration draws it anew.
 type tryBody struct {
-	Key, URL, Held string
-	// Played says that a Narration was played.
+	Key, URL, Held           string
 	Played, Fresh            bool
 	Reason, Opening, Stopped string
 	Full, AllEnded           bool
@@ -89,7 +87,6 @@ type tryBody struct {
 	Happened         []tryHappened
 }
 
-// WorldTry draws the screen "Try it".
 func (r *Renderer) WorldTry(v worldeditor.TryPage) (string, error) {
 	return r.run("worlds", worldsData{Try: &worldTryData{
 		Address: TryAddress(v.Key, tryStart(v.Play)).String(),
@@ -98,14 +95,12 @@ func (r *Renderer) WorldTry(v worldeditor.TryPage) (string, error) {
 	}})
 }
 
-// screenTryBody is the body as the screen opens it, before an answer was sent.
 func screenTryBody(v worldeditor.TryPage) tryBody {
 	body := newTryBody(v)
 	body.Fresh = len(v.Play.Answers) == 0 && v.Play.Scenario == "" && v.Play.Objective == ""
 	return body
 }
 
-// WorldTryBody draws what a Narration changes.
 func (r *Renderer) WorldTryBody(v worldeditor.TryPage) (string, error) {
 	return r.run("world-try-body", newTryBody(v))
 }
@@ -202,7 +197,6 @@ func tryStarts(v worldeditor.TryPage) []tryChoiceGroup {
 	return out
 }
 
-// tryRooms are the places to choose: the Room where the player is, its exits, and every Room.
 func tryRooms(v worldeditor.TryPage) []tryChoiceGroup {
 	here := tryChoiceGroup{Label: "From here", Choices: []tryChoice{{Value: v.Now.Room.Part.Key, Label: "Stay in " + v.Now.Room.Name, Selected: true}}}
 	names := map[ident.RoomID]string{}

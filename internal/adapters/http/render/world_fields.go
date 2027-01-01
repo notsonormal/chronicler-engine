@@ -28,9 +28,8 @@ type block struct {
 	NewRel  *relBlock
 	Images  []imageBlock
 	// Row holds choices that stand beside each other, with one hint for all of them.
-	Row  []choiceBlock
-	Hint string
-	// Check is a setting that is on or off.
+	Row     []choiceBlock
+	Hint    string
 	Check   *checkBlock
 	Heading string
 	// Sentences are what the engine does with the fields above them.
@@ -41,7 +40,6 @@ type block struct {
 	Events *eventList
 }
 
-// warningBlock is what the author has to put right. Focus is the field where that is done.
 type warningBlock struct {
 	Text, Focus, Link string
 }
@@ -59,7 +57,6 @@ type offerBlock struct {
 	Choice    *choiceBlock
 }
 
-// blockForm is the form of a block: its id, where it saves and where a refusal shows.
 type blockForm struct {
 	ID      string
 	SaveURL string
@@ -71,11 +68,9 @@ type fieldBlock struct {
 	blockForm
 	Name, Input, Label, Hint, Value string
 	Rows                            int
-	// Placeholder shows in an empty box.
-	Placeholder string
-	// Number marks a count. Suffix says what is counted.
-	Number bool
-	Suffix string
+	Placeholder                     string
+	Number                          bool
+	Suffix                          string
 }
 
 type choiceBlock struct {
@@ -114,10 +109,8 @@ type chip struct {
 	Remove string
 }
 
-// excerptBlock is a text to read, cut after a few lines.
 type excerptBlock struct{ Label, Text string }
 
-// relBlock is one Relationship, or the form that adds one.
 type relBlock struct {
 	blockForm
 	Input, Partner, With, Text, Remove string
@@ -137,7 +130,6 @@ type checkBlock struct {
 	On          bool
 }
 
-// lineItem is one item of a list of texts, edited in place.
 type lineItem struct {
 	blockForm
 	Label, Text, Remove string
@@ -188,7 +180,6 @@ func (f *fieldSet) choice(name, label, hint string, options []views.ChoiceOption
 	f.blocks = append(f.blocks, block{Choice: &c})
 }
 
-// removeVals is what a remove button posts.
 func removeVals(name, key string) string {
 	raw, err := json.Marshal(map[string]string{name: key})
 	if err != nil {
@@ -197,7 +188,6 @@ func removeVals(name, key string) string {
 	return string(raw)
 }
 
-// keys is a list of words that a person types, such as key words.
 func (f *fieldSet) keys(add, remove, label, hint, prompt string, words []string) {
 	chips := &chipsBlock{blockForm: f.form(add), Input: f.input(add), Label: label, Hint: hint, AddName: add, Text: true, Prompt: prompt}
 	for _, word := range words {
@@ -206,7 +196,6 @@ func (f *fieldSet) keys(add, remove, label, hint, prompt string, words []string)
 	f.blocks = append(f.blocks, block{Chips: chips})
 }
 
-// inventory is the items of a card, each edited in place, and the form that adds one.
 func (f *fieldSet) inventory(items []string) {
 	f.keys("add_item", "", "Inventory", "", "Add an item", nil)
 	chips := f.blocks[len(f.blocks)-1].Chips
@@ -377,7 +366,6 @@ func (f *fieldSet) relationships(ch *worldeditor.CharacterFields) {
 	}
 }
 
-// partPaths is the word of the route of each kind of part that has a page with fields.
 var partPaths = map[world.PartKind]string{
 	world.PartScenario:  "scenarios",
 	world.PartObjective: "objectives",

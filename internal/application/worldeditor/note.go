@@ -7,14 +7,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// UndoneNote says what Undo took back, from the World before and after it.
 func UndoneNote(edited, restored world.Contents) string {
 	return revertedNote("Undone: ", world.ChangedParts(edited, restored), restored.World, edited.World, wording{
 		added: "back", removed: "gone again", changed: "as it was", changedMany: "as they were",
 	})
 }
 
-// RedoneNote says what Redo made again.
 func RedoneNote(before, after world.Contents) string {
 	return revertedNote("Redone: ", world.ChangedParts(before, after), after.World, before.World, wording{
 		added: "back", removed: "gone", changed: "changed again", changedMany: "changed again",
@@ -23,7 +21,6 @@ func RedoneNote(before, after world.Contents) string {
 
 type wording struct{ added, removed, changed, changedMany string }
 
-// mostNamed is how many parts a note names before it counts the rest.
 const mostNamed = 3
 
 // revertedNote names the parts that came back, else those that went, else those that changed: an edit
@@ -82,7 +79,6 @@ func partPhrase(w world.World, c world.PartChange) string {
 	return "the " + noun + " “" + c.Name + "”"
 }
 
-// PartNoun is the term of the glossary for one part of a kind.
 func PartNoun(kind world.PartKind) string {
 	switch kind {
 	case world.PartScenario:

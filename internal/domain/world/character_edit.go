@@ -23,12 +23,10 @@ type CharacterEdit struct {
 	RemoveRelationship *Relationship
 }
 
-// AddCharacter puts a new Character into the World and gives her id.
 func (c *Contents) AddCharacter(name, tag string) (ident.CharacterID, error) {
 	return addCard(c.Characters, name, tag, "Character", c.World.Name)
 }
 
-// EditCharacter changes the fields that edit names.
 func (c *Contents) EditCharacter(id ident.CharacterID, edit CharacterEdit) (AlsoChanged, error) {
 	stored, ok := c.Characters[id]
 	if !ok {

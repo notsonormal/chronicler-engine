@@ -1343,7 +1343,6 @@ a.btn-cyan {
     max-width: none;
 }
 
-/* A list field of a part: one entry at a time, with a field or a select that adds one. */
 .frame-list-field,
 .frame-rel,
 .frame-rel-new,
@@ -1532,7 +1531,6 @@ a.btn-cyan {
     overflow-wrap: anywhere;
 }
 
-/* The Events and Nudges of an Objective, each with when it comes. */
 .frame-events {
     margin: 0;
     padding: 0;
@@ -1561,7 +1559,6 @@ a.btn-cyan {
     padding: 0;
 }
 
-/* Typed text that has no field left, to copy from the notice. */
 .notice-text { display: block; width: 100%; margin-top: 6px; }
 
 .frame-lacks { color: var(--color-accent-orange); }

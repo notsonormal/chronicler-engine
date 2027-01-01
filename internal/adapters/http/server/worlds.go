@@ -94,12 +94,10 @@ func (s *server) quickSetup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// setAddress sends the dashboard to a screen of the Worlds tab.
 func setAddress(w http.ResponseWriter, address render.WorldAddress) {
 	w.Header().Set(worldAddressHeader, address.String())
 }
 
-// errorFieldHeader names the field of the sent form that a refusal is about.
 const errorFieldHeader = "X-Chronicler-Error-Field"
 
 var quickSetupInputs = map[world.QuickSetupField]string{

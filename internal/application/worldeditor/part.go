@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
-// PartPage is the page of one part, with the fields of its kind.
 type PartPage struct {
 	Ref  world.PartRef
 	Noun string
@@ -35,7 +34,6 @@ type PartPage struct {
 	CanMoveDown bool
 }
 
-// PartText is one written field. Label is the name of the field.
 type PartText struct {
 	Label string
 	Text  string

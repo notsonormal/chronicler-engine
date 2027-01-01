@@ -148,7 +148,6 @@ window.chronicleRoomDraw = (function () {
     return el;
   }
 
-  /** Where the line between the middles of two boxes crosses the edge of the first. */
   function edgePoint(box, other) {
     const x = box.l + box.w / 2;
     const y = box.t + box.h / 2;

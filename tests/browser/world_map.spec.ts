@@ -69,7 +69,6 @@ test("the Map shows what the player sees at a moment", needsLayout, async ({ pag
   await expect.poll(() => page.locator("#world-map-picture").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
-/** A Region of 150 Rooms, 30 wide and 5 high, beside the shipped ones. */
 function addLargeRegion(dir: string): void {
   const path = join(dir, "worlds/redmist_estate/map.json");
   const map = JSON.parse(readFileSync(path, "utf8"));

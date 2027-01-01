@@ -135,7 +135,6 @@ var (
 	hxRequestRe       = regexp.MustCompile(`hx-(get|post)="([^"]*)"`)
 )
 
-// worldScreenURI asks for the screen of the Worlds tab that address names.
 func worldScreenURI(address string) string {
 	return "/screen?parts=worlds&world_address=" + url.QueryEscape(address)
 }

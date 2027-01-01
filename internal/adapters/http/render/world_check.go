@@ -9,12 +9,10 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
-// CheckAddress is the screen "Check this World".
 func CheckAddress(key ident.WorldKey) WorldAddress {
 	return WorldAddress{Screen: ScreenCheck, World: key}
 }
 
-// checkLabel is the button of the head that opens the check.
 func checkLabel(t worldeditor.Tally) string {
 	switch {
 	case t.Stops > 0:
@@ -40,7 +38,6 @@ type checkFold struct {
 	Links           []link
 }
 
-// WorldCheck draws the screen "Check this World". Each finding leads to the page of its part.
 func (r *Renderer) WorldCheck(v worldeditor.CheckPage) (string, error) {
 	findings := func(found []worldcheck.Finding) []link {
 		var out []link

@@ -85,7 +85,6 @@ func (w *World) AddObjective(name, tag string, spot ObjectiveSpot) (ident.Object
 	return added.Key, changes, nil
 }
 
-// EditObjective changes the fields that edit names.
 func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoChanged, error) {
 	i := w.objectiveIndex(key)
 	if i < 0 {
@@ -171,7 +170,6 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoC
 	return changes, nil
 }
 
-// adopt gives a Trigger of no Objective to the Objective.
 func (w *World) adopt(trigger ident.TriggerKey, objective ident.ObjectiveKey) error {
 	i := w.triggerIndex(trigger)
 	if i < 0 {

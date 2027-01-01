@@ -11,7 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Objectives edits the story of a World.
 type Objectives struct {
 	worlds *Worlds
 }
@@ -56,7 +55,6 @@ func refused(err error) error {
 
 const keyTagLen = 6
 
-// newKeyTag makes the random end of the key of a new part of a World.
 func newKeyTag() string {
 	return strings.ToLower(rand.Text()[:keyTagLen])
 }

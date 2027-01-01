@@ -13,7 +13,6 @@ type Tally struct {
 	Stops, Look int
 }
 
-// CheckPage is the screen "Check this World".
 type CheckPage struct {
 	Key     ident.WorldKey
 	Name    string

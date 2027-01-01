@@ -11,8 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// This file draws the screen "Story lines" and the dialog of a new Objective.
-
 const (
 	storyGapX = 16
 	storyGapY = 36
@@ -48,7 +46,6 @@ type storyWireData struct {
 	Near bool
 }
 
-// storyShape is the size of the picture and the ways in it, for one size of its boxes.
 type storyShape struct {
 	Width, Height int
 	Links         []storyWireData
@@ -97,7 +94,6 @@ func linesHref(key ident.WorldKey, objective string) string {
 	return "#" + LinesAddress(key, ident.ObjectiveKey(objective)).String()
 }
 
-// shape places the boxes of one size and draws the ways between them.
 func shape(v worldeditor.StoryLines, size boxSize) (storyShape, map[ident.ObjectiveKey]storySpot) {
 	x := func(column int) int { return storyEdge + column*(size.width+storyGapX)/2 }
 	y := func(row int) int { return storyEdge + row*(size.height+storyGapY) }
@@ -128,7 +124,6 @@ func shape(v worldeditor.StoryLines, size boxSize) (storyShape, map[ident.Object
 	return out, spots
 }
 
-// holds counts the Events and Nudges of a box in words.
 func holds(events, nudges int) string {
 	var parts []string
 	if events > 0 {
@@ -166,7 +161,6 @@ func storyPicture(v worldeditor.StoryLines) storyPictureData {
 	return out
 }
 
-// newStoryDrawer holds the part of the page of an Objective that says where it stands in the story.
 func newStoryDrawer(v worldeditor.StoryLines) *storyDrawer {
 	o, key, objective := v.Fields, v.Key, v.Current
 	f := &fieldSet{
@@ -199,7 +193,6 @@ func newStoryDrawer(v worldeditor.StoryLines) *storyDrawer {
 	}
 }
 
-// StoryLines draws the screen "Story lines" of one World under the head of the editor.
 func (r *Renderer) StoryLines(v worldeditor.StoryLines) (string, error) {
 	data := &storyLinesData{
 		Address: LinesAddress(v.Key, ident.ObjectiveKey(v.Current)).String(),

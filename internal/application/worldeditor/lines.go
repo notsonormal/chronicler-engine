@@ -11,8 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
-// This file holds the screen "Story lines" and the dialog of a new Objective.
-
 // StoryLines is the picture of what needs what among the Objectives of a World, and the drawer of
 // the selected one.
 type StoryLines struct {
@@ -35,7 +33,6 @@ type StoryLines struct {
 	Fields  *ObjectiveFields
 }
 
-// StoryBox is one Objective in the picture.
 type StoryBox struct {
 	storylines.Box
 	Name, Place, Unfinished, Direction string
@@ -99,7 +96,6 @@ const (
 	neverStartsMark = "Never starts"
 )
 
-// unfinished says what an Objective still lacks.
 func unfinished(w world.World, o world.Objective) string {
 	noEnding := worldcheck.Unended(w, o)
 	switch {
@@ -116,14 +112,12 @@ func unfinished(w world.World, o world.Objective) string {
 	}
 }
 
-// The places in the story where a new Objective can go.
 const (
 	SpotAfter  = "after"
 	SpotBeside = "beside"
 	SpotStart  = "start"
 )
 
-// NewObjective is the dialog of a new Objective.
 type NewObjective struct {
 	Key  ident.WorldKey
 	Name string

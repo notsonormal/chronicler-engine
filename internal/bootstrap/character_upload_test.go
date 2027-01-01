@@ -61,7 +61,6 @@ func addCharacterWithHeadshot(
 	return key
 }
 
-// served answers a request with a handler, with no server.
 type served struct{ handler http.Handler }
 
 func (s served) Do(req *http.Request) (*http.Response, error) {

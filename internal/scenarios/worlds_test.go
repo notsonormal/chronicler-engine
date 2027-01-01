@@ -22,7 +22,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-// postSettings saves fields of the World settings, as the page does.
 func postSettings(t *testing.T, a *harness.App, key string, fields ...string) {
 	t.Helper()
 	postExpectEmpty200(t, a, "/worlds/"+key+"/settings", formOf(fields...))

@@ -15,7 +15,6 @@ type PlaceNote struct {
 	Place, Event, Scenario, Needed *NamedPart
 }
 
-// NamedPart is a part of the World that a sentence names, with its page.
 type NamedPart struct {
 	Ref  world.PartRef
 	Name string

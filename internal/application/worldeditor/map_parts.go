@@ -8,9 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
-// This file holds the fields of the pages of a Room and of a Region.
-
-// RoomFields is what the page of a Room edits.
 type RoomFields struct {
 	Name        string
 	Description string
@@ -32,7 +29,6 @@ type RoomFields struct {
 	HasHidden             bool
 }
 
-// ExitField is the exit on one side of a Room, with To empty when there is none.
 type ExitField struct {
 	// Missing says that the stored exit leads to a Room that is not on the map.
 	Missing        bool
@@ -41,7 +37,6 @@ type ExitField struct {
 	NoWayBack bool
 }
 
-// RegionFields is what the page of a Region edits.
 type RegionFields struct {
 	Name       string
 	Hidden     bool

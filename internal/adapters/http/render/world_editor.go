@@ -24,7 +24,6 @@ func crumbs(pageHref, name string) worldCrumbs {
 	return worldCrumbs{ListHref: worldHref(ScreenWorlds, ""), PageHref: pageHref, Name: name}
 }
 
-// worldsData is the one screen of the Worlds tab that is shown.
 type worldsData struct {
 	List  *worldListData
 	Page  *worldPageData
@@ -99,14 +98,12 @@ type person struct {
 	Thumb views.TreeThumb
 }
 
-// versionData says that the page shows an earlier version of the World.
 type versionData struct {
 	Number               int
 	At                   versionStamp
 	RestoreURL, BackHref string
 }
 
-// fold is a named text that opens on a click.
 type fold struct {
 	ID, Name, Note, Text string
 	Texts                []worldeditor.PartText

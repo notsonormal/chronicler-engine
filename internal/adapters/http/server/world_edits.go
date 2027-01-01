@@ -57,8 +57,6 @@ func (s *server) saveWorldSettings(w http.ResponseWriter, r *http.Request) {
 	s.writeStoryNote(w, r, key, func(now world.World) string { return worldeditor.EditedNote(now, changes) })
 }
 
-// saveRoomImage saves the slot of the Default Room Image: an uploaded file, or else the picture
-// that is chosen, which is none after "Remove".
 // readRoomImage reads the form of the slot of one image of a Room: an uploaded file, or else the
 // path of the chosen picture, which is "" after "Remove". ok is false when it has answered with a
 // refusal.
@@ -88,7 +86,6 @@ func (s *server) readRoomImage(
 	return "", &catalogue.PortraitUpload{Data: data}, true
 }
 
-// saveRoomImage saves the Default Room Image of a World.
 func (s *server) saveRoomImage(w http.ResponseWriter, r *http.Request) {
 	key := ident.WorldKey(r.PathValue("world_key"))
 	path, upload, ok := s.readRoomImage(w, r, "default_room_image", saveWorldWords)
@@ -106,7 +103,6 @@ func (s *server) saveRoomImage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// saveImageOfRoom saves the image of one Room.
 func (s *server) saveImageOfRoom(w http.ResponseWriter, r *http.Request) {
 	path, upload, ok := s.readRoomImage(w, r, "image_path", saveRoomWords)
 	if !ok {
@@ -168,7 +164,6 @@ func parseSettingsForm(form url.Values) (world.SettingsEdit, error) {
 	return edit, nil
 }
 
-// writeNote answers an edit with the sentence that the head of the editor shows.
 func writeNote(w http.ResponseWriter, note string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)

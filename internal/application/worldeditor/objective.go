@@ -9,8 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
-// This file holds the page of an Objective.
-
 // ObjectiveFields are the fields of an Objective. Each list comes with what it can still take.
 type ObjectiveFields struct {
 	Name, Direction, DoneWhen string
@@ -27,8 +25,7 @@ type ObjectiveFields struct {
 	Loose  []Option
 
 	Needs, OtherNeeds []Option
-	// NeededBy are the Objectives that wait for this one.
-	NeededBy []Option
+	NeededBy          []Option
 
 	HasMap bool
 	Place  string
@@ -39,7 +36,6 @@ type ObjectiveFields struct {
 	Lore, OtherLore   []Option
 }
 
-// ObjectiveEvent is an Event or a Nudge of an Objective.
 type ObjectiveEvent struct {
 	Key, Name, Kind, When string
 	Ends                  bool
@@ -124,7 +120,6 @@ func objectiveFields(c world.Contents, o world.Objective) *ObjectiveFields {
 	return f
 }
 
-// Warning is something that the author has to put right, with the field where that is done.
 type Warning struct {
 	Text, Field, Link string
 }
@@ -144,7 +139,6 @@ func objectiveDeleteQuestion(w world.World, o world.Objective) string {
 	}
 	var note strings.Builder
 	note.WriteString(question)
-	// The sentences below name what goes with the Objective and what waits for other ones.
 	also := changes
 	also.Triggers = nil
 	if len(gone) > 0 {

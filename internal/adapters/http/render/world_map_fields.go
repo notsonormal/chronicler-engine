@@ -22,7 +22,6 @@ type exitBlock struct {
 	Note   string
 }
 
-// newRoomURL opens the dialog that adds a Room with an exit from another one.
 func newRoomURL(key ident.WorldKey, values url.Values) string {
 	return "/fragment/worlds/" + url.PathEscape(string(key)) + "/rooms/new?" + values.Encode()
 }
@@ -35,12 +34,10 @@ func exitNames(exits []worldeditor.ExitField) string {
 	return worldeditor.AndList(names)
 }
 
-// missingRoom is the choice that shows a stored key of a Room that is not on the map.
 func missingRoom(key string) views.ChoiceOption {
 	return views.ChoiceOption{Value: key, Label: "“" + key + "”, which is not on the map", Selected: true}
 }
 
-// roomBlocks are the fields of a Room. screen is the screen that they stand on.
 func roomBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage, href func(world.PartKind) func(string) string, screen WorldScreen) {
 	r := page.Room
 	f.text("name", "Name", "", r.Name, 0)

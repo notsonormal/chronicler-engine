@@ -26,7 +26,6 @@ type Finding struct {
 	Text string
 }
 
-// Group names a kind of finding that a World often has many of.
 type Group string
 
 const (

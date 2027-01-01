@@ -180,14 +180,12 @@ type Version struct {
 	Back Patch
 }
 
-// Step is an edit that Undo or Redo can apply.
 type Step struct {
 	ID   int
 	At   time.Time
 	Back Patch
 }
 
-// VersionMark names one version of a World.
 type VersionMark struct {
 	Number int
 	At     time.Time
@@ -213,7 +211,6 @@ func (h History) Clone() History {
 	return h
 }
 
-// Versions lists the versions, oldest first.
 func (h History) Versions() []VersionMark {
 	if h.Newest == 0 {
 		return nil

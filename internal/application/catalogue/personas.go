@@ -172,7 +172,6 @@ func (s *Personas) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sour
 	}
 }
 
-// Update saves the card of a Free Persona.
 func (s *Personas) Update(ctx context.Context, key ident.PersonaKey, card world.Persona, uploads PortraitUploads) (world.Persona, error) {
 	existing, err := s.store.Personas(ctx)
 	if err != nil {
@@ -202,7 +201,6 @@ func (s *Personas) saveFree(
 	return prepared, nil
 }
 
-// Add puts a new World Persona with that name into the World and gives her key.
 func (s *Personas) Add(ctx context.Context, worldKey ident.WorldKey, name string) (ident.PersonaKey, error) {
 	return addPart(ctx, s.worlds, worldKey, func(c *world.Contents, tag string) (ident.PersonaKey, error) {
 		return c.AddPersona(name, tag)

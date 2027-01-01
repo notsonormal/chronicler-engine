@@ -125,7 +125,6 @@ func (s *Characters) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, so
 	}
 }
 
-// Add puts a new Character with that name into the World and gives her id.
 func (s *Characters) Add(ctx context.Context, worldKey ident.WorldKey, name string) (ident.CharacterID, error) {
 	return addPart(ctx, s.worlds, worldKey, func(c *world.Contents, tag string) (ident.CharacterID, error) {
 		return c.AddCharacter(name, tag)

@@ -29,7 +29,6 @@ func (s *Triggers) StoredName(ctx context.Context, worldKey ident.WorldKey, trig
 	return ""
 }
 
-// Add puts a new Event or Nudge into the World and returns its key.
 func (s *Triggers) Add(ctx context.Context, worldKey ident.WorldKey, draft world.NewTrigger) (ident.TriggerKey, error) {
 	tag := newKeyTag()
 	var key ident.TriggerKey
@@ -43,14 +42,12 @@ func (s *Triggers) Add(ctx context.Context, worldKey ident.WorldKey, draft world
 	return key, nil
 }
 
-// Edit changes the fields that edit names.
 func (s *Triggers) Edit(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, edit world.TriggerEdit) error {
 	return s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
 		return refused(c.World.EditTrigger(triggerKey, edit, c.CharacterList()))
 	})
 }
 
-// Switch makes the Trigger an Event or a Nudge.
 func (s *Triggers) Switch(
 	ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, to world.TriggerKind,
 ) (world.AlsoChanged, error) {
@@ -74,7 +71,6 @@ func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerK
 	})
 }
 
-// SetEnds makes the Event the ending of its Objective, or takes that ending away.
 func (s *Triggers) SetEnds(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, ends bool) (world.AlsoChanged, error) {
 	return s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (world.AlsoChanged, error) { return w.SetEnds(triggerKey, ends) })
 }

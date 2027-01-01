@@ -14,9 +14,7 @@ type worldMapData struct {
 	Head    frameHead
 
 	NewRoomURL, NewRegionURL string
-	// Rooms and Moments lead to a Room of the map and to the map as the player sees it. Each value is
-	// an address.
-	Rooms, Moments []views.ChoiceOption
+	Rooms, Moments           []views.ChoiceOption
 	// AtMoment says that the map is shown at a moment, and At how its Place was taken.
 	AtMoment bool
 	At       []sentencePart

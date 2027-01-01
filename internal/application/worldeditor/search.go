@@ -6,7 +6,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// HitGroup is the parts of one kind that have what the person looks for.
 type HitGroup struct {
 	Title string
 	Hits  []Hit
@@ -70,7 +69,6 @@ func find(query string, part world.PartRef, name string, texts []string) (Hit, b
 	return Hit{}, false
 }
 
-// written gives every text of the page that an author wrote.
 func (p *PartPage) written() []string {
 	var out []string
 	if r := p.Room; r != nil {

@@ -9,9 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// This file words what an edit of a part also changed, for the head of the editor and for the
-// question before a delete.
-
 // EditedNote says what an edit changed besides what it names, and is empty when it changed nothing
 // else. w is the World after the edit.
 func EditedNote(w world.World, changes world.AlsoChanged) string {
@@ -25,7 +22,6 @@ func EditedNote(w world.World, changes world.AlsoChanged) string {
 	return strings.TrimSpace(switchedNote(changes.Switched) + exitsNote(w, changes) + gone + NeedsNote(w, changes) + StartsNote(w, changes))
 }
 
-// exitsNote says what an edit of an exit did to the way back.
 func exitsNote(w world.World, changes world.AlsoChanged) string {
 	note := ""
 	if len(changes.NewExits) > 0 {
@@ -58,7 +54,6 @@ func switchedNote(before *world.Trigger) string {
 	return note
 }
 
-// NeedsNote says what the Objectives that wait for something else now wait for.
 func NeedsNote(w world.World, changes world.AlsoChanged) string {
 	note := ""
 	for _, key := range changes.Needs {
@@ -72,7 +67,6 @@ func NeedsNote(w world.World, changes world.AlsoChanged) string {
 	return note
 }
 
-// StartsNote says with which Objectives the changed starting scenarios now start.
 func StartsNote(w world.World, changes world.AlsoChanged) string {
 	var note strings.Builder
 	for _, sc := range w.Scenarios {
@@ -90,7 +84,6 @@ func StartsNote(w world.World, changes world.AlsoChanged) string {
 	return note.String()
 }
 
-// QuotedNames names the Objectives of the keys, as a list in a sentence.
 func QuotedNames(w world.World, keys []ident.ObjectiveKey) string {
 	names := make([]string, len(keys))
 	for i, key := range keys {
@@ -110,7 +103,6 @@ func exitList(w world.World, exits []world.Exit) string {
 	return AndList(names)
 }
 
-// AndList joins items as a sentence does.
 func AndList(items []string) string {
 	if len(items) < 2 {
 		return strings.Join(items, "")
@@ -124,7 +116,6 @@ func DeleteQuestion(before world.World, noun, name string, changes world.AlsoCha
 	return "Delete the " + noun + " “" + name + "”?" + deletedAlso(before, changes, true)
 }
 
-// DeletedPartNote says that a part is deleted, and what else that changed.
 func DeletedPartNote(before world.World, name string, changes world.AlsoChanged) string {
 	return "“" + name + "” is deleted." + deletedAlso(before, changes, false)
 }

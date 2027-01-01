@@ -11,11 +11,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// frameHead is what every screen of the editor has above it.
 type frameHead struct {
-	Key  string
-	Name string
-	// ListHref leads to the Worlds and PageHref to the page of this World.
+	Key                string
+	Name               string
 	ListHref, PageHref string
 
 	Screens []screenTab
@@ -24,10 +22,8 @@ type frameHead struct {
 	CanUndo bool
 	CanRedo bool
 	// HasParts says that the screen has a list of parts, which a narrow screen opens with a button.
-	HasParts bool
-	// VersionsURL opens the list of versions.
-	VersionsURL string
-	// CheckHref is the screen "Check this World", and CheckLabel says what it found.
+	HasParts              bool
+	VersionsURL           string
 	CheckHref, CheckLabel string
 	Checking, Stops       bool
 }
@@ -61,11 +57,9 @@ type frameData struct {
 	SettingsCurrent bool
 	Find            string
 	Hits            []hitGroup
-	// Found is how many parts Find shows.
-	Found  int
-	Groups []navGroup
+	Found           int
+	Groups          []navGroup
 
-	// Settings are the fields of the World settings, and Part is the page of any other part.
 	Settings   []block
 	SettingsID string
 	Part       *partData

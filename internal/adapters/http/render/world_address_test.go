@@ -34,7 +34,7 @@ func TestAWorldAddressThatNamesNothingGivesTheNearestScreen(t *testing.T) {
 	}
 }
 
-// A tab of the browser can still hold a selection of the former tree.
+// A tab of the browser can still hold an address of the "world:<key>" form.
 func TestASelectionOfTheFormerTreeReadsAsAnAddress(t *testing.T) {
 	t.Parallel()
 	for old, want := range map[string]string{

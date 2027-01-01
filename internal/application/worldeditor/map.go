@@ -10,8 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// This file holds the screen "Map".
-
 // MapScreen is the Rooms of a World, and the drawer of the selected Room or Region.
 type MapScreen struct {
 	Key     ident.WorldKey

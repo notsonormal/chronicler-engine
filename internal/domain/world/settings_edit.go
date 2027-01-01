@@ -33,7 +33,6 @@ func (w *World) EditSettings(edit SettingsEdit) error {
 	return nil
 }
 
-// set puts the new value into field, if there is one.
 func set[T any](field, value *T) {
 	if value != nil {
 		*field = *value

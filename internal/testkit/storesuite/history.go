@@ -59,7 +59,6 @@ func (e *editing) deleteCharacter(ctx context.Context, key ident.WorldKey, id id
 	return err
 }
 
-// contents reads the World "alpha" with its cards.
 func (e *editing) contents() world.Contents {
 	e.t.Helper()
 	const key = "alpha"
@@ -86,7 +85,6 @@ func (e *editing) versions(key ident.WorldKey) []int {
 	return numbers
 }
 
-// version reads a version of the World "alpha".
 func (e *editing) version(number int) world.Contents {
 	e.t.Helper()
 	const key = "alpha"
@@ -128,7 +126,6 @@ func (e *editing) wantVersions(what string, key ident.WorldKey, want ...int) {
 	}
 }
 
-// reopen opens the store again, as a restart does.
 func (e *editing) reopen(b storetest.Backend) {
 	e.t.Helper()
 	if !b.SQLite {
@@ -188,7 +185,6 @@ func testSittings(t *testing.T, design storetest.Design) {
 	})
 }
 
-// uploaded puts an image into the store and gives the reference to it.
 func (e *editing) uploaded(name string) string {
 	e.t.Helper()
 	img := storetest.MakeImage(world.ImagePNG, []byte(name))

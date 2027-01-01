@@ -17,7 +17,6 @@ const (
 	TriggerNudge
 )
 
-// withArticle names one of the kind in a sentence.
 func (k TriggerKind) withArticle() string {
 	if k == TriggerNudge {
 		return "a " + k.String()
@@ -80,7 +79,6 @@ type TriggerEdit struct {
 	RemoveCharacter ident.CharacterID
 }
 
-// MoveDirection is one place up or down in the order of the Triggers.
 type MoveDirection int
 
 const (

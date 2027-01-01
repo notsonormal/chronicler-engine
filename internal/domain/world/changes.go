@@ -24,13 +24,11 @@ const (
 	PartLoreEntry
 )
 
-// PartRef names one part of a World. The World settings have no key.
 type PartRef struct {
 	Kind PartKind
 	Key  string
 }
 
-// PartAction is what a change did to a part.
 type PartAction int
 
 const (

@@ -81,5 +81,4 @@ func indexRunes(text, wanted []rune) int {
 	return -1
 }
 
-// oneLine is text with each run of white space as one space.
 func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }

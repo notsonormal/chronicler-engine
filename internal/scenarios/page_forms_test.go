@@ -19,7 +19,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
-// pageForm is a form of a page that saves on its own, as a browser reads it.
 type pageForm struct {
 	id, url string
 	// values are what a browser posts, with the line breaks of a textarea as CRLF.
@@ -50,7 +49,6 @@ func (f pageForm) post(t *testing.T, a *harness.App, values url.Values) {
 	}
 }
 
-// pageForms gives the forms of the page that post to base or under it.
 func pageForms(page, base string) []pageForm {
 	var out []pageForm
 	var form *pageForm
@@ -142,12 +140,10 @@ func last(values []string) string {
 	return values[len(values)-1]
 }
 
-// fieldNames gives the names of the fields of a form, also of the boxes that post nothing now.
 func (f pageForm) fieldNames() []string {
 	return slices.Compact(slices.Sorted(slices.Values(append(slices.Collect(maps.Keys(f.values)), f.checks...))))
 }
 
-// ticked gives what a browser posts for the box after a click on it.
 func (f pageForm) ticked(name string) []string {
 	box := f.choices[name][0]
 	values := slices.Clone(f.values[name])

@@ -90,7 +90,6 @@ func appWithTriggerWorld(t *testing.T, triggers []world.Trigger, withGame bool, 
 	return harness.New(t, opts...)
 }
 
-// saveEvent posts one field of the page of an Event or a Nudge, as the page does.
 func saveEvent(t *testing.T, a *harness.App, key, field string, values ...string) {
 	t.Helper()
 	rec := a.Post("/worlds/keep/events/"+key, url.Values{field: values})
@@ -525,7 +524,6 @@ func TestAfterCountWithoutAnObjectiveCountsTheNarrationsOfTheGame(t *testing.T) 
 	}
 }
 
-// assertMoveOff checks that the page of the Trigger of key does not offer a move in direction.
 func assertMoveOff(t *testing.T, a *harness.App, key, direction string) {
 	t.Helper()
 	page := a.Get(editURI("keep", "trigger/"+key)).Body.String()

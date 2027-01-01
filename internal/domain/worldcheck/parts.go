@@ -98,12 +98,10 @@ func NeverStarts(w world.World, o world.Objective) string {
 	return "the Objectives that it waits for need each other in a circle"
 }
 
-// Unended says that nothing ends the Objective.
 func Unended(w world.World, o world.Objective) bool {
 	return o.DoneWhen == "" && !slices.ContainsFunc(w.Triggers, func(t world.Trigger) bool { return t.Key == o.DoneBy })
 }
 
-// UnendedResult says what follows from an Objective without an ending.
 func UnendedResult(w world.World, o world.Objective) string {
 	if slices.ContainsFunc(w.Objectives, func(other world.Objective) bool { return slices.Contains(other.Needs, o.Key) }) {
 		return "A Game never gets past it, and what needs it never starts."
@@ -111,7 +109,6 @@ func UnendedResult(w world.World, o world.Objective) string {
 	return "It stays current until the Game ends. That is right only for the last one of a story."
 }
 
-// Exit is an exit of a Room.
 type Exit struct {
 	Side string
 	To   ident.RoomID

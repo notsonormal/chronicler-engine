@@ -16,16 +16,11 @@ const (
 	ScreenWorlds     WorldScreen = "worlds"
 	ScreenQuickSetup WorldScreen = "quick-setup"
 	ScreenWorld      WorldScreen = "world"
-	// ScreenEdit is a screen of one World, after its key.
-	ScreenEdit WorldScreen = "edit"
-	// ScreenLines is the screen "Story lines" of one World.
-	ScreenLines WorldScreen = "lines"
-	// ScreenMap is the screen "Map" of one World.
-	ScreenMap WorldScreen = "map"
-	// ScreenCheck is the screen "Check this World".
-	ScreenCheck WorldScreen = "check"
-	// ScreenTry is the screen "Try it".
-	ScreenTry WorldScreen = "try"
+	ScreenEdit       WorldScreen = "edit"
+	ScreenLines      WorldScreen = "lines"
+	ScreenMap        WorldScreen = "map"
+	ScreenCheck      WorldScreen = "check"
+	ScreenTry        WorldScreen = "try"
 )
 
 // partWords is the word of the address for each kind of part, after the term of the glossary. The
@@ -41,7 +36,6 @@ var partWords = map[world.PartKind]string{
 	world.PartLoreEntry: "lore",
 }
 
-// PartAddress is the one address of a part of a World.
 func PartAddress(key ident.WorldKey, part world.PartRef) WorldAddress {
 	address := WorldAddress{Screen: ScreenEdit, World: key}
 	if word, ok := partWords[part.Kind]; ok {
@@ -50,7 +44,6 @@ func PartAddress(key ident.WorldKey, part world.PartRef) WorldAddress {
 	return address
 }
 
-// LinesAddress is the screen "Story lines", with an Objective selected if objective is not empty.
 func LinesAddress(key ident.WorldKey, objective ident.ObjectiveKey) WorldAddress {
 	address := WorldAddress{Screen: ScreenLines, World: key}
 	if objective != "" {
@@ -59,7 +52,6 @@ func LinesAddress(key ident.WorldKey, objective ident.ObjectiveKey) WorldAddress
 	return address
 }
 
-// MapAddress is the screen "Map", with a Room or a Region selected if part is one.
 func MapAddress(key ident.WorldKey, part world.PartRef) WorldAddress {
 	address := WorldAddress{Screen: ScreenMap, World: key}
 	if part.Kind == world.PartRoom || part.Kind == world.PartRegion {
@@ -77,12 +69,10 @@ func MomentAddress(key ident.WorldKey, moment world.PartRef) WorldAddress {
 
 const versionWord = "version"
 
-// VersionAddress is the World page as an earlier version of the World holds it.
 func VersionAddress(key ident.WorldKey, number int) WorldAddress {
 	return WorldAddress{Screen: ScreenWorld, World: key, Part: []string{versionWord, strconv.Itoa(number)}}
 }
 
-// Version is the number of the version that the address names.
 func (a WorldAddress) Version() (int, bool) {
 	if len(a.Part) != 2 || a.Part[0] != versionWord {
 		return 0, false
@@ -118,8 +108,7 @@ func (a WorldAddress) SelectedPart() world.PartRef {
 type WorldAddress struct {
 	Screen WorldScreen
 	World  ident.WorldKey
-	// Part names what is selected on the screen. It is empty for the screen as a whole.
-	Part []string
+	Part   []string
 }
 
 // ParseWorldAddress never fails: an address that names no screen gives the nearest one that exists.
@@ -172,8 +161,8 @@ func (a WorldAddress) String() string {
 	return strings.Join(segments, "/")
 }
 
-// oldAddressPrefix starts a selection of the tree that the editor replaced. A tab of the browser
-// can still hold one: "world:<key>", "world:<key>:<group or story>" or "world:<key>:<kind>:<part>".
+// A tab of the browser can still hold an address of the form "world:<key>",
+// "world:<key>:<group or story>" or "world:<key>:<kind>:<part>".
 const oldAddressPrefix = "world:"
 
 func fromOldAddress(rest string) string {

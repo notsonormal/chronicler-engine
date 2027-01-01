@@ -59,7 +59,6 @@ type graph struct {
 	longest map[ident.ObjectiveKey]int
 }
 
-// Lines returns the separate story lines in the order of the World.
 func Lines(objectives []world.Objective) []Line {
 	return newGraph(objectives).lines()
 }

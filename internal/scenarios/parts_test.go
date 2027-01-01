@@ -33,8 +33,6 @@ func saveFields(t *testing.T, a *harness.App, page string, pairs ...string) {
 	}
 }
 
-// postPortraits saves the slot of a portrait, with the uploaded files or the picture that the
-// fields name.
 func postPortraits(t *testing.T, a *harness.App, page string, fields map[string]string, files ...uploadPart) *httptest.ResponseRecorder {
 	t.Helper()
 	return postMultipart(t, a, page+"/images", fields, files...)

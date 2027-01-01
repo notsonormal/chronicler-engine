@@ -116,7 +116,6 @@ func (t tryWorld) reason(tr world.Trigger, r rules.Reason) string {
 	return ""
 }
 
-// Narrations is "1 Narration" or "n Narrations".
 func Narrations(n int) string {
 	if n == 1 {
 		return "1 Narration"

@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// objectiveBlocks are the fields of the page of an Objective.
 func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *worldeditor.ObjectiveFields, href func(world.PartKind) func(string) string) {
 	f.warnings(o.Warnings)
 	f.text("name", "Name", "Only you see the name.", o.Name, 0)
@@ -30,7 +29,6 @@ func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *world
 				"For example: “Marta has told the truth about the letter.”", o.DoneWhen, 3)
 	}
 
-	// What the player sees of the Objective stands with what ends it.
 	if o.HasMap {
 		choice := f.choiceOf("place", "Place",
 			"The Room or Region where this happens. The player's map shows the way to it.",

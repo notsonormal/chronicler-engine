@@ -10,8 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// This file makes the blocks of the page of an Event or a Nudge.
-
 func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKind) func(string) string) {
 	e := page.Event
 	if !e.LoreOnly {
@@ -92,7 +90,6 @@ func (f *fieldSet) ending(e *worldeditor.EventFields) {
 	}
 }
 
-// The values of the switch between an Event and a Nudge.
 const (
 	kindEvent = "event"
 	kindNudge = "nudge"
@@ -148,7 +145,6 @@ func (f *fieldSet) place(e *worldeditor.EventFields) {
 	f.blocks = append(f.blocks, block{Choice: &choice})
 }
 
-// meeting is the condition on a Character: whether the player has met them, and who.
 func (f *fieldSet) meeting(e *worldeditor.EventFields) {
 	if e.OtherMeeting != "" {
 		f.blocks = append(f.blocks, block{Chips: &chipsBlock{
@@ -177,7 +173,6 @@ func (f *fieldSet) meeting(e *worldeditor.EventFields) {
 	f.blocks = append(f.blocks, block{Row: []choiceBlock{meets, who}})
 }
 
-// placeGroups are the Regions and their Rooms, as the options of a place.
 func placeGroups(places []worldeditor.PlaceGroup, selected string) []optionGroup {
 	var out []optionGroup
 	for _, group := range places {

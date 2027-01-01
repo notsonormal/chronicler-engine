@@ -8,14 +8,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// Exit is one way out of a Room.
 type Exit struct {
 	Room ident.RoomID
 	Side string
 	To   ident.RoomID
 }
 
-// The sides of the compass.
 const (
 	North = "north"
 	South = "south"
@@ -36,7 +34,6 @@ var oppositeSides = map[string]string{
 // OppositeSide is the side of the way back, or "" for a side that has none.
 func OppositeSide(side string) string { return oppositeSides[side] }
 
-// RoomExit is an exit to set: the side of the Room and where it leads.
 type RoomExit struct {
 	Side string
 	To   ident.RoomID
@@ -61,7 +58,6 @@ type RoomEdit struct {
 	RemoveShownBy ident.ObjectiveKey
 }
 
-// AddRoom puts a new Room at the end of the Region.
 func (w *World) AddRoom(region ident.RegionID, name, tag string) (ident.RoomID, error) {
 	name, key, err := newNamed(name, "Room", tag)
 	if err != nil {
@@ -138,7 +134,6 @@ func (w *World) EditRoom(id ident.RoomID, edit RoomEdit) (AlsoChanged, error) {
 	return changes, nil
 }
 
-// editShownBy puts the Room into what an Objective shows, or takes it out.
 func (w *World) editShownBy(id ident.RoomID, add, remove ident.ObjectiveKey, changes *AlsoChanged) error {
 	if add != "" {
 		if _, ok := w.Objective(add); !ok {

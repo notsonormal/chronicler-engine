@@ -16,31 +16,25 @@ type newPartData struct {
 	Rooms         []views.ChoiceOption
 	// TextLabel names the second field of a part that cannot be without a text.
 	TextLabel string
-	// Objective is the one that a new Event or Nudge belongs to.
 	Objective string
 	// Hint says what a part of the kind is for, where two kinds are easy to mix up.
-	Hint string
-	// Regions are offered to a Room that is added beside no other one.
+	Hint    string
 	Regions []views.ChoiceOption
 	// Screen is the screen that asks, and From and Side the Room beside which a new one comes.
 	Screen, From, Side string
 }
 
-// NewPartForm is what the dialog of a new part is drawn from.
 type NewPartForm struct {
-	Kind world.PartKind
-	// Rooms are offered to a starting scenario.
+	Kind  world.PartKind
 	Rooms []worldeditor.Option
 	// Regions are offered to a Room, unless From names the Room beside which it comes, on Side.
 	Regions      []worldeditor.Option
 	Region       string
 	From, Side   string
 	FromRoomName string
-	// Screen is the screen that asks, which then shows the new part.
-	Screen WorldScreen
+	Screen       WorldScreen
 }
 
-// NewPart draws the dialog that asks for the name of a new part.
 func (r *Renderer) NewPart(key ident.WorldKey, form NewPartForm) (string, error) {
 	data := newPartData{
 		Title:     "New " + worldeditor.PartNoun(form.Kind),
@@ -69,7 +63,6 @@ var newPartHints = map[world.PartKind]string{
 	world.PartLoreEntry: "For background such as places, history and customs. A person whom the player can meet is a Character.",
 }
 
-// NewTrigger draws the dialog of a new Event or Nudge.
 func (r *Renderer) NewTrigger(key ident.WorldKey, kind world.TriggerKind, objective string) (string, error) {
 	path := "/events"
 	if kind == world.TriggerNudge {

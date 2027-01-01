@@ -9,7 +9,7 @@ function worldsHashAddress() {
 
 function rememberedWorldsAddress() {
   try {
-    // The second key holds a selection of the former tree, which the server still reads.
+    // A browser can hold its place under the second key, and the server reads it.
     return sessionStorage.getItem(WORLDS_ADDRESS_KEY) || sessionStorage.getItem("chronicle.worldsSelection") || "worlds";
   } catch (e) {
     return "worlds";

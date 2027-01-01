@@ -33,16 +33,13 @@ type Frame struct {
 	Links    []LinkGroup
 }
 
-// Group is one group of the list of parts.
 type Group struct {
-	Kind world.PartKind
-	// Title is the heading of the group.
+	Kind  world.PartKind
 	Title string
 	Count int
 	Items []Item
 }
 
-// Item is a part in the list.
 type Item struct {
 	Ref  world.PartRef
 	Name string
@@ -51,14 +48,12 @@ type Item struct {
 	// Pictured is set for a part that has a portrait, with its path in Image.
 	Pictured bool
 	Image    string
-	// Flagged marks a Trigger that never fires.
-	Flagged bool
+	Flagged  bool
 	// Lacks says in words what the part still needs to work.
 	Lacks    string
 	Children []Item
 }
 
-// Settings is what the page of the World settings edits.
 type Settings struct {
 	Name             string
 	Description      string

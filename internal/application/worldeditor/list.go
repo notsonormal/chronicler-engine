@@ -19,7 +19,6 @@ type ListedWorld struct {
 	Games       int
 }
 
-// List gives the Worlds and the Free Personas, each by name.
 func (r *Reader) List(ctx context.Context) (List, error) {
 	details, err := r.worlds.ListDetails(ctx)
 	if err != nil {

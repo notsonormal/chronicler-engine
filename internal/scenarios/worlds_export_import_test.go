@@ -107,7 +107,6 @@ func unpackWorldZipToDir(t *testing.T, raw []byte, dir string) {
 	}
 }
 
-// seedRichExportableWorld edits the World and gives the key of the Character that it adds.
 func seedRichExportableWorld(a *harness.App, key ident.WorldKey) string {
 	a.T.Helper()
 	if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", "room_banner.png"), testPNGBytes, 0o644); err != nil {

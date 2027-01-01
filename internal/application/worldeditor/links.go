@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// LinkGroup is the parts of one kind that a part is connected to.
 type LinkGroup struct {
 	Title string
 	Links []Link
@@ -147,7 +146,6 @@ func refs[K ~string](kind world.PartKind, keys []K) []world.PartRef {
 	return out
 }
 
-// flatten gives every part of the list, each with the parts under it after it.
 func flatten(groups []Group) []Item {
 	var out []Item
 	var walk func([]Item)

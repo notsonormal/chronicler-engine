@@ -7,9 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// This file holds the parts whose page edits each stored field.
-
-// Option is a part, by key and name, that a field holds or can take.
 type Option struct {
 	Key  string
 	Name string
@@ -24,8 +21,7 @@ type ScenarioFields struct {
 
 	Characters, OtherCharacters []Option
 	Objectives, OtherObjectives []Option
-	// Fired are the Events and Nudges that already happened.
-	Fired, OtherFired []Option
+	Fired, OtherFired           []Option
 }
 
 // CardFields are the fields of a Character or of a World Persona.
@@ -42,7 +38,6 @@ type CardFields struct {
 type CharacterFields struct {
 	Loading       Loading
 	Relationships []Relationship
-	// OtherPartners can still get a Relationship.
 	OtherPartners []Option
 }
 
@@ -59,7 +54,6 @@ const (
 	CharacterPartner = "character:"
 )
 
-// Relationship is a Relationship of a Character.
 type Relationship struct {
 	Partner string
 	With    string
@@ -100,7 +94,6 @@ func characterOptions(c world.Contents) []Option {
 	return out
 }
 
-// RoomOptions are the Rooms of a World, each with the name of its Region.
 func RoomOptions(w world.World) []Option {
 	var out []Option
 	for _, region := range w.Map.Regions {

@@ -38,7 +38,6 @@ type TryAnswer struct {
 	Done    []ident.ObjectiveKey `json:"done,omitempty"`
 }
 
-// TryHappened is an Event or a Nudge that came.
 type TryHappened struct {
 	Part  world.PartRef
 	Name  string
@@ -46,13 +45,11 @@ type TryHappened struct {
 	Text  string
 }
 
-// TryNamed is a part that "Try it" says something about.
 type TryNamed struct {
 	Part world.PartRef
 	Name string
 }
 
-// TryResult is what follows from one Narration.
 type TryResult struct {
 	Text string
 	// MovedTo is set when the player is in another Room than before.
@@ -68,20 +65,17 @@ type TryResult struct {
 	State story.SwipeState
 }
 
-// TryReason is one condition, and whether it is met.
 type TryReason struct {
 	Met  bool
 	Text string
 }
 
-// TryWaiting is an Event or a Nudge that can still come.
 type TryWaiting struct {
 	TryHappened
 	Ready   bool
 	Reasons []TryReason
 }
 
-// TryCurrent is a current Objective.
 type TryCurrent struct {
 	TryNamed
 	Narrations int
@@ -89,7 +83,6 @@ type TryCurrent struct {
 	DoneWhen string
 }
 
-// TryNow is where the story stands.
 type TryNow struct {
 	Room       TryNamed
 	Objectives []TryCurrent
@@ -105,7 +98,6 @@ type TryNow struct {
 	Happened []TryHappened
 }
 
-// TryPage is the screen "Try it".
 type TryPage struct {
 	Key     ident.WorldKey
 	Name    string
@@ -133,7 +125,6 @@ type TryPage struct {
 	Reason string
 }
 
-// tryWorld is the World that is tried, with its cards, and who plays it.
 type tryWorld struct {
 	w       world.World
 	persona world.Persona

@@ -26,7 +26,6 @@ type VersionEntry struct {
 	Oldest  bool
 }
 
-// Versions lists the versions of a World, newest first, each with what it changed.
 func (r *Reader) Versions(ctx context.Context, key ident.WorldKey) (VersionList, error) {
 	list := VersionList{Key: key}
 	err := r.worlds.EachVersion(ctx, key, func(mark world.VersionMark, before, after world.Contents) {
@@ -41,7 +40,6 @@ func (r *Reader) Versions(ctx context.Context, key ident.WorldKey) (VersionList,
 	return list, nil
 }
 
-// changedNames names the parts that differ, up to mostNamed, and counts the rest.
 func changedNames(before, after world.Contents) string {
 	var names []string
 	for _, c := range world.ChangedParts(before, after) {
