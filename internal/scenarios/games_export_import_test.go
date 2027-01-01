@@ -18,9 +18,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -236,26 +238,18 @@ func TestGameExportReturnsZipWithNoSecretsOrLLMMessages(t *testing.T) {
 	}
 	w.Objectives = []world.Objective{{Key: "o1", Direction: "Open gate.", DoneWhen: "Gate opened."}}
 
+	const secretAPIKey = "test-credential-sentinel-value"
+	const secretPrompt = "SECRET_LLM_PROMPT_SENTINEL"
+	const secretReply = "SECRET_LLM_REPLY_SENTINEL"
+
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Personas = []world.Persona{
 			{Key: "free_hero", WorldKey: "", CardSheet: world.CardSheet{Name: "Free Hero"}},
 		}
 		s.Presets[0].AllowedModes = append(s.Presets[0].AllowedModes, world.ModeInteractiveFiction)
 		s.DefaultSettings.ModeDefaults[world.ModeInteractiveFiction] = s.DefaultSettings.ModeDefaults[world.ModeNovel]
+		s.DefaultSettings.Connections[0].APIKey = secretAPIKey
 	})
-
-	const secretAPIKey = "test-credential-sentinel-value"
-	const secretPrompt = "SECRET_LLM_PROMPT_SENTINEL"
-	const secretReply = "SECRET_LLM_REPLY_SENTINEL"
-
-	cfg, err := a.Store.Settings(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Connections[0].APIKey = secretAPIKey
-	if err := a.Store.SaveSettings(ctx, cfg); err != nil {
-		t.Fatal(err)
-	}
 
 	gid := seedRichGameForExport(t, a, "export_world", "free_hero")
 	if _, err := a.Store.RecordCall(ctx, story.LLMMessage{
@@ -411,60 +405,103 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	}
 	dst.Game = dstGID
 
-	srcFileRec, err := src.Store.GameFileRecords(ctx, srcGID)
+	dstExpRec := dst.Get(fmt.Sprintf("/games/%d/export", dstGID))
+	if dstExpRec.Code != http.StatusOK {
+		t.Fatalf("re-export imported game = %d: %s", dstExpRec.Code, dstExpRec.Body)
+	}
+	codec := datafiles.GameFileCodec{}
+	srcGF, err := codec.DecodeGameFile(expRec.Body.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	dstFileRec, err := dst.Store.GameFileRecords(ctx, dstGID)
+	dstGF, err := codec.DecodeGameFile(dstExpRec.Body.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(dstFileRec.Story) != len(srcFileRec.Story) {
-		t.Fatalf("story length = %d, want %d", len(dstFileRec.Story), len(srcFileRec.Story))
+	if len(dstGF.Messages) != len(srcGF.Messages) {
+		t.Fatalf("story length = %d, want %d", len(dstGF.Messages), len(srcGF.Messages))
 	}
-	if len(dstFileRec.RewriteChats) != len(srcFileRec.RewriteChats) ||
-		len(dstFileRec.MemoryEntries) != len(srcFileRec.MemoryEntries) ||
-		len(dstFileRec.CardChanges) != len(srcFileRec.CardChanges) ||
-		len(dstFileRec.HistoryCuts) != len(srcFileRec.HistoryCuts) ||
-		len(dstFileRec.PlayerChanges) != len(srcFileRec.PlayerChanges) {
+	countSwipeArtifacts := func(gf games.GameFile) (chats, mems, ccs, cuts int, ccList []ports.ImportedCardChange) {
+		for _, m := range gf.Messages {
+			for _, sw := range m.Swipes {
+				chats += len(sw.RewriteChat)
+				mems += len(sw.MemoryEntries)
+				ccs += len(sw.CardChanges)
+				cuts += len(sw.HistoryCuts)
+				ccList = append(ccList, sw.CardChanges...)
+			}
+		}
+		return chats, mems, ccs, cuts, ccList
+	}
+	srcChats, srcMems, srcCCs, srcCuts, _ := countSwipeArtifacts(srcGF)
+	dstChats, dstMems, dstCCs, dstCuts, dstCCList := countSwipeArtifacts(dstGF)
+	if dstChats != srcChats || dstMems != srcMems || dstCCs != srcCCs || dstCuts != srcCuts ||
+		len(dstGF.PlayerChanges) != len(srcGF.PlayerChanges) {
 		t.Fatalf("counts differ: chats=%d/%d mem=%d/%d cc=%d/%d cuts=%d/%d pc=%d/%d",
-			len(dstFileRec.RewriteChats), len(srcFileRec.RewriteChats),
-			len(dstFileRec.MemoryEntries), len(srcFileRec.MemoryEntries),
-			len(dstFileRec.CardChanges), len(srcFileRec.CardChanges),
-			len(dstFileRec.HistoryCuts), len(srcFileRec.HistoryCuts),
-			len(dstFileRec.PlayerChanges), len(srcFileRec.PlayerChanges))
+			dstChats, srcChats, dstMems, srcMems, dstCCs, srcCCs, dstCuts, srcCuts,
+			len(dstGF.PlayerChanges), len(srcGF.PlayerChanges))
 	}
-	if !dstFileRec.Story[1].Swipes[0].Edited {
+	if !dstGF.Messages[1].Swipes[0].Edited {
 		t.Fatalf("expected edited swipe flag to survive import")
 	}
-	if !dstFileRec.CardChanges[1].Undone || dstFileRec.CardChanges[0].Undone {
-		t.Fatalf("card change undone flags = [%v, %v], want [false, true]", dstFileRec.CardChanges[0].Undone, dstFileRec.CardChanges[1].Undone)
+	if len(dstCCList) != 2 || dstCCList[0].Undone || !dstCCList[1].Undone {
+		t.Fatalf("card change undone flags = %+v, want [false, true]", dstCCList)
 	}
-	if !reflect.DeepEqual(dstFileRec.Dock, srcFileRec.Dock) {
-		t.Fatalf("dock = %+v, want %+v", dstFileRec.Dock, srcFileRec.Dock)
+	if !reflect.DeepEqual(dstGF.Dock, srcGF.Dock) {
+		t.Fatalf("dock = %+v, want %+v", dstGF.Dock, srcGF.Dock)
 	}
-	if dstFileRec.Game.DisplayName != srcFileRec.Game.DisplayName || !reflect.DeepEqual(dstFileRec.Game.Settings, srcFileRec.Game.Settings) {
-		t.Fatalf("game settings mismatch: got %+v, want %+v", dstFileRec.Game.Settings, srcFileRec.Game.Settings)
+	if dstGF.Game.DisplayName != srcGF.Game.DisplayName || !reflect.DeepEqual(dstGF.Game.Settings, srcGF.Game.Settings) {
+		t.Fatalf("game settings mismatch: got %+v, want %+v", dstGF.Game.Settings, srcGF.Game.Settings)
+	}
+	srcLog, err := src.Reader.StoryLog(ctx, srcGID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dstLog, err := dst.Reader.StoryLog(ctx, dstGID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dstLog.Entries) != len(srcLog.Entries) {
+		t.Fatalf("StoryLog entries = %d, want %d", len(dstLog.Entries), len(srcLog.Entries))
+	}
+	dstDock, err := dst.Reader.OptionsDock(ctx, dstGID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(dstDock.Options, srcGF.Dock.Offered) {
+		t.Fatalf("OptionsDock = %v, want %v", dstDock.Options, srcGF.Dock.Offered)
 	}
 
 	if dstGID == srcGID {
 		t.Fatalf("expected dstGID (%d) != srcGID (%d)", dstGID, srcGID)
 	}
 	srcBefore := len(src.Model.Requests())
-	srcBeforeRec, _ := src.Store.GameRecords(ctx, srcGID)
+	srcBeforePanel, err := src.Reader.LLMMessages(ctx, &srcGID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	src.Model.Queue("narration", mock.Reply{Text: "Next step."})
 	src.Run("examine the brass lock")
 	srcAfter := src.Model.Requests()[srcBefore:]
-	srcAfterRec, _ := src.Store.GameRecords(ctx, srcGID)
-	srcAfterCalls := srcAfterRec.LLMMessages[len(srcBeforeRec.LLMMessages):]
+	srcAfterPanel, err := src.Reader.LLMMessages(ctx, &srcGID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcNewRows := srcAfterPanel.Messages[len(srcBeforePanel.Messages):]
 
 	dstBefore := len(dst.Model.Requests())
-	dstBeforeRec, _ := dst.Store.GameRecords(ctx, dstGID)
+	dstBeforePanel, err := dst.Reader.LLMMessages(ctx, &dstGID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dst.Model.Queue("narration", mock.Reply{Text: "Next step."})
 	dst.Run("examine the brass lock")
 	dstAfter := dst.Model.Requests()[dstBefore:]
-	dstAfterRec, _ := dst.Store.GameRecords(ctx, dstGID)
-	dstAfterCalls := dstAfterRec.LLMMessages[len(dstBeforeRec.LLMMessages):]
+	dstAfterPanel, err := dst.Reader.LLMMessages(ctx, &dstGID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dstNewRows := dstAfterPanel.Messages[len(dstBeforePanel.Messages):]
 
 	if len(srcAfter) == 0 || len(srcAfter) != len(dstAfter) {
 		t.Fatalf("model call count mismatch: src=%d dst=%d", len(srcAfter), len(dstAfter))
@@ -487,20 +524,27 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 			t.Fatalf("prompt %d (%s) differs between original and imported Game:\nsrc: %s\ndst: %s", i, reqSrc.Purpose, bSrc, bDst)
 		}
 	}
-	if len(srcAfterCalls) == 0 || len(srcAfterCalls) != len(dstAfterCalls) {
-		t.Fatalf("LLM call count mismatch: src=%d dst=%d", len(srcAfterCalls), len(dstAfterCalls))
+	if len(srcNewRows) == 0 || len(srcNewRows) != len(dstNewRows) {
+		t.Fatalf("LLM call count mismatch: src=%d dst=%d", len(srcNewRows), len(dstNewRows))
 	}
-	sortCalls := func(calls []story.LLMMessage) []story.LLMMessage {
-		out := slices.Clone(calls)
-		slices.SortStableFunc(out, func(a, b story.LLMMessage) int { return strings.Compare(string(a.Kind), string(b.Kind)) })
-		return out
+	loadCallRecords := func(app *harness.App, rows []views.LLMMessageRow) []views.LLMMessageRecord {
+		recs := make([]views.LLMMessageRecord, len(rows))
+		for i, row := range rows {
+			rec, err := app.Reader.LLMMessageRecord(ctx, row.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			recs[i] = rec
+		}
+		slices.SortStableFunc(recs, func(a, b views.LLMMessageRecord) int { return strings.Compare(a.CallKind, b.CallKind) })
+		return recs
 	}
-	srcAfterCalls = sortCalls(srcAfterCalls)
-	dstAfterCalls = sortCalls(dstAfterCalls)
+	srcAfterCalls := loadCallRecords(src, srcNewRows)
+	dstAfterCalls := loadCallRecords(dst, dstNewRows)
 	for i := range srcAfterCalls {
-		if !bytes.Equal(srcAfterCalls[i].RawRequest, dstAfterCalls[i].RawRequest) {
-			t.Fatalf("LLMMessage %d (%s) RawRequest differs:\nsrc: %s\ndst: %s",
-				i, srcAfterCalls[i].Kind, srcAfterCalls[i].RawRequest, dstAfterCalls[i].RawRequest)
+		if srcAfterCalls[i].RawRequestJSON != dstAfterCalls[i].RawRequestJSON {
+			t.Fatalf("LLMMessage %d (%s) RawRequestJSON differs:\nsrc: %s\ndst: %s",
+				i, srcAfterCalls[i].CallKind, srcAfterCalls[i].RawRequestJSON, dstAfterCalls[i].RawRequestJSON)
 		}
 	}
 }
@@ -561,29 +605,27 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 		t.Fatalf("export = %d: %s", expRec.Code, expRec.Body)
 	}
 
-	beforeImgs, err := a.Store.ListImageHashes(ctx)
-	if err != nil || len(beforeImgs) != 0 {
-		t.Fatalf("before ListImageHashes = (%v, %v), want empty", beforeImgs, err)
-	}
-
 	impSame := a.Do(buildGameImportRequest(t, "same.zip", expRec.Body.Bytes(), true))
 	if impSame.Code != http.StatusOK {
 		t.Fatalf("import same = %d: %s", impSame.Code, impSame.Body)
 	}
-	afterImgs, err := a.Store.ListImageHashes(ctx)
-	if err != nil || len(afterImgs) != 0 {
-		t.Fatalf("reusing shipped World inserted orphaned images: %v (err=%v)", afterImgs, err)
-	}
 	sameID := activeGame(t, a)
-	sameGame, err := a.Store.Game(ctx, sameID)
+	sameExp := a.Get(fmt.Sprintf("/games/%d/export", sameID))
+	if sameExp.Code != http.StatusOK {
+		t.Fatalf("export same = %d: %s", sameExp.Code, sameExp.Body)
+	}
+	sameGF, err := (datafiles.GameFileCodec{}).DecodeGameFile(sameExp.Body.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sameGame.WorldKey != "dedup_world" || sameGame.PersonaKey != "wp_dedup" || sameGame.Settings.Presets.System != "custom_dedup" {
-		t.Fatalf("identical records were not reused: %+v", sameGame)
+	if sameGF.Game.WorldKey != "dedup_world" || sameGF.Game.PersonaKey != "wp_dedup" || sameGF.Game.Settings.Presets.System != "custom_dedup" {
+		t.Fatalf("identical records were not reused: %+v", sameGF.Game)
 	}
-	if ws, _ := a.Store.Worlds(ctx); len(ws) != 1 {
-		t.Fatalf("expected 1 World after identical import, got %d", len(ws))
+	if sameGF.World.World.DefaultRoomImage != "data/images/room_banner.png" {
+		t.Fatalf("reused World room image = %q, want data/images/room_banner.png", sameGF.World.World.DefaultRoomImage)
+	}
+	if wp, err := a.Reader.WorldsPanel(ctx, nil); err != nil || len(wp.Worlds) != 1 {
+		t.Fatalf("expected 1 World after identical import, got (%d, %v)", len(wp.Worlds), err)
 	}
 
 	editedW := w.WorldMeta
@@ -609,29 +651,29 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 		t.Fatalf("import diff = %d: %s", impDiff.Code, impDiff.Body)
 	}
 	diffID := activeGame(t, a)
-	diffGame, err := a.Store.Game(ctx, diffID)
+	diffExp := a.Get(fmt.Sprintf("/games/%d/export", diffID))
+	if diffExp.Code != http.StatusOK {
+		t.Fatalf("export diff = %d: %s", diffExp.Code, diffExp.Body)
+	}
+	diffGF, err := (datafiles.GameFileCodec{}).DecodeGameFile(diffExp.Body.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diffGame.WorldKey == "dedup_world" || diffGame.PersonaKey == "wp_dedup" || diffGame.Settings.Presets.System == "custom_dedup" {
-		t.Fatalf("differing records were overwritten/reused instead of copied: %+v", diffGame)
+	if diffGF.Game.WorldKey == "dedup_world" || diffGF.Game.PersonaKey == "wp_dedup" || diffGF.Game.Settings.Presets.System == "custom_dedup" {
+		t.Fatalf("differing records were overwritten/reused instead of copied: %+v", diffGF.Game)
 	}
 
-	gotExistingW, _ := a.Store.World(ctx, "dedup_world")
-	if gotExistingW.Description != "Modified in target" {
-		t.Fatalf("existing World modified: %+v", gotExistingW)
+	if rec := a.Get("/worlds/dedup_world/edit"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Modified in target") {
+		t.Fatalf("existing World edit = %d %s", rec.Code, rec.Body)
 	}
-	gotExistingPreset, _ := a.Store.Preset(ctx, "custom_dedup")
-	if gotExistingPreset.Role != "Modified role in target." {
-		t.Fatalf("existing Preset modified: %+v", gotExistingPreset)
+	if rec := a.Get("/fragment/prompt-presets/custom_dedup/edit"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Modified role in target.") {
+		t.Fatalf("existing Preset edit = %d %s", rec.Code, rec.Body)
 	}
-	gotCopiedW, err := a.Store.World(ctx, diffGame.WorldKey)
-	if err != nil || gotCopiedW.Description != "Seeded description of Dedup World" {
-		t.Fatalf("copied World = (%+v, %v), want original description", gotCopiedW, err)
+	if rec := a.Get("/worlds/" + string(diffGF.Game.WorldKey) + "/edit"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Seeded description of Dedup World") {
+		t.Fatalf("copied World edit = %d %s", rec.Code, rec.Body)
 	}
-	gotCopiedPreset, err := a.Store.Preset(ctx, diffGame.Settings.Presets.System)
-	if err != nil || gotCopiedPreset.Role != "Original role." {
-		t.Fatalf("copied Preset = (%+v, %v), want Original role.", gotCopiedPreset, err)
+	if rec := a.Get("/fragment/prompt-presets/" + string(diffGF.Game.Settings.Presets.System) + "/edit"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Original role.") {
+		t.Fatalf("copied Preset edit = %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -737,11 +779,19 @@ func TestGameImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 		{"oversized upload of unknown length", buildOversizedUnknownLen(), http.StatusRequestEntityTooLarge, "larger than"},
 	}
 
-	beforeGames, _ := a.Store.ListAllGameIDs(ctx)
-	beforeWorlds, _ := a.Store.Worlds(ctx)
-	beforePersonas, _ := a.Store.Personas(ctx)
-	beforePresets, _ := a.Store.Presets(ctx)
-	beforeImages, _ := a.Store.ListImageHashes(ctx)
+	beforeCommits := a.Commits.Load()
+	beforeGames, err := a.Reader.GamesPanel(ctx, nil, 1, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeWorlds, err := a.Reader.WorldsPanel(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforePresets, err := a.Reader.PromptPresets(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	for _, tc := range cases {
 		rec := a.Do(tc.req)
@@ -753,15 +803,22 @@ func TestGameImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 		}
 	}
 
-	afterGames, _ := a.Store.ListAllGameIDs(ctx)
-	afterWorlds, _ := a.Store.Worlds(ctx)
-	afterPersonas, _ := a.Store.Personas(ctx)
-	afterPresets, _ := a.Store.Presets(ctx)
-	afterImages, _ := a.Store.ListImageHashes(ctx)
-	if !reflect.DeepEqual(afterGames, beforeGames) || !reflect.DeepEqual(afterWorlds, beforeWorlds) ||
-		!reflect.DeepEqual(afterPersonas, beforePersonas) || !reflect.DeepEqual(afterPresets, beforePresets) ||
-		!reflect.DeepEqual(afterImages, beforeImages) {
-		t.Fatalf("hostile game imports mutated store state")
+	afterCommits := a.Commits.Load()
+	afterGames, err := a.Reader.GamesPanel(ctx, nil, 1, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterWorlds, err := a.Reader.WorldsPanel(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterPresets, err := a.Reader.PromptPresets(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterCommits != beforeCommits || !reflect.DeepEqual(afterGames, beforeGames) ||
+		!reflect.DeepEqual(afterWorlds, beforeWorlds) || !reflect.DeepEqual(afterPresets, beforePresets) {
+		t.Fatalf("hostile game imports mutated state (commits %d->%d)", beforeCommits, afterCommits)
 	}
 }
 
