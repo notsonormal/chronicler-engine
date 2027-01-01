@@ -9,12 +9,10 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
-	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
-	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -156,50 +154,53 @@ func TestResetKeepsDisplayNameAndGameSettings(t *testing.T) {
 	if newID == oldID {
 		t.Fatal("active Game did not change")
 	}
-	g, err := a.Store.Game(context.Background(), newID)
-	if err != nil {
-		t.Fatal(err)
+	gotForm, found, err := a.Reader.GameSettingsForm(context.Background(), newID)
+	if err != nil || !found {
+		t.Fatalf("GameSettingsForm(%d) = (found=%v, err=%v)", newID, found, err)
 	}
-	want := story.GameSettings{
-		NarratorMode:    world.ModeInteractiveFiction,
-		Perspective:     world.PerspectiveThird,
-		Tense:           world.TensePresent,
-		Presets:         settings.ModePresetBundle{System: "sys_custom", Quantifier: "quant_custom", ObjectiveCheck: "oc_custom", Impersonate: "imp_custom", Options: "opt_custom"},
-		OptionsAlwaysOn: true,
-		AllowRoomChange: true,
-		Nudges:          story.NudgesNormal,
-		Events:          story.EventsNormal,
-		AuthorsNote:     "  Nobody lies here.\n  ",
+	if gotForm.DisplayName != "Custom Watch" ||
+		harness.SelectedChoiceValue(gotForm.Mode) != string(world.ModeInteractiveFiction) ||
+		harness.SelectedChoiceValue(gotForm.Perspectives) != string(world.PerspectiveThird) ||
+		harness.SelectedChoiceValue(gotForm.Tenses) != string(world.TensePresent) ||
+		harness.SelectedPresetValue(gotForm.System) != "sys_custom" ||
+		harness.SelectedPresetValue(gotForm.Quantifier) != "quant_custom" ||
+		harness.SelectedPresetValue(gotForm.ObjectiveCheck) != "oc_custom" ||
+		harness.SelectedPresetValue(gotForm.Impersonate) != "imp_custom" ||
+		harness.SelectedPresetValue(gotForm.Options) != "opt_custom" ||
+		!gotForm.OptionsAlwaysOn ||
+		!gotForm.AllowRoomChange ||
+		harness.SelectedChoiceValue(gotForm.Nudges) != string(story.NudgesNormal) ||
+		harness.SelectedChoiceValue(gotForm.Events) != string(story.EventsNormal) ||
+		gotForm.AuthorsNote != "  Nobody lies here.\n  " {
+		t.Fatalf("reset Game settings form = %+v", gotForm)
 	}
-	if g.DisplayName != "Custom Watch" || g.Settings != want {
-		t.Fatalf("reset Game = %q %+v, want %+v", g.DisplayName, g.Settings, want)
+	settingsHTML := getHTML(t, a, "/fragment/games/"+newID.String()+"/settings")
+	contains(t, settingsHTML, `value="Custom Watch"`, "  Nobody lies here.")
+	if sel := selected(t, settingsHTML, "system_preset_id"); sel.Value != "sys_custom" {
+		t.Fatalf("settings HTML selected system preset = %+v, want sys_custom", sel)
 	}
 }
 
 // [docs/specs/reset.md] SCENARIO: 6
 func TestResetKeepsPresetNotInStorage(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
+	a := harness.New(t, harness.WithPresetsOfNovel("deleted_system_preset", "quantifier_default"))
 	ctx := context.Background()
-	g0, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g0.Settings.Presets.System = "deleted_system_preset"
-	if err := memstore.SetLegacyGamePresets(a.Store, a.Game, g0.Settings.NarratorMode, g0.Settings.Presets); err != nil {
-		t.Fatal(err)
-	}
 
 	if rec := a.Post("/reset", nil); rec.Code != 200 {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
 	}
 	newID := activeGame(t, a)
-	g, err := a.Store.Game(ctx, newID)
-	if err != nil {
-		t.Fatal(err)
+	gotForm, found, err := a.Reader.GameSettingsForm(ctx, newID)
+	if err != nil || !found {
+		t.Fatalf("GameSettingsForm(%d) = (found=%v, err=%v)", newID, found, err)
 	}
-	if g.Settings.Presets.System != "deleted_system_preset" {
-		t.Fatalf("reset System preset = %q, want deleted_system_preset", g.Settings.Presets.System)
+	if got := harness.SelectedPresetValue(gotForm.System); got != "deleted_system_preset" {
+		t.Fatalf("reset System preset = %q, want deleted_system_preset", got)
+	}
+	settingsHTML := getHTML(t, a, "/fragment/games/"+newID.String()+"/settings")
+	if sel := selected(t, settingsHTML, "system_preset_id"); sel.Value != "deleted_system_preset" || sel.Text != "(missing) deleted_system_preset" {
+		t.Fatalf("settings HTML selected system preset = %+v, want deleted_system_preset", sel)
 	}
 }
 
@@ -287,8 +288,11 @@ func TestResettingOneTabLeavesAnotherTabIntactAndOldGameGone(t *testing.T) {
 	if res.Code != 200 || res.Header().Get("X-Game") == "" || res.Header().Get("X-Game") == g1.String() || res.Header().Get("X-Game") == g2.String() {
 		t.Fatalf("reset g1 = %d X-Game=%q body=%s", res.Code, res.Header().Get("X-Game"), res.Body.String())
 	}
-	if _, err := a.Store.Game(context.Background(), g2); err != nil {
-		t.Fatalf("g2 missing after resetting g1: %v", err)
+	if rec := a.Get("/screen?parts=header,story-log&game=" + g2.String()); rec.Code != 200 || rec.Header().Get("X-Game") != g2.String() {
+		t.Fatalf("g2 screen after resetting g1 = %d X-Game=%q: %s", rec.Code, rec.Header().Get("X-Game"), rec.Body)
+	}
+	if rec := a.Get("/fragment/games/" + g2.String() + "/settings"); rec.Code != 200 {
+		t.Fatalf("g2 settings after resetting g1 = %d: %s", rec.Code, rec.Body)
 	}
 	stale := a.Post("/action", harness.Command("look"), "X-Chronicler-Game", g1.String())
 	if stale.Code != 409 {
@@ -313,8 +317,11 @@ func TestResettingOneTabLeavesAnotherTabIntactAndOldGameGone(t *testing.T) {
 	if rec := a.Post("/reset?game="+g2.String(), nil); rec.Code != 200 {
 		t.Fatalf("reset by query = %d %s", rec.Code, rec.Body)
 	}
-	if _, err := a.Store.Game(context.Background(), g2); err == nil {
-		t.Errorf("g2 stands after a reset that the query named")
+	if rec := a.Get("/fragment/games/" + g2.String() + "/settings"); rec.Code != 404 {
+		t.Errorf("g2 settings after reset = %d, want 404", rec.Code)
+	}
+	if rec := a.Post("/action", harness.Command("look"), "X-Chronicler-Game", g2.String()); rec.Code != 409 {
+		t.Errorf("g2 action after reset = %d, want 409", rec.Code)
 	}
 }
 

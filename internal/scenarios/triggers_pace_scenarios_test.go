@@ -19,11 +19,7 @@ import (
 
 func setGamePace(t *testing.T, a *harness.App, nudges story.NudgesMode, events story.EventsMode) {
 	t.Helper()
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	form := settingsFormValues(g)
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("nudges", string(nudges))
 	form.Set("events", string(events))
 	postExpectEmpty200(t, a, "/games/"+a.Game.String()+"/settings", form)
