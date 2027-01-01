@@ -199,7 +199,7 @@ def java_inputs() -> dict:
 
 def engine_dotenv():
     """The first .env that the engine of a browser test finds above its folder or above its binary.
-    Its size and time only: it holds secrets."""
+    Never read .env: it holds secrets."""
     temp = Path(tempfile.gettempdir())
     for folder in (temp, *temp.parents, ROOT / "tmp", ROOT, *ROOT.parents):
         try:

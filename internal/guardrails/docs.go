@@ -138,7 +138,6 @@ func deadPaths(span, dir string, exists func(string) bool) []string {
 			if strings.HasSuffix(target, "_") || strings.HasSuffix(target, "-") {
 				continue
 			}
-			// internal/x.Type.method is a symbol of the package internal/x.
 			folder, last := path.Split(target)
 			pkg, _, symbol := strings.Cut(last, ".")
 			if !found(target) && (!symbol || knownFile.MatchString(last) || !found(folder+pkg)) {
@@ -231,7 +230,7 @@ func (r docRoute) matches(method string, parts []string) bool {
 		switch {
 		case want == "{$}":
 			return i == len(parts)-1 && parts[i] == ""
-		case want == "" && i == len(r.parts)-1: // a subtree pattern
+		case want == "" && i == len(r.parts)-1:
 			return i < len(parts)
 		case strings.HasSuffix(want, "...}"):
 			// The root wildcard serves the static files, so it covers a file name only.

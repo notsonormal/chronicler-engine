@@ -66,7 +66,6 @@ func DefaultFormContracts() []FormContract {
 			"UploadFieldName": {ViewFunc: "BuildCardPortraitTab", Struct: "CardPortraitSlot", Field: "UploadFieldName"},
 		}
 	}
-	// Each field of the story editor is a form of its own, so it posts a part of what updateObjective reads.
 	objectiveField := func(form string, posts ...string) FormContract {
 		others := slices.DeleteFunc([]string{"name", "direction", "done_by", "done_when", "place", "add_need", "remove_need", "add_material", "remove_material"},
 			func(field string) bool { return slices.Contains(posts, field) })
@@ -143,9 +142,8 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "setRoom"}},
 		},
 		{
-			File:   tmpl + "new_game_form.html",
-			Marker: `hx-post="/games"`,
-			// The New Game form omits the Debug Allow changing Room, Nudges, and Events settings; createGame defaults them while accepting them via form POST.
+			File:     tmpl + "new_game_form.html",
+			Marker:   `hx-post="/games"`,
 			Handlers: []HandlerContract{{Func: "createGame", OptionalHandlerFields: []string{"allow_room_change", "nudges", "events"}}},
 		},
 		{
@@ -197,7 +195,6 @@ func DefaultFormContracts() []FormContract {
 		{
 			File:   tmpl + "world_form.html",
 			Marker: `hx-post="{{.FormAction}}"`,
-			// Shared create/edit form keeps key readonly (still submitted); updateWorld reads key from the URL path.
 			Handlers: []HandlerContract{
 				{Func: "createWorld"},
 				{Func: "updateWorld", IgnoredFormFields: []string{"key"}},
@@ -216,7 +213,6 @@ func DefaultFormContracts() []FormContract {
 		{
 			File:   tmpl + "trigger_form.html",
 			Marker: `data-trigger-form`,
-			// Shared create/edit form keeps key readonly (still submitted); updateTrigger reads key from the URL path.
 			Handlers: []HandlerContract{
 				{Func: "createTrigger"},
 				{Func: "updateTrigger", IgnoredFormFields: []string{"key"}},

@@ -182,9 +182,6 @@ func checkServerMuxWiring(serverFiles map[string][]byte) []string {
 	return problems
 }
 
-// routeShadowAllowlist lists real shadow pairs where a fixed segment intentionally takes
-// ServeMux precedence over a parameterized sibling. The single GET /{file...} root static-file
-// fallback is exempted by rule in checkRouteShadowing.
 var routeShadowAllowlist = []shadowAllowEntry{
 	{
 		Method:       "POST",
