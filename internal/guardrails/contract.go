@@ -66,7 +66,6 @@ func DefaultFormContracts() []FormContract {
 			"UploadFieldName": {ViewFunc: "BuildCardPortraitTab", Struct: "CardPortraitSlot", Field: "UploadFieldName"},
 		}
 	}
-	// Each field of the story editor is a form of its own, so it posts a part of what updateObjective reads.
 	objectiveField := func(form string, posts ...string) FormContract {
 		others := slices.DeleteFunc([]string{"name", "direction", "done_by", "done_when", "place", "add_need", "remove_need", "add_material", "remove_material"},
 			func(field string) bool { return slices.Contains(posts, field) })
@@ -143,9 +142,8 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "setRoom"}},
 		},
 		{
-			File:   tmpl + "new_game_form.html",
-			Marker: `hx-post="/games"`,
-			// The New Game form omits the Debug Allow changing Room, Nudges, and Events settings; createGame defaults them while accepting them via form POST.
+			File:     tmpl + "new_game_form.html",
+			Marker:   `hx-post="/games"`,
 			Handlers: []HandlerContract{{Func: "createGame", OptionalHandlerFields: []string{"allow_room_change", "nudges", "events"}}},
 		},
 		{
@@ -197,7 +195,6 @@ func DefaultFormContracts() []FormContract {
 		{
 			File:   tmpl + "world_form.html",
 			Marker: `hx-post="{{.FormAction}}"`,
-			// Shared create/edit form keeps key readonly (still submitted); updateWorld reads key from the URL path.
 			Handlers: []HandlerContract{
 				{Func: "createWorld"},
 				{Func: "updateWorld", IgnoredFormFields: []string{"key"}},
@@ -216,7 +213,6 @@ func DefaultFormContracts() []FormContract {
 		{
 			File:   tmpl + "trigger_form.html",
 			Marker: `data-trigger-form`,
-			// Shared create/edit form keeps key readonly (still submitted); updateTrigger reads key from the URL path.
 			Handlers: []HandlerContract{
 				{Func: "createTrigger"},
 				{Func: "updateTrigger", IgnoredFormFields: []string{"key"}},
@@ -1523,6 +1519,91 @@ func extractBetween(text, startMarker, endMarker string) string {
 		return ""
 	}
 	return body
+}
+
+var (
+	dataPartAttrRe  = regexp.MustCompile(`data-part="([a-z-]+)"`)
+	dataPartSelRe   = regexp.MustCompile(`\[data-part="([a-z-]+)"\]`)
+	specPartTableRe = regexp.MustCompile(`(?m)^And the part names are:\n((?:[ \t]*\|[^\n]*\|\n)+)`)
+)
+
+func KnownPartsFromGo(path string, src []byte) ([]string, error) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, path, src, 0)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			for i, name := range vs.Names {
+				if name.Name != "KnownParts" || i >= len(vs.Values) {
+					continue
+				}
+				lit, ok := vs.Values[i].(*ast.CompositeLit)
+				if !ok {
+					return nil, fmt.Errorf("%s: KnownParts is not a slice literal", path)
+				}
+				parts := make([]string, 0, len(lit.Elts))
+				for _, elt := range lit.Elts {
+					str, ok := elt.(*ast.BasicLit)
+					if !ok || str.Kind != token.STRING {
+						return nil, fmt.Errorf("%s: KnownParts contains a non-string literal element", path)
+					}
+					val, err := strconv.Unquote(str.Value)
+					if err != nil {
+						return nil, fmt.Errorf("%s: %w", path, err)
+					}
+					parts = append(parts, val)
+				}
+				if len(parts) == 0 {
+					return nil, fmt.Errorf("%s: KnownParts is empty", path)
+				}
+				return parts, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("%s: KnownParts variable not found", path)
+}
+
+func CheckScreenPartParity(knownParts []string, indexHTML string, jsFiles map[string]string, screenSpec string) []string {
+	var problems []string
+	htmlParts := uniqueMatches(dataPartAttrRe, indexHTML)
+	known := slices.Clone(knownParts)
+	sort.Strings(known)
+	if !slices.Equal(htmlParts, known) {
+		problems = append(problems, fmt.Sprintf("assets/index.html data-part set %v differs from render.KnownParts %v", htmlParts, known))
+	}
+	for _, path := range slices.Sorted(maps.Keys(jsFiles)) {
+		for _, part := range uniqueMatches(dataPartSelRe, jsFiles[path]) {
+			if !slices.Contains(knownParts, part) {
+				problems = append(problems, fmt.Sprintf("%s queries unknown data-part %q", path, part))
+			}
+		}
+	}
+	if specParts := specPartNames(screenSpec); !slices.Equal(specParts, knownParts) {
+		problems = append(problems, fmt.Sprintf("docs/specs/screen.md parts %v differ from render.KnownParts %v", specParts, knownParts))
+	}
+	return problems
+}
+
+func specPartNames(screenSpec string) []string {
+	table := specPartTableRe.FindStringSubmatch(screenSpec)
+	if table == nil {
+		return nil
+	}
+	var names []string
+	for _, row := range strings.Split(strings.TrimSpace(table[1]), "\n") {
+		names = append(names, strings.Trim(row, " \t|"))
+	}
+	return names
 }
 
 func jsonTagsInStruct(src, structName string) []string {

@@ -1,5 +1,3 @@
-// Package guardrails holds the rules of the repo that a machine can check in the source, such as
-// the imports of each layer.
 package guardrails
 
 import (
@@ -34,13 +32,12 @@ func FindRepo() (Repo, error) {
 }
 
 type GoFile struct {
-	Path   string // from the root, with slashes
+	Path   string
 	Source []byte
 }
 
 func (f GoFile) IsTest() bool { return strings.HasSuffix(f.Path, "_test.go") }
 
-// Lines counts as `wc -l`: the line feeds.
 func (f GoFile) Lines() int { return strings.Count(string(f.Source), "\n") }
 
 func (r Repo) GoFiles() ([]GoFile, error) {
@@ -163,6 +160,18 @@ func (r Repo) RouteDocs() (map[string]string, error) {
 		out[filepath.ToSlash(rel)] = string(text)
 	}
 	return out, nil
+}
+
+func (r Repo) ServerRoutes() ([]string, error) {
+	files := make(map[string][]byte, len(routeSourcePaths))
+	for _, rel := range routeSourcePaths {
+		raw, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, err
+		}
+		files[rel] = raw
+	}
+	return ExtractRoutes(files)
 }
 
 func (r Repo) Exists(path string) bool {

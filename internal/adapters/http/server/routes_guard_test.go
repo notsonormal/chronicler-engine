@@ -9,9 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browserstorage"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
-	"github.com/notsonormal/chronicler-engine/internal/guardrails"
 )
 
 type routeSeg struct {
@@ -184,9 +182,6 @@ func checkServerMuxWiring(serverFiles map[string][]byte) []string {
 	return problems
 }
 
-// routeShadowAllowlist lists real shadow pairs where a fixed segment intentionally takes
-// ServeMux precedence over a parameterized sibling. The single GET /{file...} root static-file
-// fallback is exempted by rule in checkRouteShadowing.
 var routeShadowAllowlist = []shadowAllowEntry{
 	{
 		Method:       "POST",
@@ -228,29 +223,6 @@ func TestServerRoutesDeclareScopeAndHaveNoUnallowlistedShadowing(t *testing.T) {
 		files["internal/adapters/http/server/"+name] = raw
 	}
 	failProblems(t, checkRoutes(server.New(server.Deps{}).Routes, files, routeShadowAllowlist))
-}
-
-func TestTheDocsNameOnlyRoutesOfTheServer(t *testing.T) {
-	t.Parallel()
-	repo, err := guardrails.FindRepo()
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, err := repo.RouteDocs()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(files) == 0 {
-		t.Fatal("no docs found: the check would read nothing")
-	}
-	var routes []string
-	for _, r := range server.Routes(false) {
-		routes = append(routes, r.Method+" "+r.Pattern)
-	}
-	for _, r := range browserstorage.Routes() {
-		routes = append(routes, r.Method+" "+r.Pattern)
-	}
-	failProblems(t, guardrails.CheckDocRoutes(files, routes))
 }
 
 func TestCheckRouteShadowingRejectsFixedVsParamConflict(t *testing.T) {
