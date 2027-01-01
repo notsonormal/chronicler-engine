@@ -1,8 +1,8 @@
 # Feature Spec: Worlds
 
 Endpoints:
-- `GET /screen?parts=worlds` and `GET /screen?parts=worlds&worlds_selection=<selection>`
-- `GET /fragment/worlds/new`
+- `GET /screen?parts=worlds&world_address=<address>&worlds_selection=<selection>&spoilers=1`, each parameter optional
+- `POST /quick-setup`
 - `GET /fragment/worlds/import`
 - `GET /worlds/:key/edit`
 - `GET /worlds/:key/export`
@@ -77,17 +77,13 @@ And the form holds no fieldset, no legend, no saved flag, and no Cancel scope no
 And the editor root is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`, and carries no hx-target
 ```
 
-#### Scenario 5: The New World form holds the inputs that a World create posts
+#### Scenario 5: The Quick setup screen holds the fields that it posts
 
 ```gherkin
 Given a fresh app state
-When the client GET /fragment/worlds/new
-Then the response status is "200 OK"
-And the body is a form that posts to /worlds
-And the form holds an input named for each field that the create route reads: key, name, description, story_frame, writing_style, default_room_image, map_json, scenarios_json and options_always_on
-And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
-And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
-And the form holds no fieldset and no legend
+When the client GET /screen?parts=worlds&world_address=quick-setup
+Then the body is a form that posts to /quick-setup with one "Create World" button
+And it holds an input named for each field that the route reads: name, description, room, room_description, character, character_description, persona, persona_description and opening
 ```
 
 ### A World update
@@ -136,67 +132,63 @@ And the body names the identifier and says it already exists
 And the stored World keeps its name, description, and map
 ```
 
-### World tree and preview
+### The list of Worlds and the editor
 
-#### Scenario 10: The World tree and preview pluralise the Game count
+#### Scenario 10: The list of Worlds pluralises the Game count
 
 ```gherkin
 Given a seeded World with exactly one Game
 When the client GET /screen?parts=worlds
 Then the response status is "200 OK"
 And the body holds no editor slot and no root element of its own
-And the Create New World control and the selected World's Edit World control target `#edit-dialog-body`
-And the World's node carries a stable id
-And the World preview shows "1 Game" and not "1 Games"
+And "Create New World" links to the Quick setup and "Import World" targets `#edit-dialog-body`
+And the World's row carries a stable id, links to the page of the World and shows "1 Game" and not "1 Games"
 When a second Game is created in that World
 And the client GET /screen?parts=worlds
-Then the World preview shows "2 Games"
+Then the row shows "2 Games"
 ```
 
 #### Scenario 11: Group preview rows show shortened descriptions while the selected World preview shows the full description
 
 ```gherkin
 Given a seeded World whose description is longer than a shortened preview, and a Character in that World with a long description
-When the client GET /screen?parts=worlds
+When the client requests the editor of that World
 Then the tree shows the World name without its description
 And the preview pane shows the full World description
-When the client GET /screen?parts=worlds&worlds_selection=world:{key}:characters
+When the client requests the editor with worlds_selection=world:{key}:characters
 Then the Character row shows the start of the Character description, cut at a word, with a cut mark
 And the row does not show the end of the Character description
 ```
 
-#### Scenario 12: The World tree lists the Worlds by name
+#### Scenario 12: The list of Worlds is in the order of their names
 
 ```gherkin
 Given a seeded World "Test World", then a World "Mist Harbour", then a World "apple Orchard"
 When the client GET /screen?parts=worlds
-Then the World tree lists the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
+Then the list shows the Worlds by name, ignoring letter case: "apple Orchard", "Mist Harbour", "Test World"
 ```
 
 #### Scenario 13: The preview flags Triggers and relationships that name a missing Character or Room
 
 ```gherkin
 Given a World with a Trigger naming a missing Character, a Trigger naming a missing Room, and a Character whose relationship names a missing Character
-When the client requests GET /screen?parts=worlds for the World's Triggers group, each flagged Trigger, and that Character
+When the client requests the editor for the World's Triggers group, each flagged Trigger, and that Character
 Then the Triggers group and each flagged Trigger show "never fires" with the missing Character or Room
 And the tree marks those Trigger leaves as flagged
 And the Character preview flags the relationship as naming nobody
 ```
 
-#### Scenario 14: A stale selection falls back safely and no Worlds shows an empty-state line
+#### Scenario 14: A stale selection or address falls back safely and no Worlds shows an empty-state line
 
 ```gherkin
 Given a World with no matching Character, World Persona, or Trigger for the requested selection
-When the client requests GET /screen?parts=worlds with worlds_selection naming the missing Character, World Persona, or Trigger
+When the client requests the editor with worlds_selection naming the missing Character, World Persona, or Trigger
 Then each response status is "200 OK" and the preview shows that World
-When the client requests GET /screen?parts=worlds with worlds_selection naming a missing Free Persona
-Then the response status is "200 OK" and the preview shows Free Personas
-When the client requests GET /screen?parts=worlds with worlds_selection naming a missing World
-Then the response status is "200 OK" and the preview falls back to the first World
+When the client requests GET /screen?parts=worlds with worlds_selection naming a missing Free Persona, or the editor of a missing World
+Then the response status is "200 OK" and the screen is the list of Worlds
 Given an engine with no Worlds
 When the client requests GET /screen?parts=worlds
-Then the tree shows only "Create New World" and "Free Personas"
-And the preview pane shows an empty-state line
+Then the list holds "Create New World", the Free Personas and an empty-state line, and no World
 ```
 
 #### Scenario 15: A malformed worlds_selection answers 400 and renders nothing
@@ -213,24 +205,25 @@ And no body holds a template
 
 ```gherkin
 Given a seeded World whose key holds ":" with a Character and a Trigger whose keys also hold ":"
-When the client requests GET /screen?parts=worlds and picks the selection values rendered in the tree
-And the client requests GET /screen?parts=worlds&worlds_selection=<value> for the World, the Character, and the Trigger
+When the client requests the editor of that World and picks the selection values rendered in the tree
+And the client requests the editor with worlds_selection=<value> for the World, the Character, and the Trigger
 Then each response status is "200 OK" and not "400 Bad Request"
 And each preview pane renders the matching World, Character, or Trigger
 ```
 
 ### World delete
 
-#### Scenario 17: The preview pane renders each tree item kind
+#### Scenario 17: The editor and the list render each tree item kind
 
 ```gherkin
 Given a seeded World with Rooms, Characters (with headshot and profile pictures, card text, relationships, inventory, and a Trigger naming one), a World Persona, ordered Triggers, and a Free Persona, plus a second World with a Character
-When the client requests GET /screen?parts=worlds with worlds_selection naming the World, each group (Characters, World Personas, Triggers, and Free Personas), the Character, the World Persona, the Free Persona, and a Trigger
+When the client requests the editor with worlds_selection naming the World, each group (Characters, World Personas and Triggers), the Character, the World Persona, and a Trigger, and GET /screen?parts=worlds
 Then the World preview shows the full description, counts of Characters, World Personas, Triggers, and Rooms, and the Games count
 And each group preview shows its item list (or empty-state line when empty)
 And the Triggers group lists the Triggers in order as condition-to-narration sentences with the note that the first match fires
 And the Character preview shows the portraits, card text, relationships, inventory, and Trigger links targeting each Trigger in the tree
-And each Persona preview shows its portraits, card text, and inventory
+And the World Persona preview shows its portraits, card text, and inventory
+And the list of Worlds shows the Free Persona with its headshot, description and the control that opens its dialog
 And the Trigger preview shows the condition sentence, direction, and key
 And the card text of the second World's Character does not appear when another item is selected
 ```
@@ -385,7 +378,7 @@ And the body is an error fragment naming "missing_world"
 Given a valid World file exported from a World with Map, Scenarios, Story frame, Writing style, Triggers, Lorebook, Objectives, Characters, World Personas, and images
 When the client POST /worlds/import with multipart field "world_file" carrying the zip
 Then the response status is "200 OK"
-And the response carries the X-Chronicler-World-Selection header naming the imported World
+And the response carries the X-Chronicler-World-Address header naming the page of the imported World
 And the imported World, its Characters, its World Personas, and its images are stored and readable
 ```
 
@@ -447,4 +440,29 @@ Then the response is 200 and the imported World names "/images/<hash>"
 And GET /images/<hash> answers the cleaned, shrunk PNG without the text chunk or trailing bytes
 When the client exports that imported World and imports the file again
 Then the second import names the same "/images/<hash>" and GET answers the same bytes
+```
+
+### The page of a World and the Quick setup
+
+#### Scenario 37: The page of a World holds no spoilers until they are asked for
+
+```gherkin
+Given the shipped Worlds
+When the client requests the page of "the_pk_girl"
+Then the page shows the description and the starting scenarios that a person may read
+And it holds no name of Octal, of Katryn or of the starting scenario "Missing"
+When the client requests it with spoilers=1
+Then the page holds all three
+```
+
+#### Scenario 38: The Quick setup makes a World that a Game can start in
+
+```gherkin
+Given an app state
+When the client POST /quick-setup with a Persona name of blanks
+Then the response is a 400 and no World is stored
+When the client POST /quick-setup with every field filled
+Then the response is a 200 and X-Chronicler-World-Address names the editor of the made World
+And the World has one Room and one starting scenario
+And the New Game dialog of that World offers the World Persona
 ```

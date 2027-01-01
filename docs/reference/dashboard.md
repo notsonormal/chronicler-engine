@@ -38,6 +38,19 @@ The first line of an error body (`<div class="error-message">`) is its summary, 
 
 `models/screen/ScreenSync.tla` models the revision and the screen load, and `models/game_life/GameLife.tla` models the Game of a tab.
 
+## The address of a Worlds screen
+
+The fragment of the dashboard's URL holds the screen of the Worlds tab, so that Back and a reload work. `GET /screen` takes it as `world_address` and names the screen that it rendered in `data-world-address`.
+
+| Address | Screen |
+|---|---|
+| `worlds` | the list of Worlds and the Free Personas |
+| `quick-setup` | Create New World |
+| `world/<key>` | the page of a World |
+| `world/<key>/edit[/<part>...]` | the editor of a World, with the selected part |
+
+Each segment is path-escaped. An address that names no screen, or a World that is gone, gives the nearest screen that exists. The tree and the story editor of the editor also read `worlds_selection`. A `POST` that makes or changes a World can answer `X-Chronicler-World-Address`, and the tab then shows that screen.
+
 ## Failures and health
 
 The place of a report follows the scope of the failure:
