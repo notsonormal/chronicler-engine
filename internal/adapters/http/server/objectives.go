@@ -37,7 +37,7 @@ func (s *server) createObjective(w http.ResponseWriter, r *http.Request) {
 		s.writeHTTPError(w, r.Method, createObjectiveWords, name, err, true)
 		return
 	}
-	key, changes, err := s.Objectives.Add(r.Context(), worldKey, name, spot)
+	key, changes, err := s.Objectives.Add(r.Context(), worldKey, name, r.PostForm.Get("done_when"), spot)
 	if err != nil {
 		s.writeHTTPError(w, r.Method, createObjectiveWords, name, err, true)
 		return

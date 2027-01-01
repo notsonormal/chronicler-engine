@@ -1693,3 +1693,17 @@ a.btn-cyan {
 
 /* Typed text that has no field left, to copy from the notice. */
 .notice-text { display: block; width: 100%; margin-top: 6px; }
+
+.frame-lacks { color: var(--color-accent-orange); }
+.frame-item[aria-current] .frame-lacks { color: #fff; }
+
+.world-flag-link {
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-primary);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}

@@ -10,7 +10,7 @@ Endpoint: browser DOM.
 Given Story lines of The PK Girl with "The run" selected
 When the client presses the plus sign below "The run" and creates "Hide in the lab" after it
 Then the dialog closes, the drawer shows "Hide in the lab", and the note says that "The rescue" now waits for it
-And the picture says that it needs its Direction and its End condition
+And the picture says that it No ending, no Direction
 When the client opens its page and types its Direction and what has happened
 Then the editor shows "Saved"
 When the client deletes it and answers yes

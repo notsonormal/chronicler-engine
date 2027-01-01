@@ -18,6 +18,8 @@ type ObjectiveFields struct {
 	Endings []Option
 	// Unended says that nothing ends it.
 	Unended bool
+	// Warnings say what keeps it from doing its part in the story.
+	Warnings []Warning
 
 	// Events are the Events and Nudges of the Objective. Loose are those of no Objective.
 	Events []ObjectiveEvent
@@ -50,7 +52,6 @@ func objectiveFields(c world.Contents, o world.Objective) *ObjectiveFields {
 		HasMap: len(w.Map.Rooms()) > 0,
 	}
 	f.Endings = []Option{{Name: "The AI judges that this has happened"}}
-	var ends bool
 	for _, t := range w.Triggers {
 		if t.Objective == "" {
 			f.Loose = append(f.Loose, Option{string(t.Key), t.DisplayName() + " (" + t.Kind().String() + ")"})
@@ -61,13 +62,17 @@ func objectiveFields(c world.Contents, o world.Objective) *ObjectiveFields {
 				When: TriggerWhen(w, characters, t), Ends: t.Key == o.DoneBy,
 			})
 		}
-		ends = ends || t.Key == o.DoneBy
 		if t.Key == o.DoneBy || t.Objective == o.Key && t.Kind() == world.TriggerEvent {
 			f.Endings = append(f.Endings, Option{string(t.Key), "The Event “" + t.DisplayName() + "” happens"})
 		}
 	}
 	f.Endings = withMissing(f.Endings, f.DoneBy)
-	f.Unended = !ends && o.DoneWhen == ""
+	if f.Unended = unended(w, o); f.Unended {
+		f.Warnings = append(f.Warnings, Warning{
+			Text:  "This Objective has no ending, so a Game never gets past it and whatever needs it never starts.",
+			Field: "done_by", Link: "Choose how it ends",
+		})
+	}
 
 	all := objectiveOptions(w)
 	var others []Option
@@ -113,6 +118,16 @@ func objectiveFields(c world.Contents, o world.Objective) *ObjectiveFields {
 	}
 	f.Lore, f.OtherLore = split(o.Material, lore)
 	return f
+}
+
+// Warning is something that the author has to put right, with the field where that is done.
+type Warning struct {
+	Text, Field, Link string
+}
+
+// unended says that nothing ends the Objective.
+func unended(w world.World, o world.Objective) bool {
+	return o.DoneWhen == "" && !slices.ContainsFunc(w.Triggers, func(t world.Trigger) bool { return t.Key == o.DoneBy })
 }
 
 // objectiveDeleteQuestion names what goes and what changes with an Objective. A delete that the

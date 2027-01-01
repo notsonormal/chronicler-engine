@@ -54,7 +54,7 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	}
 
 	storetest.WantOK(t, "rename", rename(ctx, worlds, "alpha", "Renamed"))
-	key, _, err := objectives.Add(ctx, "alpha", "The gallery", world.ObjectiveSpot{})
+	key, _, err := objectives.Add(ctx, "alpha", "The gallery", "", world.ObjectiveSpot{})
 	storetest.WantOK(t, "Add", err)
 	_, err = triggers.Add(ctx, "alpha", world.NewTrigger{Kind: world.TriggerEvent, Name: "Bell", Text: "The bell rings."})
 	storetest.WantOK(t, "Add", err)

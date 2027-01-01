@@ -49,7 +49,9 @@ type Item struct {
 	Pictured bool
 	Image    string
 	// Flagged marks a Trigger that never fires.
-	Flagged  bool
+	Flagged bool
+	// Lacks says in words what the part still needs to work.
+	Lacks    string
 	Children []Item
 }
 
@@ -126,7 +128,11 @@ func groups(c world.Contents) []Group {
 	objectives := Group{Kind: world.PartObjective, Title: "Objectives", Count: len(w.Objectives)}
 	for _, key := range inStoryOrder(w.Objectives) {
 		o, _ := w.Objective(key)
-		objectives.Items = append(objectives.Items, Item{Ref: ref(world.PartObjective, key), Name: o.DisplayName(), Children: triggers(key)})
+		item := Item{Ref: ref(world.PartObjective, key), Name: o.DisplayName(), Children: triggers(key)}
+		if unended(w, o) {
+			item.Lacks = noEndingMark
+		}
+		objectives.Items = append(objectives.Items, item)
 	}
 	other := triggers("")
 	loose := Group{Kind: world.PartTrigger, Title: "Other Events and Nudges", Count: len(other), Items: other}

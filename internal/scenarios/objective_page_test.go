@@ -77,3 +77,30 @@ func TestObjectivePageSavesEachFieldAndTakesALooseEvent(t *testing.T) {
 		t.Fatalf("after delete: %+v %+v", w.Objectives, w.Triggers)
 	}
 }
+
+// [docs/specs/objectives.md] SCENARIO: 20
+func TestAnObjectiveWithoutAnEndingSaysSo(t *testing.T) {
+	t.Parallel()
+	a := appWithTriggerWorld(t, nil, false)
+	add := func(name, doneWhen string) (ident.ObjectiveKey, string) {
+		_, header := mustPost(t, a, "/worlds/keep/objectives",
+			url.Values{"name": {name}, "done_when": {doneWhen}, "where": {"start"}, "screen": {"edit"}})
+		_, key, _ := strings.Cut(header.Get("X-Chronicler-World-Address"), "/objective/")
+		return ident.ObjectiveKey(key), getHTML(t, a, editURI("keep", "objective/"+key))
+	}
+	contains(t, getHTML(t, a, "/fragment/worlds/keep/objectives/new"), `name="done_when"`)
+
+	open, page := add("Wake", "")
+	contains(t, page, "This Objective has no ending", "Choose how it ends", `data-world-focus="objective-field-done-by"`,
+		`frame-lacks">No ending yet<`)
+	contains(t, getHTML(t, a, "/screen?parts=worlds&world_address=world/keep/lines/objective/"+string(open)),
+		"No ending, no Direction", "This Objective has no ending")
+
+	closed, page := add("Leave", "The door is shut.")
+	if o := keepObjective(t, a, closed); o.DoneWhen != "The door is shut." {
+		t.Fatalf("DoneWhen = %q", o.DoneWhen)
+	}
+	if strings.Contains(page, "This Objective has no ending") || strings.Contains(page, "Choose how it ends") {
+		t.Fatal("an Objective with an ending is said to have none")
+	}
+}

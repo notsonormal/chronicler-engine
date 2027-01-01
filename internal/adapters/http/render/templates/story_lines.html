@@ -44,6 +44,8 @@
 {{if not .Choices}}<input type="hidden" name="objective" value="{{.Reference}}" />{{end}}{{with .Screen}}<input type="hidden" name="screen" value="{{.}}" />{{end}}
 <label>Name <input type="text" name="name" placeholder="For example: Find a way into the cellar" autocomplete="off" required />
 <span class="form-field-hint">Only you see the name.</span></label>
+<label>End condition: what has happened <textarea name="done_when" rows="2" placeholder="For example: Marta has told the truth about the letter."></textarea>
+<span class="form-field-hint">How the Objective ends. It can stay empty for now, and an Event can end the Objective instead.</span></label>
 {{if .Choices}}<label>Objective that it follows
 <select name="objective" hx-get="{{.ChoiceURL}}" hx-include="closest form" hx-target="next .story-spots" hx-select=".story-spots" hx-swap="outerHTML">{{template "world-options" .Follows}}</select></label>{{end}}
 <fieldset class="story-spots"><legend>When it opens</legend>

@@ -11,17 +11,23 @@ import (
 
 // objectiveBlocks are the fields of the page of an Objective.
 func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *worldeditor.ObjectiveFields, href func(world.PartKind) func(string) string) {
+	f.warnings(o.Warnings)
 	f.text("name", "Name", "Only you see the name.", o.Name, 0)
 	f.text("direction", "Direction", "What happens now, and who wants what. The narrator reads it on every Narration while the "+
 		"Objective is current. The player never sees it. {{user}} stands for the name of the player.", o.Direction, 8)
 
-	f.choice("done_by", "End condition", "", optionList(o.Endings, o.DoneBy))
-	if o.DoneBy == "" {
-		hint := "The AI reads the story after each Narration and judges this."
-		if o.Unended {
-			hint = "Nothing ends this Objective yet, so whatever needs it never starts."
+	endings := f.choiceOf("done_by", "End condition", "", optionList(o.Endings, o.DoneBy))
+	if o.Unended {
+		endings.Prompt = "Choose how it ends"
+		for i := range endings.Options {
+			endings.Options[i].Selected = false
 		}
-		f.text("done_when", "What has happened", hint, o.DoneWhen, 3)
+	}
+	f.blocks = append(f.blocks, block{Choice: &endings})
+	if o.DoneBy == "" {
+		f.text("done_when", "End condition: what has happened",
+			"The Objective check reads the story after each Narration and ends the Objective when this has happened. "+
+				"For example: “Marta has told the truth about the letter.”", o.DoneWhen, 3)
 	}
 
 	objectiveEvents(f, key, objective, o, href)

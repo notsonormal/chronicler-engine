@@ -229,7 +229,7 @@
 <a class="btn-cyan" id="world-done" href="{{.PageHref}}">Done</a>
 </div>
 </header>{{end}}
-{{define "world-nav-item"}}<li><a class="frame-item" id="{{.ID}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{with .Thumb}}{{template "worlds-thumb" .}}{{end}}<span class="frame-item-name">{{.Name}}</span>{{if .Tag}}<span class="frame-tag">{{.Tag}}</span>{{end}}{{if .Flagged}}<span class="frame-flag" title="Never fires"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span class="visually-hidden">never fires</span></span>{{end}}</a>{{if .Children}}<ul>{{range .Children}}{{template "world-nav-item" .}}{{end}}</ul>{{end}}</li>{{end}}
+{{define "world-nav-item"}}<li><a class="frame-item" id="{{.ID}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{with .Thumb}}{{template "worlds-thumb" .}}{{end}}<span class="frame-item-name">{{.Name}}</span>{{if .Tag}}<span class="frame-tag">{{.Tag}}</span>{{end}}{{if .Lacks}}<span class="frame-tag frame-lacks">{{.Lacks}}</span>{{end}}{{if .Flagged}}<span class="frame-flag" title="Never fires"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span class="visually-hidden">never fires</span></span>{{end}}</a>{{if .Children}}<ul>{{range .Children}}{{template "world-nav-item" .}}{{end}}</ul>{{end}}</li>{{end}}
 {{define "world-frame"}}
 <div class="world-screen world-frame" data-world-address="{{.Address}}">
 {{template "world-frame-head" .Head}}
@@ -269,6 +269,7 @@
 {{template "world-slot" .}}
 </form>{{end}}
 {{define "world-blocks"}}{{range .}}
+{{with .Warning}}<p class="world-flag-banner"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span>{{.Text}}{{if .Focus}} <button type="button" class="world-flag-link" data-world-focus="{{.Focus}}">{{.Link}}</button>{{end}}</span></p>{{end}}
 {{with .Excerpt}}<div class="frame-list-field"><p class="frame-label">{{.Label}}</p>{{if .Text}}<p class="lines-direction">{{.Text}}</p>{{else}}<p class="frame-empty">Empty.</p>{{end}}</div>{{end}}
 {{with .Field}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change, submit" data-keeps-typing>
 <label for="{{.Input}}">{{.Label}}</label>

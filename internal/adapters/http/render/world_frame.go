@@ -85,6 +85,7 @@ type navItem struct {
 	Current  bool
 	Thumb    *views.TreeThumb
 	Flagged  bool
+	Lacks    string
 	Children []navItem
 }
 
@@ -218,7 +219,7 @@ func navItems(items []worldeditor.Item, current world.PartRef, href func(world.P
 	for i, item := range items {
 		out[i] = navItem{
 			ID: "world-part-" + partWords[item.Ref.Kind] + "-" + item.Ref.Key, Href: href(item.Ref), Name: item.Name, Tag: item.Tag,
-			Current: item.Ref == current, Flagged: item.Flagged, Children: navItems(item.Children, current, href),
+			Current: item.Ref == current, Flagged: item.Flagged, Lacks: item.Lacks, Children: navItems(item.Children, current, href),
 		}
 		if item.Pictured {
 			out[i].Thumb = &views.TreeThumb{Src: views.PreviewURLFor(item.Image), Initials: views.Initials(item.Name)}

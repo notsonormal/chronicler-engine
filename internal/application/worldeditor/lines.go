@@ -92,16 +92,18 @@ func storyLines(c world.Contents, selected ident.ObjectiveKey) StoryLines {
 	return lines
 }
 
+const noEndingMark = "No ending yet"
+
 // unfinished says what an Objective still lacks.
 func unfinished(w world.World, o world.Objective) string {
-	noEnding := o.DoneWhen == "" && !slices.ContainsFunc(w.Triggers, func(t world.Trigger) bool { return t.Key == o.DoneBy })
+	noEnding := unended(w, o)
 	switch {
 	case o.Direction == "" && noEnding:
-		return "needs its Direction and its End condition"
+		return "No ending, no Direction"
 	case o.Direction == "":
-		return "needs its Direction"
+		return "No Direction yet"
 	case noEnding:
-		return "needs its End condition"
+		return noEndingMark
 	default:
 		return ""
 	}

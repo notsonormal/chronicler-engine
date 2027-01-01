@@ -176,6 +176,10 @@ func newStoryDrawer(v worldeditor.StoryLines) *storyDrawer {
 			return "#" + PartAddress(key, world.PartRef{Kind: kind, Key: part}).String()
 		}
 	}
+	// The page of the Objective has the fields that the warnings are about.
+	for _, warning := range o.Warnings {
+		f.blocks = append(f.blocks, block{Warning: &warningBlock{Text: warning.Text}})
+	}
 	f.text("name", "Name", "Only you see the name.", o.Name, 0)
 	// The drawer shows the Direction to read. The page of the Objective edits it.
 	f.blocks = append(f.blocks, block{Excerpt: &excerptBlock{Label: "Direction", Text: o.Direction}})

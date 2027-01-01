@@ -34,7 +34,7 @@ test("a person adds an Objective from the picture, fills it in on its page, and 
   await expect(dialog).toBeHidden();
   await expect(drawerName(page)).toHaveValue("Hide in the lab");
   await expect(note(page)).toHaveAttribute("data-note", "“Hide in the lab” is added. “The rescue” now waits for it.");
-  await expect(box(page, "hide_in_the_lab")).toContainText("needs its Direction and its End condition");
+  await expect(box(page, "hide_in_the_lab")).toContainText("No ending, no Direction");
 
   await page.locator("#lines-open-page").click();
   await onPage(page, "direction").fill("They hide.");

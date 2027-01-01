@@ -17,6 +17,7 @@ import (
 
 // block is one of the things that a page with fields holds. One field of it is set.
 type block struct {
+	Warning *warningBlock
 	Excerpt *excerptBlock
 	Field   *fieldBlock
 	Choice  *choiceBlock
@@ -36,6 +37,11 @@ type block struct {
 	Draft *draftBlock
 	// Events are parts that belong to this one, each a link, with the buttons that add one.
 	Events *eventList
+}
+
+// warningBlock is what the author has to put right. Focus is the field where that is done.
+type warningBlock struct {
+	Text, Focus, Link string
 }
 
 type eventList struct {
@@ -144,6 +150,16 @@ func (f *fieldSet) text(name, label, hint, value string, rows int) {
 	f.blocks = append(f.blocks, block{Field: &fieldBlock{
 		blockForm: f.form(name), Name: name, Input: f.input(name), Label: label, Hint: hint, Value: value, Rows: rows,
 	}})
+}
+
+func (f *fieldSet) warnings(warnings []worldeditor.Warning) {
+	for _, w := range warnings {
+		warning := &warningBlock{Text: w.Text, Link: w.Link}
+		if w.Field != "" {
+			warning.Focus = f.input(w.Field)
+		}
+		f.blocks = append(f.blocks, block{Warning: warning})
+	}
 }
 
 func (f *fieldSet) name(hint, value, placeholder string) {

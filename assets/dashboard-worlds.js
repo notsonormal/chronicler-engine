@@ -117,6 +117,12 @@ document.addEventListener("input", function (evt) {
   askNow();
 });
 
+// A warning leads to the field where the person puts it right.
+document.addEventListener("click", function (evt) {
+  const control = evt.target.closest("[data-world-focus]");
+  if (control) document.getElementById(control.dataset.worldFocus)?.focus();
+});
+
 document.addEventListener("click", function (evt) {
   const control = evt.target.closest('[data-part="worlds"] [data-spoilers]');
   if (!control) return;

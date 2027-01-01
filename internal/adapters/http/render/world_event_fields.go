@@ -35,6 +35,7 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 	}
 	f.choice("objective", "Current Objective", "It can come only while this Objective is current.",
 		append([]views.ChoiceOption{{Label: "Any", Selected: e.Objective == ""}}, optionList(e.Objectives, e.Objective)...))
+	f.ending(e)
 
 	f.blocks = append(f.blocks, block{Heading: "Conditions"})
 	timing := slices.Clone(e.Timing)
@@ -57,19 +58,23 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 	f.parts("add_character", "remove_character", "Characters", "", "+ Character",
 		e.Loaded, e.OtherLoaded, href(world.PartCharacter))
 
-	if e.Kind != world.TriggerEvent || e.LoreOnly {
-		return
-	}
-	if e.CanEnd {
-		f.blocks = append(f.blocks, block{Check: &checkBlock{
-			blockForm: f.form("ends"), Name: "ends", Label: "Ends “" + e.EndsName + "”", On: e.Ends,
-		}})
-	} else {
-		f.sentence("To make it the ending of an Objective, choose its current Objective first.")
-	}
-	if len(e.Together) > 0 {
+	if e.Kind == world.TriggerEvent && !e.LoreOnly && len(e.Together) > 0 {
 		f.sentence("After one Narration only one Event gets its scene: the one that stands first in the World. " +
 			"Another waits, for as long as its conditions stay met. Their order: " + quoted(e.Together) + ".")
+	}
+}
+
+// ending is the switch that makes the Event end its Objective. It stands high on the page, because
+// an author who writes the last scene of an Objective looks for it there.
+func (f *fieldSet) ending(e *worldeditor.EventFields) {
+	switch {
+	case e.Kind != world.TriggerEvent || e.LoreOnly:
+	case e.CanEnd:
+		f.blocks = append(f.blocks, block{Check: &checkBlock{
+			blockForm: f.form("ends"), Name: "ends", Label: "Ends the Objective “" + e.EndsName + "”", On: e.Ends,
+		}})
+	default:
+		f.sentence("To make it the ending of an Objective, choose its current Objective first.")
 	}
 }
 

@@ -20,11 +20,15 @@ func NewObjectives(worlds *Worlds) *Objectives {
 	return &Objectives{worlds: worlds}
 }
 
-func (s *Objectives) Add(ctx context.Context, worldKey ident.WorldKey, name string, spot world.ObjectiveSpot) (ident.ObjectiveKey, world.AlsoChanged, error) {
+func (s *Objectives) Add(ctx context.Context, worldKey ident.WorldKey, name, doneWhen string, spot world.ObjectiveSpot) (ident.ObjectiveKey, world.AlsoChanged, error) {
 	tag := newKeyTag()
 	var key ident.ObjectiveKey
 	changes, err := s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (changes world.AlsoChanged, err error) {
 		key, changes, err = w.AddObjective(name, tag, spot)
+		if err != nil || doneWhen == "" {
+			return changes, err
+		}
+		_, err = w.EditObjective(key, world.ObjectiveEdit{DoneWhen: &doneWhen})
 		return changes, err
 	})
 	return key, changes, err
