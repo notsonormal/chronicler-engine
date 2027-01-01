@@ -104,8 +104,6 @@ var (
 	deleteWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not deleted"}
 	exportWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not exported"}
 	importWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not imported"}
-	createTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not created"}
-	saveTriggerWords       = httpkit.Words{Noun: "Trigger", Predicate: "was not saved"}
 	createEventWords       = httpkit.Words{Noun: "Event", Predicate: "was not created"}
 	createNudgeWords       = httpkit.Words{Noun: "Nudge", Predicate: "was not created"}
 	saveEventWords         = httpkit.Words{Noun: "Event or Nudge", Predicate: "was not saved"}
@@ -215,10 +213,6 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("GET", "/worlds/{key}/export", "exports a World, its Characters, its World Personas, and its images as a zip World file", s.exportWorld, exportWorldWords),
 		globalFunc("POST", "/worlds/import", "imports a World file zip independent of the active Game", s.importWorld, importWorldWords),
 		globalFunc("POST", "/worlds/{key}/delete", "deletes an unused World template independent of the active Game", s.deleteWorld, deleteWorldWords),
-		globalFunc("GET", "/fragment/worlds/{world_key}/triggers/new", "opens the New Trigger dialog independent of the active Game", s.newTriggerForm, formWords),
-		globalFunc("POST", "/worlds/{world_key}/triggers", "creates a Trigger in a World independent of the active Game", s.createTrigger, createTriggerWords),
-		globalFunc("GET", "/fragment/worlds/{world_key}/triggers/{trigger_key}/edit", "opens the Edit Trigger dialog independent of the active Game", s.editTriggerForm, formWords),
-		globalFunc("POST", "/worlds/{world_key}/triggers/{trigger_key}", "updates a Trigger in a World independent of the active Game", s.updateTrigger, saveTriggerWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/events/new", "opens the + Event dialog independent of the active Game", s.newTriggerDialog(world.TriggerEvent), formWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/nudges/new", "opens the + Nudge dialog independent of the active Game", s.newTriggerDialog(world.TriggerNudge), formWords),
 		globalFunc("POST", "/worlds/{world_key}/events", "adds an Event to a World independent of the active Game", s.addPart(world.PartTrigger, createEventWords, s.addEvent), createEventWords),

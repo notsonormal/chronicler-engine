@@ -18,12 +18,12 @@ import (
 // block is one of the things that a page with fields holds. One field of it is set.
 type block struct {
 	Excerpt *excerptBlock
-	Field  *fieldBlock
-	Choice *choiceBlock
-	Chips  *chipsBlock
-	Rel    *relBlock
-	NewRel *relBlock
-	Images []imageBlock
+	Field   *fieldBlock
+	Choice  *choiceBlock
+	Chips   *chipsBlock
+	Rel     *relBlock
+	NewRel  *relBlock
+	Images  []imageBlock
 	// Row holds choices that stand beside each other, with one hint for all of them.
 	Row  []choiceBlock
 	Hint string

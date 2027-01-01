@@ -17,7 +17,3 @@ func (r *Renderer) CopyDialog(v views.CopyDialog) (string, error) {
 func (r *Renderer) PersonaForm(v views.PersonaForm) (string, error) {
 	return r.run("persona-form", v)
 }
-
-func (r *Renderer) TriggerForm(v views.TriggerForm) (string, error) {
-	return r.run("trigger-form", v)
-}

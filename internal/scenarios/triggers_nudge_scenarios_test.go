@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -40,31 +40,13 @@ func TestEditingNudgeTriggerKeepsNudgeEveryObjectiveAndAfter(t *testing.T) {
 	}
 	a := appWithTriggerWorld(t, []world.Trigger{tr}, false)
 
-	rec := a.Post("/worlds/keep/triggers/arrive_nudge", triggerFormValues(
-		"arrive_nudge", "Changed Name", "bram", "Eq", "0", "", false, "Form direction text.",
-	))
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("POST edit nudge trigger = %d %q, want empty 200", rec.Code, rec.Body)
-	}
-	w := storedWorld(t, a, "keep")
-	if len(w.Triggers) != 1 {
-		t.Fatalf("stored triggers = %+v", w.Triggers)
-	}
-	got := w.Triggers[0]
-	if got.Nudge != tr.Nudge || got.Every == nil || *got.Every != 3 {
-		t.Fatalf("nudge/every not preserved: %+v", got)
-	}
-	if got.Objective != "arrive" || got.After == nil || *got.After != 2 {
-		t.Fatalf("Objective/After not preserved: %+v", got)
-	}
-	if got.Narration != nil {
-		t.Fatalf("nudge Trigger gained narration: %+v", got.Narration)
-	}
-	if got.CharacterID != "bram" || got.Requirement == nil || got.Requirement.Operator != world.OperatorEq || got.Requirement.Threshold != 0 || got.Repeat {
-		t.Fatalf("edited condition fields not saved: %+v", got)
-	}
-	if got.RegionID != "outer" {
-		t.Fatalf("RegionID not preserved without a Room: %+v", got)
+	want := storedWorld(t, a, "keep").Triggers[0]
+	saveEvent(t, a, "arrive_nudge", "name", "Changed Name")
+	saveEvent(t, a, "arrive_nudge", "text", "Maren looks away.")
+
+	want.Name, want.Nudge = "Changed Name", "Maren looks away."
+	if got := storedWorld(t, a, "keep").Triggers; len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Fatalf("stored = %+v, want %+v", got, want)
 	}
 }
 

@@ -737,105 +737,62 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 
 			case "create_trigger":
 				wk := m.pickWorldKey(rt)
-				tk := ident.TriggerKey(rapid.SampledFrom([]string{"bell", "watch", "t_new1", "t_new2"}).Draw(rt, "trigKey"))
 				tag := m.nextTag(rt)
-				tr := world.Trigger{
-					Key:         tk,
-					CharacterID: "aria",
-					Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
-					Narration:   &world.TriggerNarration{Name: "Trig " + tag, Direction: "Dir " + tag},
-					Repeat:      rapid.Bool().Draw(rt, "repeat"),
-				}
-				err := triggersSvc.Create(ctx, wk, tr)
+				draft := world.NewTrigger{Kind: world.TriggerEvent, Name: "Trig " + tag, Text: "Dir " + tag}
+				tk, err := triggersSvc.Add(ctx, wk, draft)
 				w, exists := m.worlds[wk]
 				if !exists {
 					if !errors.Is(err, errtext.ErrNotFound) {
-						rt.Fatalf("create trigger in missing world %q err = %v", wk, err)
+						rt.Fatalf("add trigger in missing world %q err = %v", wk, err)
 					}
 				} else {
-					dup := false
-					for _, existing := range w.Triggers {
-						if existing.Key == tk {
-							dup = true
-							break
-						}
+					if err != nil {
+						rt.Fatalf("add trigger err = %v", err)
 					}
-					if dup {
-						if !errors.Is(err, errtext.ErrDuplicateName) {
-							rt.Fatalf("create dup trigger %q err = %v", tk, err)
-						}
-					} else {
-						if err != nil {
-							rt.Fatalf("create trigger %q err = %v", tk, err)
-						}
-						w.Triggers = append(slices.Clone(w.Triggers), tr)
-						m.worlds[wk] = w
-					}
+					w.Triggers = append(slices.Clone(w.Triggers), world.Trigger{
+						Key: tk, Narration: &world.TriggerNarration{Name: draft.Name, Direction: draft.Text},
+					})
+					m.worlds[wk] = w
 				}
 
 			case "update_trigger":
 				wk := m.pickWorldKey(rt)
 				w, wExists := m.worlds[wk]
-				tk := ident.TriggerKey(rapid.SampledFrom([]string{"bell", "watch", "fog", "t_new1", "missing_t"}).Draw(rt, "updTrigKey"))
+				tk := ident.TriggerKey("missing_t")
 				if wExists && len(w.Triggers) > 0 && rapid.Bool().Draw(rt, "pickExistingTrig") {
 					tk = w.Triggers[rapid.IntRange(0, len(w.Triggers)-1).Draw(rt, "trigIdx")].Key
 				}
 				tag := m.nextTag(rt)
-				var roomID ident.RoomID
-				if rapid.Bool().Draw(rt, "setRoom") {
-					roomID = "gate_room"
+				edit := world.TriggerEdit{Repeat: new(rapid.Bool().Draw(rt, "repeat"))}
+				var room ident.RoomID
+				if wExists && len(w.Map.Regions) > 0 && len(w.Map.Regions[0].Rooms) > 0 && rapid.Bool().Draw(rt, "setRoom") {
+					room = w.Map.Regions[0].Rooms[0].ID
+					edit.Place = new(string(room))
 				}
-				edit := catalogue.TriggerEdit{
-					CharacterID: "aria",
-					Operator:    world.OperatorGte,
-					Threshold:   rapid.IntRange(0, 3).Draw(rt, "threshold"),
-					RoomID:      roomID,
-					Repeat:      rapid.Bool().Draw(rt, "repeat"),
-					Name:        "UpdTrig " + tag,
-					Direction:   "UpdDir " + tag,
+				idx := slices.IndexFunc(w.Triggers, func(tr world.Trigger) bool { return tr.Key == tk })
+				if idx >= 0 && w.Triggers[idx].Narration != nil {
+					edit.Name, edit.Text = new("UpdTrig "+tag), new("UpdDir "+tag)
 				}
-				err := triggersSvc.Update(ctx, wk, tk, edit)
-				if !wExists {
+				err := triggersSvc.Edit(ctx, wk, tk, edit)
+				switch {
+				case !wExists || idx < 0:
 					if !errors.Is(err, errtext.ErrNotFound) {
-						rt.Fatalf("update trigger missing world err = %v", err)
+						rt.Fatalf("edit of a missing trigger %q err = %v", tk, err)
 					}
-				} else {
-					idx := -1
-					for i, existing := range w.Triggers {
-						if existing.Key == tk {
-							idx = i
-							break
-						}
+				case err != nil:
+					rt.Fatalf("edit trigger %q err = %v", tk, err)
+				default:
+					next := w.Triggers[idx]
+					next.Repeat = *edit.Repeat
+					if edit.Place != nil {
+						next.RoomID, next.RegionID = room, ""
 					}
-					if idx < 0 {
-						if !errors.Is(err, errtext.ErrNotFound) {
-							rt.Fatalf("update missing trigger %q err = %v", tk, err)
-						}
-					} else {
-						if err != nil {
-							rt.Fatalf("update trigger %q err = %v", tk, err)
-						}
-						stored := w.Triggers[idx]
-						reg := stored.RegionID
-						if edit.RoomID != "" {
-							reg = ""
-						}
-						nextTr := world.Trigger{
-							Key:         tk,
-							CharacterID: edit.CharacterID,
-							Requirement: &world.TriggerRequirement{Operator: edit.Operator, Threshold: edit.Threshold},
-							Narration:   &world.TriggerNarration{Name: edit.Name, Direction: edit.Direction},
-							Repeat:      edit.Repeat,
-							RoomID:      edit.RoomID,
-							RegionID:    reg,
-							Loads:       stored.Loads,
-							Objective:   stored.Objective,
-							After:       stored.After,
-						}
-						w.Triggers = slices.Clone(w.Triggers)
-						w.Triggers[idx] = nextTr
-						m.worlds[wk] = w
+					if edit.Name != nil {
+						next.Narration = &world.TriggerNarration{Name: *edit.Name, Direction: *edit.Text}
 					}
+					w.Triggers = slices.Clone(w.Triggers)
+					w.Triggers[idx] = next
+					m.worlds[wk] = w
 				}
 
 			case "move_trigger":

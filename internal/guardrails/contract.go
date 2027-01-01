@@ -213,15 +213,6 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "importGame"}},
 		},
 		{
-			File:   tmpl + "trigger_form.html",
-			Marker: `data-trigger-form`,
-			// Shared create/edit form keeps key readonly (still submitted); updateTrigger reads key from the URL path.
-			Handlers: []HandlerContract{
-				{Func: "createTrigger"},
-				{Func: "updateTrigger", IgnoredFormFields: []string{"key"}},
-			},
-		},
-		{
 			File:     tmpl + "story_lines.html",
 			Marker:   `hx-post="{{.FormAction}}"`,
 			Handlers: []HandlerContract{{Func: "createObjective"}},

@@ -178,14 +178,12 @@ var postRequests = map[string]struct {
 	"/worlds/{world_key}/objectives":                        {send: post("/worlds/spare/objectives", url.Values{"name": {"Sea"}, "where": {"start"}})},
 	"/worlds/{world_key}/objectives/{objective_key}":        {send: post("/worlds/spare/objectives/lake", url.Values{"name": {"Sea"}})},
 	"/worlds/{world_key}/objectives/{objective_key}/delete": {send: post("/worlds/spare/objectives/lake/delete", nil)},
-	"/worlds/{world_key}/triggers":                          {send: post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again."))},
-	"/worlds/{world_key}/triggers/{trigger_key}":            {send: post("/worlds/spare/triggers/omen", triggerFormValues("omen", "Omen", "cara", string(world.OperatorGte), "3", "", false, "Again."))},
 	"/worlds/{world_key}/events":                            {send: post("/worlds/spare/events", url.Values{"name": {"Bell"}, "text": {"It tolls."}})},
 	"/worlds/{world_key}/nudges":                            {send: post("/worlds/spare/nudges", url.Values{"name": {"Hum"}, "text": {"She hums."}})},
 	"/worlds/{world_key}/events/{key}":                      {send: post("/worlds/spare/events/omen", url.Values{"name": {"Sign"}})},
 	"/worlds/{world_key}/events/{key}/delete":               {send: post("/worlds/spare/events/omen/delete", nil)},
 	"/worlds/{world_key}/events/{key}/move": {func(a fullApp) {
-		if rec := a.Post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again.")); rec.Code != 200 {
+		if rec := a.Post("/worlds/spare/events", url.Values{"name": {"Second"}, "text": {"Again."}}); rec.Code != 200 {
 			a.T.Fatal(rec.Body)
 		}
 	}, post("/worlds/spare/events/omen/move", url.Values{"direction": {"down"}})},

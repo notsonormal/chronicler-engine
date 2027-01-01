@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -89,157 +90,56 @@ func appWithTriggerWorld(t *testing.T, triggers []world.Trigger, withGame bool, 
 	return harness.New(t, opts...)
 }
 
-func triggerFormValues(key, name, charID, op, threshold, roomID string, repeat bool, direction string) url.Values {
-	v := url.Values{
-		"key":              {key},
-		"name":             {name},
-		"character_id":     {charID},
-		"operator":         {op},
-		"threshold":        {threshold},
-		"room_id":          {roomID},
-		"narration_prompt": {direction},
-	}
-	if repeat {
-		v.Set("repeat", "true")
-	}
-	return v
-}
-
-// [docs/specs/triggers.md] SCENARIO: 1
-func TestTriggerFormsRenderWorldCharactersRoomsAndValues(t *testing.T) {
-	t.Parallel()
-	stored := world.Trigger{
-		Key:         "hall_welcome",
-		CharacterID: "bram",
-		Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 2},
-		Narration:   &world.TriggerNarration{Name: "Hall Welcome", Direction: "Bram steps forward."},
-		Repeat:      true,
-		RoomID:      "hall",
-	}
-	a := appWithTriggerWorld(t, []world.Trigger{stored}, false)
-
-	newRec := a.Get("/fragment/worlds/keep/triggers/new")
-	if newRec.Code != http.StatusOK {
-		t.Fatalf("GET new trigger = %d: %s", newRec.Code, newRec.Body)
-	}
-	newBody := newRec.Body.String()
-	for _, want := range []string{
-		`hx-post="/worlds/keep/triggers"`,
-		`name="name"`, `data-autokey-src`,
-		`name="key"`, `data-autokey`,
-		`name="character_id"`, `<option value="aria" selected>Aria</option>`, `<option value="bram">Bram</option>`,
-		`name="operator"`, `<option value="Eq" selected>exactly</option>`, `<option value="Lt">fewer than</option>`, `<option value="Gte">at least</option>`,
-		`name="threshold"`,
-		`name="room_id"`, `<option value="" selected>Any Room</option>`,
-		`<optgroup label="Outer Ward">`, `<option value="gate">Keep Gate</option>`,
-		`<optgroup label="Inner Keep">`, `<option value="hall">Great Hall</option>`,
-		`name="repeat"`,
-		`name="narration_prompt"`,
-		`data-error-slot="trigger-form"`,
-	} {
-		if !strings.Contains(newBody, want) {
-			t.Errorf("new trigger form missing %q\nbody: %s", want, newBody)
-		}
-	}
-
-	editRec := a.Get("/fragment/worlds/keep/triggers/hall_welcome/edit")
-	if editRec.Code != http.StatusOK {
-		t.Fatalf("GET edit trigger = %d: %s", editRec.Code, editRec.Body)
-	}
-	editBody := editRec.Body.String()
-	for _, want := range []string{
-		`hx-post="/worlds/keep/triggers/hall_welcome"`,
-		`name="key" value="hall_welcome" readonly`,
-		`name="name" value="Hall Welcome"`,
-		`<option value="bram" selected>Bram</option>`,
-		`<option value="Gte" selected>at least</option>`,
-		`name="threshold" min="0" step="1" value="2"`,
-		`<option value="hall" selected>Great Hall</option>`,
-		`name="repeat" value="true" checked`,
-		`Bram steps forward.</textarea>`,
-	} {
-		if !strings.Contains(editBody, want) {
-			t.Errorf("edit trigger form missing %q\nbody: %s", want, editBody)
-		}
-	}
-
-	for _, missingURI := range []string{
-		"/fragment/worlds/missing_world/triggers/new",
-		"/fragment/worlds/missing_world/triggers/hall_welcome/edit",
-		"/fragment/worlds/keep/triggers/missing_trigger/edit",
-	} {
-		rec := a.Get(missingURI)
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("GET %s = %d, want 404: %s", missingURI, rec.Code, rec.Body)
-		}
-		if strings.Contains(rec.Body.String(), "<form") {
-			t.Errorf("GET %s rendered form on 404: %s", missingURI, rec.Body)
-		}
+// saveEvent posts one field of the page of an Event or a Nudge, as the page does.
+func saveEvent(t *testing.T, a *harness.App, key, field string, values ...string) {
+	t.Helper()
+	rec := a.Post("/worlds/keep/events/"+key, url.Values{field: values})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("save %s=%v on %s = %d %s", field, values, key, rec.Code, rec.Body)
 	}
 }
 
 // [docs/specs/triggers.md] SCENARIO: 2
-func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
+func TestAddEditAndDeleteEventUpdatesWorldAndPage(t *testing.T) {
 	t.Parallel()
 	other := world.Trigger{
-		Key:         "other_trigger",
-		CharacterID: "aria",
-		Requirement: &world.TriggerRequirement{Operator: world.OperatorEq, Threshold: 1},
-		Narration:   &world.TriggerNarration{Name: "Other", Direction: "Other direction."},
+		Key:       "other_trigger",
+		Narration: &world.TriggerNarration{Name: "Other", Direction: "Other direction."},
 	}
 	a := appWithTriggerWorld(t, []world.Trigger{other}, false)
 
-	createRec := a.Post("/worlds/keep/triggers", triggerFormValues(
-		"hall_welcome", "Hall Welcome", "bram", "Gte", "1", "hall", true, "Bram greets you.",
-	))
-	if createRec.Code != http.StatusOK || createRec.Body.Len() != 0 {
-		t.Fatalf("POST create trigger = %d %q, want empty 200", createRec.Code, createRec.Body)
+	addRec := a.Post("/worlds/keep/events", url.Values{"name": {"Hall Welcome"}, "text": {"Bram greets you."}})
+	if addRec.Code != http.StatusOK || addRec.Body.Len() != 0 {
+		t.Fatalf("POST add Event = %d %q, want empty 200", addRec.Code, addRec.Body)
+	}
+	key := string(storedWorld(t, a, "keep").Triggers[1].Key)
+	if list := a.Get(editURI("keep")).Body.String(); !strings.Contains(list, "Hall Welcome") {
+		t.Fatalf("list lacks Hall Welcome: %s", list)
 	}
 
-	listScreen := a.Get(editURI("keep"))
-	if listScreen.Code != http.StatusOK || !strings.Contains(listScreen.Body.String(), "Hall Welcome") {
-		t.Fatalf("triggers list missing Hall Welcome: %d %s", listScreen.Code, listScreen.Body)
-	}
+	saveEvent(t, a, key, "character", "bram")
+	saveEvent(t, a, key, "place", "hall")
+	saveEvent(t, a, key, "repeat", "false", "true")
+	contains(t, a.Get(editURI("keep", "trigger/"+key)).Body.String(),
+		"Hall Welcome", `<option value="hall" selected>Great Hall</option>`, `<option value="bram" selected>Bram</option>`,
+		`<option value="met" selected>has met before</option>`, `name="repeat" value="true" checked`, "Bram greets you.", "Key: "+key)
 
-	itemScreen := a.Get(editURI("keep", "trigger/hall_welcome"))
-	itemBody := itemScreen.Body.String()
-	for _, want := range []string{"Hall Welcome", "Great Hall", `<option value="bram" selected>Bram</option>`, `<option value="met" selected>has met before</option>`,
-		`name="repeat" value="true" checked`, "Bram greets you.", "Key: hall_welcome"} {
-		if !strings.Contains(itemBody, want) {
-			t.Errorf("trigger preview missing %q: %s", want, itemBody)
-		}
-	}
-
-	if rec := a.Post("/worlds/keep/triggers", triggerFormValues("last_trigger", "Last", "bram", "Gte", "1", "hall", true, "Bram waves.")); rec.Code != http.StatusOK {
-		t.Fatalf("POST create trigger = %d %q", rec.Code, rec.Body)
-	}
-	editForm := triggerFormValues(
-		"ignored_new_key", "Updated Welcome", "aria", "Eq", "2", "gate", false, "Aria nods from the gate.",
-	)
-	editRec := a.Post("/worlds/keep/triggers/hall_welcome", editForm)
-	if editRec.Code != http.StatusOK || editRec.Body.Len() != 0 {
-		t.Fatalf("POST update trigger = %d %q, want empty 200", editRec.Code, editRec.Body)
-	}
-
+	saveEvent(t, a, key, "name", "Updated Welcome")
+	saveEvent(t, a, key, "text", "Aria nods from the gate.")
+	saveEvent(t, a, key, "repeat", "false")
 	w := storedWorld(t, a, "keep")
-	if len(w.Triggers) != 3 || w.Triggers[0].Key != "other_trigger" || w.Triggers[1].Key != "hall_welcome" || w.Triggers[2].Key != "last_trigger" {
-		t.Fatalf("trigger key or order changed unexpectedly: %+v", w.Triggers)
+	if len(w.Triggers) != 2 || w.Triggers[0].Key != "other_trigger" || string(w.Triggers[1].Key) != key {
+		t.Fatalf("key or order changed: %+v", w.Triggers)
 	}
+	contains(t, a.Get(editURI("keep", "trigger/"+key)).Body.String(),
+		"Updated Welcome", "Aria nods from the gate.", "It happens once.", "Key: "+key)
 
-	updatedScreen := a.Get(editURI("keep", "trigger/hall_welcome")).Body.String()
-	for _, want := range []string{"the player has met Aria 2 times", "It happens once.", `<option value="gate" selected>Keep Gate</option>`, "Aria nods from the gate.", "Key: hall_welcome"} {
-		if !strings.Contains(updatedScreen, want) {
-			t.Errorf("updated trigger preview missing %q: %s", want, updatedScreen)
-		}
-	}
-
-	delRec := a.Post("/worlds/keep/events/hall_welcome/delete", nil)
+	delRec := a.Post("/worlds/keep/events/"+key+"/delete", nil)
 	if delRec.Code != http.StatusOK || !strings.Contains(delRec.Body.String(), "Updated Welcome” is deleted.") {
-		t.Fatalf("POST delete trigger = %d %q, want 200 with the note", delRec.Code, delRec.Body)
+		t.Fatalf("POST delete = %d %q, want 200 with the note", delRec.Code, delRec.Body)
 	}
-	afterDel := a.Get(editURI("keep")).Body.String()
-	if strings.Contains(afterDel, "Updated Welcome") || strings.Contains(afterDel, "hall_welcome") {
-		t.Fatalf("deleted trigger still visible: %s", afterDel)
+	if after := a.Get(editURI("keep")).Body.String(); strings.Contains(after, "Updated Welcome") || strings.Contains(after, key) {
+		t.Fatalf("deleted Event still listed: %s", after)
 	}
 }
 
@@ -289,76 +189,38 @@ func TestMoveTriggerReordersWorldListAndUpdatesPreview(t *testing.T) {
 }
 
 // [docs/specs/triggers.md] SCENARIO: 4
-func TestTriggerValidationRefusesBadKeysFieldsOperatorsThresholdsAndFewerThanZero(t *testing.T) {
+func TestEventValidationRefusesBadFieldsAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	existing := world.Trigger{
-		Key:         "existing_trigger",
-		CharacterID: "aria",
-		Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
-		Narration:   &world.TriggerNarration{Name: "Existing Trigger", Direction: "Existing direction."},
-	}
-	a := appWithTriggerWorld(t, []world.Trigger{existing}, false)
+	a := appWithTriggerWorld(t, []world.Trigger{{
+		Key:       "existing_trigger",
+		Narration: &world.TriggerNarration{Name: "Existing Trigger", Direction: "Existing direction."},
+	}}, false)
+	before := storedWorld(t, a, "keep").Triggers
 
 	for _, tc := range []struct {
-		name string
-		key  string
+		uri  string
+		form url.Values
 		want string
 	}{
-		{"empty key", "", "key cannot be empty"},
-		{"uppercase key", "BadKey", "lowercase letter"},
-		{"digit-leading key", "1bad", "lowercase letter"},
-		{"over-64 key", strings.Repeat("a", 65), "64 characters"},
-		{"duplicate key", "existing_trigger", "already exists"},
+		{"/worlds/keep/events", url.Values{"name": {"   "}, "text": {"Text."}}, "Event name cannot be empty"},
+		{"/worlds/keep/events", url.Values{"name": {"Name"}, "text": {"   "}}, "Event text cannot be empty"},
+		{"/worlds/keep/nudges", url.Values{"name": {"Name"}, "text": {""}}, "Nudge text cannot be empty"},
+		{"/worlds/keep/events/existing_trigger", url.Values{"name": {"   "}}, "Event name cannot be empty"},
+		{"/worlds/keep/events/existing_trigger", url.Values{"text": {"   "}}, "Event text cannot be empty"},
+		{"/worlds/keep/events/existing_trigger", url.Values{"after": {"soon"}}, "whole number"},
+		{"/worlds/keep/events/existing_trigger", url.Values{"after": {"-1"}}, "whole number"},
+		{"/worlds/keep/events/existing_trigger", url.Values{"every": {"2"}}, "Only a Nudge"},
+		{"/worlds/keep/events/existing_trigger", url.Values{"place": {"cellar"}}, "no Room or Region"},
+		{"/worlds/keep/events/existing_trigger", url.Values{"character": {"nobody"}}, "nobody"},
 	} {
-		rec := a.Post("/worlds/keep/triggers", triggerFormValues(
-			tc.key, "Valid Name", "aria", "Eq", "1", "", false, "Valid direction.",
-		))
+		rec := a.Post(tc.uri, tc.form)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
-			t.Errorf("%s: code=%d body=%s (want 400 containing %q)", tc.name, rec.Code, rec.Body, tc.want)
+			t.Errorf("POST %s %v: code=%d body=%s (want 400 containing %q)", tc.uri, tc.form, rec.Code, rec.Body, tc.want)
 		}
 	}
 
-	invalidCases := []struct {
-		label string
-		form  url.Values
-		want  string
-	}{
-		{"blank name", triggerFormValues("new_k", "   ", "aria", "Eq", "1", "", false, "Dir"), "name cannot be empty"},
-		{"blank direction", triggerFormValues("new_k", "Name", "aria", "Eq", "1", "", false, "   "), "Event text cannot be empty"},
-		{"empty character", triggerFormValues("new_k", "Name", "", "Eq", "1", "", false, "Dir"), "Character cannot be empty"},
-		{"empty character fewer than 0", triggerFormValues("new_k", "Name", "", "Lt", "0", "", false, "Dir"), "Character cannot be empty"},
-		{"missing operator", triggerFormValues("new_k", "Name", "aria", "", "1", "", false, "Dir"), "operator is required"},
-		{"unknown operator", triggerFormValues("new_k", "Name", "aria", "Neq", "1", "", false, "Dir"), "Unknown Trigger comparison operator"},
-		{"missing threshold", triggerFormValues("new_k", "Name", "aria", "Eq", "", "", false, "Dir"), "meeting count is required"},
-		{"non-numeric threshold", triggerFormValues("new_k", "Name", "aria", "Eq", "abc", "", false, "Dir"), "whole number"},
-		{"negative threshold", triggerFormValues("new_k", "Name", "aria", "Eq", "-1", "", false, "Dir"), "at least 0"},
-		{"fewer than 0", triggerFormValues("new_k", "Name", "aria", "Lt", "0", "", false, "Dir"), "fewer than 0 times"},
-	}
-	for _, tc := range invalidCases {
-		for _, uri := range []string{"/worlds/keep/triggers", "/worlds/keep/triggers/existing_trigger"} {
-			rec := a.Post(uri, tc.form)
-			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
-				t.Errorf("%s on %s: code=%d body=%s (want 400 containing %q)", tc.label, uri, rec.Code, rec.Body, tc.want)
-			}
-		}
-	}
-
-	wBefore := storedWorld(t, a, "keep")
-	if len(wBefore.Triggers) != 1 || wBefore.Triggers[0].Narration.Name != "Existing Trigger" {
-		t.Fatalf("invalid submissions modified stored triggers: %+v", wBefore.Triggers)
-	}
-
-	eqZero := a.Post("/worlds/keep/triggers", triggerFormValues(
-		"eq_zero", "Exact Zero", "aria", "Eq", "0", "", false, "Exact zero dir.",
-	))
-	if eqZero.Code != http.StatusOK || eqZero.Body.Len() != 0 {
-		t.Fatalf("exactly 0 times = %d %q, want empty 200", eqZero.Code, eqZero.Body)
-	}
-	gteZero := a.Post("/worlds/keep/triggers", triggerFormValues(
-		"gte_zero", "At Least Zero", "aria", "Gte", "0", "", false, "At least zero dir.",
-	))
-	if gteZero.Code != http.StatusOK || gteZero.Body.Len() != 0 {
-		t.Fatalf("at least 0 times = %d %q, want empty 200", gteZero.Code, gteZero.Body)
+	if after := storedWorld(t, a, "keep").Triggers; !reflect.DeepEqual(before, after) {
+		t.Fatalf("refused submissions changed the Triggers: %+v", after)
 	}
 }
 
@@ -379,15 +241,15 @@ func TestMissingTriggerAnswers404AndInvalidMoveAnswers400(t *testing.T) {
 	}
 	a := appWithTriggerWorld(t, []world.Trigger{t1, t2}, false)
 
-	validEdit := triggerFormValues("missing", "Name", "aria", "Eq", "1", "", false, "Dir.")
+	validEdit := url.Values{"name": {"Name"}}
 	for _, tc := range []struct {
 		uri  string
 		form url.Values
 	}{
-		{"/worlds/keep/triggers/missing_trigger", validEdit},
+		{"/worlds/keep/events/missing_trigger", validEdit},
 		{"/worlds/keep/events/missing_trigger/delete", nil},
 		{"/worlds/keep/events/missing_trigger/move", url.Values{"direction": {"up"}}},
-		{"/worlds/missing_world/triggers/first_trigger", validEdit},
+		{"/worlds/missing_world/events/first_trigger", validEdit},
 		{"/worlds/missing_world/events/first_trigger/delete", nil},
 		{"/worlds/missing_world/events/first_trigger/move", url.Values{"direction": {"up"}}},
 	} {
@@ -429,40 +291,16 @@ func TestTriggerWithMissingCharacterOrRoomIsKeptAndFlagged(t *testing.T) {
 	}
 	a := appWithTriggerWorld(t, []world.Trigger{broken}, false)
 
-	editDlg := a.Get("/fragment/worlds/keep/triggers/broken_ref/edit")
-	if editDlg.Code != http.StatusOK {
-		t.Fatalf("GET edit = %d: %s", editDlg.Code, editDlg.Body)
-	}
-	dlgBody := editDlg.Body.String()
-	for _, want := range []string{
-		`world-flag-banner`,
-		`never fires`,
-		`<option value="ghost_char" selected>ghost_char — not in this World</option>`,
-		`<option value="lost_room" selected>lost_room — not on the map</option>`,
-	} {
-		if !strings.Contains(dlgBody, want) {
-			t.Errorf("edit dialog missing %q: %s", want, dlgBody)
-		}
-	}
+	contains(t, a.Get(editURI("keep", "trigger/broken_ref")).Body.String(),
+		`world-flag-banner`, "Kept, but never fires:",
+		`<option value="ghost_char" selected>ghost_char`, `<option value="lost_room" selected>lost_room`)
 
-	saveRec := a.Post("/worlds/keep/triggers/broken_ref", triggerFormValues(
-		"broken_ref", "Broken Ref", "ghost_char", "Gte", "1", "lost_room", false, "Updated broken direction.",
-	))
-	if saveRec.Code != http.StatusOK || saveRec.Body.Len() != 0 {
-		t.Fatalf("POST save broken trigger = %d %q", saveRec.Code, saveRec.Body)
-	}
-
-	preview := a.Get(editURI("keep", "trigger/broken_ref")).Body.String()
-	for _, want := range []string{
+	saveEvent(t, a, "broken_ref", "text", "Updated broken direction.")
+	contains(t, a.Get(editURI("keep", "trigger/broken_ref")).Body.String(),
 		"Kept, but never fires:",
 		"<code>ghost_char</code> is not in this World",
 		"<code>lost_room</code> is not on this World’s map",
-		"Updated broken direction.",
-	} {
-		if !strings.Contains(preview, want) {
-			t.Errorf("flagged trigger preview missing %q: %s", want, preview)
-		}
-	}
+		"Updated broken direction.")
 }
 
 // [docs/specs/triggers.md] SCENARIO: 7
@@ -496,12 +334,9 @@ func TestEditedOneTimeTriggerAlreadyFiredDoesNotFireAgainInSameGame(t *testing.T
 		t.Fatalf("first action event headers = %v, want [Old Header]", headers)
 	}
 
-	editRec := a.Post("/worlds/keep/triggers/first_meeting", triggerFormValues(
-		"first_meeting", "New Header", "aria", "Gte", "0", "", false, "New direction.",
-	))
-	if editRec.Code != http.StatusOK || editRec.Body.Len() != 0 {
-		t.Fatalf("POST edit trigger = %d %q", editRec.Code, editRec.Body)
-	}
+	saveEvent(t, a, "first_meeting", "name", "New Header")
+	saveEvent(t, a, "first_meeting", "text", "New direction.")
+	saveEvent(t, a, "first_meeting", "meets", "met")
 
 	a.Run("look again")
 	if headers := eventHeadersOf(a.Rows()); len(headers) != 1 || headers[0] != "Old Header" {
@@ -583,46 +418,33 @@ func TestMovingTriggerChangesWhichMatchingTriggerFiresInRunningGame(t *testing.T
 }
 
 // [docs/specs/triggers.md] SCENARIO: 9
-func TestEditingTriggerPreservesObjectiveAfterRegionAndLoads(t *testing.T) {
+func TestEditingEventKeepsEveryOtherStoredValue(t *testing.T) {
 	t.Parallel()
-	afterCount := 2
+	after := 2
 	tr := world.Trigger{
 		Key:         "arrive_notice",
 		CharacterID: "aria",
-		Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 0},
+		Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 3},
 		Narration:   &world.TriggerNarration{Name: "Arrive Notice", Direction: "Initial direction."},
 		RegionID:    "outer",
 		Loads:       world.TriggerLoads{Characters: []ident.CharacterID{"bram"}},
 		Objective:   "arrive",
-		After:       &afterCount,
+		After:       &after,
 	}
 	a := appWithTriggerWorld(t, []world.Trigger{tr}, false)
 
-	rec := a.Post("/worlds/keep/triggers/arrive_notice", triggerFormValues(
-		"arrive_notice", "Updated Arrive", "aria", "Gte", "0", "", false, "Updated direction.",
-	))
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("POST edit trigger = %d %q", rec.Code, rec.Body)
+	want := storedWorld(t, a, "keep").Triggers[0]
+	saveEvent(t, a, "arrive_notice", "name", "Updated Arrive")
+	saveEvent(t, a, "arrive_notice", "text", "Updated direction.")
+	want.Narration = &world.TriggerNarration{Name: "Updated Arrive", Direction: "Updated direction."}
+	if got := storedWorld(t, a, "keep").Triggers[0]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("stored = %+v, want %+v", got, want)
 	}
 
-	w := storedWorld(t, a, "keep")
-	got := w.Triggers[0]
-	if got.Objective != "arrive" || got.After == nil || *got.After != 2 {
-		t.Fatalf("Objective/After not preserved: %+v", got)
-	}
-	if got.RegionID != "outer" || len(got.Loads.Characters) != 1 || got.Loads.Characters[0] != "bram" {
-		t.Fatalf("RegionID/Loads not preserved when no Room given: %+v", got)
-	}
-
-	recRoom := a.Post("/worlds/keep/triggers/arrive_notice", triggerFormValues(
-		"arrive_notice", "Updated Arrive", "aria", "Gte", "0", "hall", false, "Room direction.",
-	))
-	if recRoom.Code != http.StatusOK {
-		t.Fatalf("POST edit trigger with room = %d %q", recRoom.Code, recRoom.Body)
-	}
-	gotRoom := storedWorld(t, a, "keep").Triggers[0]
-	if gotRoom.RoomID != "hall" || gotRoom.RegionID != "" || gotRoom.Objective != "arrive" || gotRoom.After == nil || *gotRoom.After != 2 {
-		t.Fatalf("Room edit did not replace RegionID cleanly: %+v", gotRoom)
+	saveEvent(t, a, "arrive_notice", "place", "hall")
+	want.RoomID, want.RegionID = "hall", ""
+	if got := storedWorld(t, a, "keep").Triggers[0]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("stored after the place = %+v, want %+v", got, want)
 	}
 }
 

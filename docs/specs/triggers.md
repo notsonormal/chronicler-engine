@@ -1,10 +1,11 @@
 # Feature Spec: Triggers
 
 Endpoints:
-- `GET /fragment/worlds/:key/triggers/new`
-- `GET /fragment/worlds/:key/triggers/:trigger_key/edit`
-- `POST /worlds/:key/triggers`
-- `POST /worlds/:key/triggers/:trigger_key`
+- `GET /fragment/worlds/:key/events/new`
+- `GET /fragment/worlds/:key/nudges/new`
+- `POST /worlds/:key/events`
+- `POST /worlds/:key/nudges`
+- `POST /worlds/:key/events/:trigger_key`
 - `POST /worlds/:key/events/:trigger_key/delete`
 - `POST /worlds/:key/events/:trigger_key/move`
 - `POST /events/trigger`
@@ -12,38 +13,21 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 1: The Trigger forms render the World's Characters, Rooms, and Trigger values
+#### Scenario 2: Adding, editing, and deleting an Event updates the World and its page
 
 ```gherkin
-Given a seeded World with Characters and Rooms grouped by Region, and a stored Trigger
-When the client requests GET /fragment/worlds/{key}/triggers/new
-Then the response status is "200 OK"
-And the form posts to /worlds/{key}/triggers
-And the form holds an editable key input, the World's Characters, the condition operator options, a threshold input, the Room select with "Any Room" and Region groups, the repeat checkbox, the direction textarea, and an inline error slot
-When the client requests GET /fragment/worlds/{key}/triggers/{trigger_key}/edit
-Then the response status is "200 OK"
-And the form posts to /worlds/{key}/triggers/{trigger_key}
-And the key input is read-only and holds the Trigger's key
-And the form pre-fills the stored name, Character, operator, threshold, Room, repeat state, and direction
-When the client requests either opener for a missing World or missing Trigger
-Then the response status is "404 Not Found" and renders no form
-```
-
-#### Scenario 2: Creating, editing, and deleting a Trigger updates the World and preview
-
-```gherkin
-Given a seeded World with a Character and a Room
-When the client POST /worlds/{key}/triggers with key "hall_welcome", name "Hall Welcome", the Character, "at least" 1, that Room, repeat enabled, and a direction
+Given a seeded World with a Character, a Room and one Event
+When the client POST /worlds/{key}/events with a name and a text
 Then the response is a 200 with an empty body
-And the editor of the World lists "Hall Welcome"
-And the page of "hall_welcome" in the editor shows when it fires, its direction, and its key
-When the client POST /worlds/{key}/triggers/hall_welcome with a changed name, condition, direction, repeat disabled, and another key in the body
-Then the response is a 200 with an empty body
-And the Trigger keeps its key "hall_welcome" and its position in the World
-And its page shows the updated name, when it fires, and direction
-When the client POST /worlds/{key}/events/hall_welcome/delete
-Then the response is a 200 with an empty body
-And the editor of the World no longer lists the Trigger
+And the list of the editor holds the new Event
+When the client POST /worlds/{key}/events/{trigger_key} with the Character, then the Room, then repeat enabled
+Then the page of the Event shows each of them, its text and its key
+When the client POST /worlds/{key}/events/{trigger_key} with a new name, then a new text, then repeat disabled
+Then the Event keeps its key and its position in the World
+And its page shows the new name and text, and that it happens once
+When the client POST /worlds/{key}/events/{trigger_key}/delete
+Then the response is a 200 that names the deleted Event
+And the list of the editor no longer holds it
 ```
 
 #### Scenario 3: Moving a Trigger reorders the World's list and the editor
@@ -61,16 +45,14 @@ Then the response is a 200 with an empty body
 And the editor shows "first_trigger" before "second_trigger"
 ```
 
-#### Scenario 4: Trigger validation refuses bad keys, blank fields, duplicate keys, bad operators or thresholds, and fewer than 0 times
+#### Scenario 4: A blank name or text, a bad count, or an unknown place or Character is refused
 
 ```gherkin
-Given a seeded World with a Character and an existing Trigger "existing_trigger"
-When the client POST /worlds/{key}/triggers with an empty key, an uppercase key, a key starting with a digit, a key over 64 characters, or the duplicate key "existing_trigger"
-Then each response is a 400 naming the problem and writes nothing
-When the client POST /worlds/{key}/triggers or POST /worlds/{key}/triggers/existing_trigger with a blank name, a blank direction, an empty Character, a missing or unknown operator, a missing, non-numeric, or negative threshold, or "fewer than" 0 times
-Then each response is a 400 naming the field or condition and keeps the stored Triggers unchanged
-When the client POST /worlds/{key}/triggers with "exactly" 0 times and again with "at least" 0 times
-Then each response is a 200 with an empty body
+Given a seeded World with an Event
+When the client adds an Event or a Nudge with a blank name or text
+Or saves on the Event a blank name or text, a count of Narrations that is not a whole number of at least 0, a count between two showings, or a Room or Character that the World lacks
+Then each response is a 400 naming the problem
+And the stored Events stay as they were
 ```
 
 #### Scenario 5: Editing, deleting, or moving a missing Trigger answers 404, and an invalid move answers 400
@@ -85,15 +67,15 @@ And the client POST /worlds/{key}/events/first_trigger/move with direction "side
 Then each response is a 400 and keeps "first_trigger" before "second_trigger"
 ```
 
-#### Scenario 6: Saving a Trigger with a missing Character or Room keeps it and flags it
+#### Scenario 6: A Trigger with a missing Character or Room is kept and flagged
 
 ```gherkin
-Given a seeded World with a Trigger whose Character and Room are not in the World
-When the client requests GET /fragment/worlds/{key}/triggers/{trigger_key}/edit
-Then the form shows the missing Character and Room selected and shows a "never fires" flag banner
-When the client POST /worlds/{key}/triggers/{trigger_key} keeping that missing Character and Room with an updated direction
-Then the response is a 200 with an empty body
-And the page of the Trigger in the editor keeps the missing Character and Room and flags them as never firing
+Given a seeded World with an Event whose Character and Room are not in the World
+When the client opens the page of the Event
+Then it shows the missing Character and Room selected and says that the Event never fires
+When the client POST /worlds/{key}/events/{trigger_key} with a new text
+Then the response is a 200
+And the page keeps the missing Character and Room and still says that the Event never fires
 ```
 
 #### Scenario 7: An edited one-time Trigger that a Game already fired does not fire again there
@@ -103,8 +85,8 @@ Given a Game in a World with a one-time Trigger that matches on the first Action
 When the client POST /action
 And the Game is no longer busy
 Then the story log holds an event Narration from that Trigger
-When the client POST /worlds/{key}/triggers/{trigger_key} changing its condition to "at least" 0 times, its name, and its direction while keeping repeat off
-Then the response is a 200 with an empty body
+When the client POST /worlds/{key}/events/{trigger_key} with a new name, then a new text, then "has met before", while repeat stays off
+Then each response is a 200
 When the client POST /action in that same Game
 And the Game is no longer busy
 Then the story log gains no second event Narration
@@ -127,25 +109,22 @@ And the Game is no longer busy
 Then the new event Narration uses "second_match"
 ```
 
-#### Scenario 9: Editing a Trigger keeps its Objective and its `after` count
+#### Scenario 9: Editing an Event keeps every stored value that the edit does not name
 
 ```gherkin
-Given a World with a Trigger that names the Objective "arrive", has "after" 2, a Region and loads
-When the client POST /worlds/{key}/triggers/{trigger_key} with a changed name and direction
-Then the response is a 200 with an empty body
-And the stored Trigger still names "arrive" and still has "after" 2
-And the stored Trigger keeps its Region and its loads
-When the client POST /worlds/{key}/triggers/{trigger_key} with a Room
-Then the stored Trigger holds that Room and no Region
+Given a seeded World with an Event that has an Objective, an `after` count, a Region, a meeting of at least 3 times and a loaded Character
+When the client POST /worlds/{key}/events/{trigger_key} with a new name, then a new text
+Then only the name and the text change
+When the client POST /worlds/{key}/events/{trigger_key} with a Room
+Then the Room takes the place of the Region, and nothing else changes
 ```
 
-#### Scenario 10: Editing a nudge Trigger keeps its `nudge` and `every` interval
+#### Scenario 10: Editing a Nudge keeps every stored value that the edit does not name
 
 ```gherkin
-Given a World with a Trigger that holds a `nudge`, an `every` interval of 3, an Objective, and an `after` count
-When the client POST /worlds/{key}/triggers/{trigger_key} with changed condition fields and form direction text
-Then the response is a 200 with an empty body
-And the stored Trigger keeps its `nudge`, its `every` interval of 3, its Objective, its `after` count, and no event `narration`
+Given a seeded World with a Nudge that has an `every` interval, an Objective, an `after` count, a Region and a meeting
+When the client POST /worlds/{key}/events/{trigger_key} with a new name, then a new text
+Then only the name and the text change
 ```
 
 #### Scenario 11: A nudge shows once or every N Narrations, repeats on Retry, and stays out of Options and Impersonate

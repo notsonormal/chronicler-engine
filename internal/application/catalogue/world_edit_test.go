@@ -2,6 +2,7 @@ package catalogue_test
 
 import (
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 
@@ -19,13 +20,11 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 	triggers := catalogue.NewTriggers(worlds)
 
 	const editors = 8
+	bells := make([]ident.TriggerKey, editors)
 	for i := range editors {
-		tr := world.Trigger{
-			Key: ident.TriggerKey(fmt.Sprintf("bell_%d", i)), CharacterID: "aria",
-			Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
-			Narration:   &world.TriggerNarration{Name: "Bell", Direction: "The bell rings."},
-		}
-		storetest.WantOK(t, "Create", triggers.Create(ctx, "alpha", tr))
+		key, err := triggers.Add(ctx, "alpha", world.NewTrigger{Kind: world.TriggerEvent, Name: "Bell", Text: "The bell rings."})
+		storetest.WantOK(t, "Add", err)
+		bells[i] = key
 	}
 
 	for round := range 50 {
@@ -36,9 +35,7 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 		for i := range editors {
 			wg.Go(func() {
 				<-start
-				errs[i] = triggers.Update(ctx, "alpha", ident.TriggerKey(fmt.Sprintf("bell_%d", i)), catalogue.TriggerEdit{
-					CharacterID: "aria", Operator: world.OperatorGte, Threshold: 1, Name: name, Direction: "The bell rings.",
-				})
+				errs[i] = triggers.Edit(ctx, "alpha", bells[i], world.TriggerEdit{Name: &name})
 			})
 		}
 		wg.Go(func() {
@@ -57,7 +54,7 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 			t.Fatalf("%s: the World is still called %q", name, w.Name)
 		}
 		for _, tr := range w.Triggers {
-			if len(tr.Key) > 5 && tr.Key[:5] == "bell_" && tr.Narration.Name != name {
+			if slices.Contains(bells, tr.Key) && tr.Narration.Name != name {
 				t.Fatalf("%s: the edit of Trigger %q is lost, it is still called %q", name, tr.Key, tr.Narration.Name)
 			}
 		}
