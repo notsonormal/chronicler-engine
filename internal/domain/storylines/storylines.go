@@ -40,7 +40,12 @@ type Box struct {
 	Column, Row int
 }
 
-type Link struct{ From, To ident.ObjectiveKey }
+// Link is one need. Closing marks a need that closes a circle, which the order of the boxes leaves
+// out, so its arrow goes up.
+type Link struct {
+	From, To ident.ObjectiveKey
+	Closing  bool
+}
 
 type graph struct {
 	// order lists each Objective after what it needs.
@@ -48,6 +53,8 @@ type graph struct {
 	// needs leaves out a need that another need already waits for, a need that the World lacks,
 	// and a need that closes a circle.
 	needs map[ident.ObjectiveKey][]ident.ObjectiveKey
+	// closing are the needs that close a circle.
+	closing []Link
 	// longest is the number of Objectives on the longest way to this one.
 	longest map[ident.ObjectiveKey]int
 }
@@ -86,6 +93,7 @@ func Draw(objectives []world.Objective) Picture {
 			p.Links = append(p.Links, Link{From: need, To: key})
 		}
 	}
+	p.Links = append(p.Links, g.closing...)
 	p.Wide = p.Columns <= 2*2
 	return p
 }
@@ -151,6 +159,9 @@ func newGraph(objectives []world.Objective) graph {
 		var kept []ident.ObjectiveKey
 		for _, need := range o.Needs {
 			if before[need] == nil || need == o.Key || slices.Contains(kept, need) {
+				if _, known := byKey[need]; known && need != o.Key && before[need] == nil {
+					g.closing = append(g.closing, Link{From: need, To: o.Key, Closing: true})
+				}
 				continue
 			}
 			kept = append(kept, need)

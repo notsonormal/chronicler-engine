@@ -80,6 +80,41 @@ func StartingObjectives(objectives []world.Objective, named []ident.ObjectiveKey
 	return progress
 }
 
+// NeverStarts are the Objectives that no Game of a World can make current, whatever happens: what
+// they need goes in a circle, or is not in the World, and no starting scenario starts them.
+func NeverStarts(objectives []world.Objective, scenarios []world.Scenario) map[ident.ObjectiveKey]bool {
+	reached := map[ident.ObjectiveKey]bool{}
+	starts := [][]ident.ObjectiveKey{nil}
+	if len(scenarios) > 0 {
+		starts = starts[:0]
+		for _, s := range scenarios {
+			starts = append(starts, s.Objectives)
+		}
+	}
+	for _, named := range starts {
+		for key, state := range StartingObjectives(objectives, named) {
+			if state.Status != ObjectiveWaiting {
+				reached[key] = true
+			}
+		}
+	}
+	for grew := true; grew; {
+		grew = false
+		for _, o := range objectives {
+			if !reached[o.Key] && !slices.ContainsFunc(o.Needs, func(k ident.ObjectiveKey) bool { return !reached[k] }) {
+				reached[o.Key], grew = true, true
+			}
+		}
+	}
+	never := map[ident.ObjectiveKey]bool{}
+	for _, o := range objectives {
+		if !reached[o.Key] {
+			never[o.Key] = true
+		}
+	}
+	return never
+}
+
 func AllObjectives(objectives []world.Objective, status ObjectiveStatus) ObjectiveProgress {
 	progress := make(ObjectiveProgress, len(objectives))
 	for _, o := range objectives {

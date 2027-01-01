@@ -114,8 +114,14 @@ func shape(v worldeditor.StoryLines, size boxSize) (storyShape, map[ident.Object
 		from, to := spots[l.From], spots[l.To]
 		x1, y1 := from.Left+size.width/2, from.Top+size.height
 		x2, y2 := to.Left+size.width/2, to.Top-2
+		path := fmt.Sprintf("M%d %dC%d %d %d %d %d %d", x1, y1, x1, y1+bend, x2, y2-bend, x2, y2)
+		if l.Closing {
+			// Back up along the left side of the boxes, where it crosses none of them.
+			y1, y2, bow := from.Top+size.height/2, to.Top+size.height/2, min(from.Left, to.Left)-storyEdge+2
+			path = fmt.Sprintf("M%d %dC%d %d %d %d %d %d", from.Left, y1, bow, y1, bow, y2, to.Left-2, y2)
+		}
 		out.Links = append(out.Links, storyWireData{
-			Path: fmt.Sprintf("M%d %dC%d %d %d %d %d %d", x1, y1, x1, y1+bend, x2, y2-bend, x2, y2),
+			Path: path,
 			Near: string(l.From) == v.Current || string(l.To) == v.Current,
 		})
 	}

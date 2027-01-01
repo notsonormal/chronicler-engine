@@ -278,3 +278,15 @@ And the list of parts and Story lines mark it with "No ending"
 When the client creates an Objective with an End condition
 Then the End condition is stored, and nothing says that it has no ending
 ```
+
+#### Scenario 21: What can never come is flagged
+
+```gherkin
+Given two Objectives that need each other, and an Objective that needs another, each with an Event
+And a repeating Event of no Objective that stands before the Event of a third Objective
+When the client opens their pages and Story lines
+Then the Objective of the circle and its box in Story lines say that it never starts, and its Event says that it never fires
+And Story lines draws every need of the circle
+And the Event of the Objective that waits comes "As soon as" that Objective starts
+And the Event behind the repeating one says that it waits for as long as that one stays due
+```

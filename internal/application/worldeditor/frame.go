@@ -129,7 +129,10 @@ func groups(c world.Contents) []Group {
 	for _, key := range inStoryOrder(w.Objectives) {
 		o, _ := w.Objective(key)
 		item := Item{Ref: ref(world.PartObjective, key), Name: o.DisplayName(), Children: triggers(key)}
-		if unended(w, o) {
+		switch {
+		case neverStarts(w, o) != "":
+			item.Lacks = neverStartsMark
+		case unended(w, o):
 			item.Lacks = noEndingMark
 		}
 		objectives.Items = append(objectives.Items, item)

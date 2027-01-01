@@ -61,6 +61,10 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 	if e.Kind == world.TriggerEvent && !e.LoreOnly && len(e.Together) > 0 {
 		f.sentence("After one Narration only one Event gets its scene: the one that stands first in the World. " +
 			"Another waits, for as long as its conditions stay met. Their order: " + quoted(e.Together) + ".")
+		if e.Blocker != "" {
+			f.warnings([]worldeditor.Warning{{Text: "“" + e.Blocker + "” repeats and stands before this Event, so this one " +
+				"waits for as long as the conditions of that one stay met."}})
+		}
 	}
 }
 

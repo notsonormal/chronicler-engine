@@ -152,8 +152,8 @@ func TestPropertyThePictureShowsEachObjectiveOnceAndEachLinkGoesDown(t *testing.
 			rt.Fatalf("%d boxes for %d Objectives", len(p.Boxes), n)
 		}
 		for _, link := range p.Links {
-			if row[link.From] >= row[link.To] {
-				rt.Fatalf("%+v does not go down", link)
+			if down := row[link.From] < row[link.To]; down == link.Closing || row[link.From] == row[link.To] {
+				rt.Fatalf("%+v goes the wrong way", link)
 			}
 		}
 	})

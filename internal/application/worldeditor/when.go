@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -23,7 +25,11 @@ func TriggerWhen(w world.World, characters []world.Character, trigger world.Trig
 		parts = append(parts, "when the player "+MeetingText(characterName(characters, trigger.CharacterID), *trigger.Requirement))
 	}
 	if len(parts) == 0 {
-		parts = append(parts, "at once")
+		if name, waits := startsLater(w, trigger); waits {
+			parts = append(parts, "as soon as “"+name+"” starts")
+		} else {
+			parts = append(parts, "at once")
+		}
 	}
 	if trigger.Every != nil && *trigger.Every > 0 {
 		parts = append(parts, "then every "+count(*trigger.Every, "Narration", "Narrations"))
@@ -34,10 +40,21 @@ func TriggerWhen(w world.World, characters []world.Character, trigger world.Trig
 
 // countedFrom says from where the Narrations of a condition are counted.
 func countedFrom(w world.World, t world.Trigger) string {
-	if t.Objective != "" || slices.ContainsFunc(w.Objectives, func(o world.Objective) bool { return o.DoneBy == t.Key }) {
-		return "Objective"
+	if _, loose := rules.CountedBy(w, t); loose {
+		return "Game"
 	}
-	return "Game"
+	return "Objective"
+}
+
+// startsLater says that an Event comes with the Narration that ends what its Objective needs, and
+// names that Objective. An Event that ends the Objective is held back one Narration, and a Nudge is
+// read first in the Narration after it.
+func startsLater(w world.World, t world.Trigger) (name string, waits bool) {
+	objectives, _ := rules.CountedBy(w, t)
+	if t.Narration == nil || t.Nudge != "" || len(objectives) == 0 || len(objectives[0].Needs) == 0 || objectives[0].DoneBy == t.Key {
+		return "", false
+	}
+	return objectives[0].DisplayName(), true
 }
 
 // MeetingText says what a condition on the meetings with a Character asks.
@@ -100,6 +117,11 @@ func TriggerFlags(w world.World, characters []world.Character, t world.Trigger) 
 	}
 	if _, ok := w.Objective(t.Objective); !ok && t.Objective != "" {
 		flag("Objective", string(t.Objective), "is not in this World")
+	}
+	never := story.NeverStarts(w.Objectives, w.Scenarios)
+	if objectives, _ := rules.CountedBy(w, t); len(objectives) > 0 &&
+		!slices.ContainsFunc(objectives, func(o world.Objective) bool { return !never[o.Key] }) {
+		flag("the Objective “"+objectives[0].DisplayName()+"”", "", "never starts")
 	}
 	if t.CharacterID != "" && !slices.ContainsFunc(characters, func(c world.Character) bool { return c.ID == t.CharacterID }) {
 		flag("Character", string(t.CharacterID), "is not in this World")

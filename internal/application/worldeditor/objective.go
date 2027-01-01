@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -67,6 +68,9 @@ func objectiveFields(c world.Contents, o world.Objective) *ObjectiveFields {
 		}
 	}
 	f.Endings = withMissing(f.Endings, f.DoneBy)
+	if why := neverStarts(w, o); why != "" {
+		f.Warnings = append(f.Warnings, Warning{Text: "This Objective never starts: " + why + "."})
+	}
 	if f.Unended = unended(w, o); f.Unended {
 		f.Warnings = append(f.Warnings, Warning{
 			Text:  "This Objective has no ending, so a Game never gets past it and whatever needs it never starts.",
@@ -125,6 +129,23 @@ type Warning struct {
 	Text, Field, Link string
 }
 
+// neverStarts says why no Game can make the Objective current, and is empty when one can.
+func neverStarts(w world.World, o world.Objective) string {
+	if !story.NeverStarts(w.Objectives, w.Scenarios)[o.Key] {
+		return ""
+	}
+	needed := world.ObjectiveNeeds(w.Objectives, o.Key)
+	needed[o.Key] = true
+	for _, other := range w.Objectives {
+		for _, need := range other.Needs {
+			if _, ok := w.Objective(need); !ok && needed[other.Key] {
+				return "an Objective that it waits for is not in this World"
+			}
+		}
+	}
+	return "the Objectives that it waits for need each other in a circle"
+}
+
 // unended says that nothing ends the Objective.
 func unended(w world.World, o world.Objective) bool {
 	return o.DoneWhen == "" && !slices.ContainsFunc(w.Triggers, func(t world.Trigger) bool { return t.Key == o.DoneBy })
@@ -145,6 +166,9 @@ func objectiveDeleteQuestion(w world.World, o world.Objective) string {
 	}
 	var note strings.Builder
 	note.WriteString(question)
+	// The sentences below name what goes with the Objective and what waits for other ones.
+	also := changes
+	also.Triggers = nil
 	if len(gone) > 0 {
 		list := AndList(gone)
 		verb := " are deleted too."
@@ -166,5 +190,6 @@ func objectiveDeleteQuestion(w world.World, o world.Objective) string {
 			note.WriteString(" The starting scenario “" + s.Name + "” will then start differently.")
 		}
 	}
+	note.WriteString(deletedAlso(w, also, true))
 	return note.String()
 }

@@ -1,9 +1,11 @@
 package worldeditor
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -61,15 +63,36 @@ func links(c world.Contents, part world.PartRef) []LinkGroup {
 			link := Link{Ref: item.Ref, Name: item.Name}
 			if g.kind == world.PartTrigger {
 				i := slices.IndexFunc(c.World.Triggers, func(t world.Trigger) bool { return string(t.Key) == item.Ref.Key })
-				link.Note = TriggerWhen(c.World, c.CharacterList(), c.World.Triggers[i])
+				trigger := c.World.Triggers[i]
+				link.Note = TriggerWhen(c.World, c.CharacterList(), trigger)
+				if objectives, _ := rules.CountedBy(c.World, trigger); len(objectives) > 0 {
+					link.Note = "In “" + objectives[0].DisplayName() + "” · " + link.Note
+				}
 			}
 			group.Links = append(group.Links, link)
+		}
+		if g.kind == world.PartTrigger {
+			byStory(c.World, group.Links)
 		}
 		if len(group.Links) > 0 {
 			out = append(out, group)
 		}
 	}
 	return out
+}
+
+// byStory puts Events and Nudges in the order of the story of their Objectives, so that the first
+// appearance of what they are connected to stands first. Those of no Objective come after.
+func byStory(w world.World, links []Link) {
+	order := inStoryOrder(w.Objectives)
+	at := func(l Link) int {
+		i := slices.IndexFunc(w.Triggers, func(t world.Trigger) bool { return string(t.Key) == l.Ref.Key })
+		if objectives, _ := rules.CountedBy(w, w.Triggers[i]); len(objectives) > 0 {
+			return slices.Index(order, objectives[0].Key)
+		}
+		return len(order)
+	}
+	slices.SortStableFunc(links, func(a, b Link) int { return cmp.Compare(at(a), at(b)) })
 }
 
 // connections gives, for each part that names others, the parts that it names. A name of a part that

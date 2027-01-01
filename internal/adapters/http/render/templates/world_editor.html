@@ -339,7 +339,7 @@
 <div class="world-actions">{{range .Actions}}{{template "world-action" .}}{{end}}</div>
 </header>
 {{if .Blocks}}{{template "world-blocks" .Blocks}}{{end}}
-{{range .Flags}}<p class="world-flag-banner"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span>Kept, but never fires: {{.KindLabel}} <code>{{.MissingKey}}</code> {{.PlaceLabel}}.</span></p>{{end}}
+{{range .Flags}}<p class="world-flag-banner"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span>Kept, but never fires: {{.KindLabel}}{{if .MissingKey}} <code>{{.MissingKey}}</code>{{end}} {{.PlaceLabel}}.</span></p>{{end}}
 {{range .Facts}}<p class="world-meta">{{.}}</p>{{end}}
 {{range .Texts}}<section class="frame-block"><h3>{{.Label}}</h3>{{if .Text}}<p class="world-text">{{.Text}}</p>{{else}}<p class="frame-empty">Empty.</p>{{end}}</section>{{end}}
 </div>

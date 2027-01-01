@@ -104,3 +104,32 @@ func TestAnObjectiveWithoutAnEndingSaysSo(t *testing.T) {
 		t.Fatal("an Objective with an ending is said to have none")
 	}
 }
+
+// [docs/specs/objectives.md] SCENARIO: 21
+func TestWhatCanNeverComeIsFlagged(t *testing.T) {
+	t.Parallel()
+	a := appWithStory(t, []world.Objective{
+		written("dinner", "Dinner", "mall"),
+		written("mall", "The mall", "dinner"),
+		written("park", "The park"),
+		written("plaza", "The plaza", "park"),
+	},
+		storyEvent("song", "The song", "dinner"),
+		storyEvent("bells", "The bells", "plaza"),
+		world.Trigger{Key: "rain", Repeat: true, Narration: &world.TriggerNarration{Name: "The rain", Direction: "It rains."}},
+		storyEvent("fair", "The fair", "park"),
+	)
+	part := func(address string) string { return getHTML(t, a, editURI("keep", address)) }
+	contains(t, part("objective/dinner"), "This Objective never starts: the Objectives that it waits for need each other in a circle.",
+		`frame-lacks">Never starts<`)
+	contains(t, part("trigger/song"), "never fires: the Objective “Dinner” never starts.")
+	contains(t, part("trigger/bells"), "As soon as “The plaza” starts.")
+	contains(t, part("trigger/fair"), "“The rain” repeats and stands before this Event")
+	picture, _, _ := strings.Cut(getHTML(t, a, storyScreen), `class="lines-drawer"`)
+	contains(t, picture, "Never starts")
+	if lines := strings.Count(picture, `class="story-wire`); lines != 2*3 {
+		t.Errorf("%d lines, want the three needs for each size of box", lines)
+	}
+	question := part("objective/park")
+	contains(t, question, "Delete the Objective “The park”?")
+}

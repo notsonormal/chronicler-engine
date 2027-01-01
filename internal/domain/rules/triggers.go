@@ -202,21 +202,11 @@ func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World, i
 		objective := state.Objectives[key]
 		return objective.Status == story.ObjectiveCurrent && objective.Narrations >= after
 	}
-	if tr.Objective != "" {
-		_, exists := w.Objective(tr.Objective)
-		return exists && current(tr.Objective)
+	objectives, loose := CountedBy(w, tr)
+	if loose {
+		return state.NarrationCount >= after
 	}
-	ends := false
-	for _, o := range w.Objectives {
-		if o.DoneBy == tr.Key {
-			if current(o.Key) {
-				return true
-			}
-			ends = true
-		}
-	}
-	// A Trigger that belongs to no Objective and ends none counts the Narrations of the Game.
-	return !ends && state.NarrationCount >= after
+	return slices.ContainsFunc(objectives, func(o world.Objective) bool { return current(o.Key) })
 }
 
 func matchesCharacterRequirement(tr world.Trigger, state story.SwipeState, w world.World) bool {

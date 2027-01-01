@@ -47,9 +47,10 @@ type EventFields struct {
 	Ends, CanEnd bool
 	EndsName     string
 
-	// Together are the names of the Events of its Objective, in the order of the World, when one of
-	// them can be due after the same Narration as this one.
+	// Together are the names of the Events that can be due after the same Narration as this one,
+	// with this one, in the order of the World. Blocker is one before it that repeats.
 	Together []string
+	Blocker  string
 }
 
 // PlaceGroup is a Region and its Rooms, as the places of a condition.
@@ -85,7 +86,6 @@ func eventFields(c world.Contents, t world.Trigger) *EventFields {
 	f.Objectives = objectiveOptions(w)
 	f.Objectives = withMissing(f.Objectives, f.Objective)
 	f.Characters = withMissing(f.Characters, f.Character)
-	f.CountedFrom = "the Game"
 	for _, o := range w.Objectives {
 		switch {
 		case o.DoneBy == t.Key:
@@ -94,8 +94,9 @@ func eventFields(c world.Contents, t world.Trigger) *EventFields {
 			f.EndsName = o.DisplayName()
 		}
 	}
-	if f.EndsName != "" {
-		f.CountedFrom = "“" + f.EndsName + "”"
+	f.CountedFrom = "the Game"
+	if objectives, _ := rules.CountedBy(w, t); len(objectives) > 0 {
+		f.CountedFrom = "“" + objectives[0].DisplayName() + "”"
 	}
 	f.CanEnd = f.Kind == world.TriggerEvent && f.EndsName != ""
 
@@ -128,7 +129,7 @@ func eventFields(c world.Contents, t world.Trigger) *EventFields {
 	}
 	f.Lore, f.OtherLore = split(t.Loads.Lore, lore)
 	f.Loaded, f.OtherLoaded = split(t.Loads.Characters, characterOptions(c))
-	f.Together = together(w, t)
+	f.Together, f.Blocker = together(w, t)
 	return f
 }
 
@@ -141,6 +142,10 @@ func timing(w world.World, characters []world.Character, t world.Trigger, from s
 	case after || t.Place() != "":
 		first = TriggerWhen(w, characters, t) + "."
 	case t.Requirement == nil:
+		if name, waits := startsLater(w, t); waits {
+			first = "As soon as “" + name + "” starts."
+			break
+		}
 		first = "At once, with the first Narration of " + from + "."
 		if every {
 			first = "At once, with the first Narration of " + from + ", and then every " +
@@ -165,20 +170,27 @@ func timing(w world.World, characters []world.Character, t world.Trigger, from s
 	return out
 }
 
-func together(w world.World, t world.Trigger) []string {
-	var names []string
-	competing := false
+// together gives the names of the Events that can be due after the same Narration as t, with t, in
+// the order of the World. blocker is the first one before t that repeats, which t waits behind for
+// as long as its conditions stay met.
+func together(w world.World, t world.Trigger) (names []string, blocker string) {
+	before := true
 	for _, other := range w.Triggers {
-		if other.Objective != t.Objective || other.Kind() != world.TriggerEvent {
-			continue
+		switch {
+		case other.Key == t.Key:
+			before = false
+			names = append(names, other.DisplayName())
+		case other.Nudge == "" && rules.CanComeTogether(w, t, other):
+			names = append(names, other.DisplayName())
+			if before && other.Repeat && blocker == "" {
+				blocker = other.DisplayName()
+			}
 		}
-		names = append(names, other.DisplayName())
-		competing = competing || other.Key != t.Key && rules.CanComeTogether(w.Map, t, other)
 	}
-	if !competing {
-		return nil
+	if len(names) < 2 {
+		return nil, ""
 	}
-	return names
+	return names, blocker
 }
 
 func objectiveOptions(w world.World) []Option {
