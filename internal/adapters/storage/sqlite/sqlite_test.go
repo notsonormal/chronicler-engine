@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,13 +23,23 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
+func reopenMemory(store ports.Store, opts ports.Options) (ports.Store, error) {
+	st, ok := store.(*memstore.Store)
+	if !ok {
+		return nil, fmt.Errorf("not a memory store: %T", store)
+	}
+	snap, _ := st.Snapshot()
+	return memstore.OpenFromSnapshot(memstore.Config{Options: opts}, snap)
+}
+
 func testDesign() storetest.Design {
 	return storetest.Design{
 		OpenSQLite: func(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
 			return sqlite.OpenSQLite(ctx, path, opts)
 		},
-		OpenMemory: memstore.Open,
-		Migrations: sqlite.Migrations,
+		OpenMemory:   memstore.Open,
+		Migrations:   sqlite.Migrations,
+		ReopenMemory: reopenMemory,
 	}
 }
 

@@ -49,6 +49,7 @@ func allGroups() []group {
 		txGroup(),
 		overlay,
 		contentsGroup(),
+		historyGroup(),
 		settingsGroup(),
 		games,
 		storyGroup(),
