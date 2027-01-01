@@ -1,4 +1,4 @@
-{{define "worlds"}}{{with .List}}{{template "world-list" .}}{{end}}{{with .Page}}{{template "world-page" .}}{{end}}{{with .Quick}}{{template "quick-setup" .}}{{end}}{{with .Frame}}{{template "world-frame" .}}{{end}}{{with .Lines}}{{template "world-lines" .}}{{end}}{{with .Map}}{{template "world-map" .}}{{end}}{{with .Check}}{{template "world-check" .}}{{end}}{{end}}
+{{define "worlds"}}{{with .List}}{{template "world-list" .}}{{end}}{{with .Page}}{{template "world-page" .}}{{end}}{{with .Quick}}{{template "quick-setup" .}}{{end}}{{with .Frame}}{{template "world-frame" .}}{{end}}{{with .Lines}}{{template "world-lines" .}}{{end}}{{with .Map}}{{template "world-map" .}}{{end}}{{with .Check}}{{template "world-check" .}}{{end}}{{with .Try}}{{template "world-try" .}}{{end}}{{end}}
 {{define "world-list"}}
 <div class="world-screen world-sheet" data-world-address="{{.Address}}">
 <div class="world-column">

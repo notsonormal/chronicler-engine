@@ -1630,3 +1630,173 @@ a.btn-cyan {
     color: var(--color-accent-red);
     border-color: var(--color-accent-red);
 }
+
+.world-try {
+    display: flex;
+    flex-direction: column;
+}
+
+.try-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.try-run,
+.try-now {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.try-run > * {
+    max-width: 720px;
+    margin-inline: auto;
+}
+
+.world-try a {
+    color: var(--color-accent-cyan);
+}
+
+.try-start {
+    display: block;
+}
+
+.try-now {
+    border-left: 1px solid var(--color-border);
+}
+
+.try-now h4 {
+    margin-top: 16px;
+}
+
+.try-now ul,
+.try-turns {
+    list-style: none;
+    margin: 4px 0;
+    padding: 0;
+}
+
+.try-opening,
+.try-you {
+    white-space: pre-line;
+    margin-block: 10px;
+}
+
+.try-you {
+    color: var(--color-accent-cyan);
+}
+
+.try-turns li {
+    margin-top: 16px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+}
+
+.try-card {
+    border-left: 3px solid var(--color-accent-ok);
+    padding: 4px 10px;
+    margin-block: 6px;
+    white-space: pre-line;
+}
+
+.try-card.is-Nudge {
+    border-left-style: dashed;
+}
+
+.try-card span,
+.try-why span,
+.try-now li span {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
+.try-beat {
+    margin-block: 6px;
+}
+
+.try-warn {
+    color: var(--color-accent-orange);
+    margin-block: 8px;
+}
+
+.try-next {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+}
+
+.try-next textarea,
+.try-next select,
+.try-start select {
+    display: block;
+    width: 100%;
+}
+
+.try-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+}
+
+.try-checks > span,
+.try-checks.is-column {
+    width: 100%;
+}
+
+.try-checks.is-column {
+    flex-direction: column;
+}
+
+.try-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.try-why {
+    margin-block: 10px;
+}
+
+.try-why li {
+    padding-left: 18px;
+    text-indent: -18px;
+}
+
+.try-why li::before {
+    display: inline-block;
+    width: 18px;
+    text-indent: 0;
+    content: "✗";
+    color: var(--color-accent-orange);
+}
+
+.try-why li.is-met::before {
+    content: "✓";
+    color: var(--color-accent-ok);
+}
+
+.try-ready {
+    color: var(--color-accent-ok);
+}
+
+@media (max-width: 900px) {
+    .try-body {
+        display: block;
+        overflow-y: auto;
+    }
+
+    .try-run,
+    .try-now {
+        overflow-y: visible;
+    }
+
+    .try-now {
+        border-left: none;
+        border-top: 1px solid var(--color-border);
+    }
+}

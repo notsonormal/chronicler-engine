@@ -24,6 +24,8 @@ const (
 	ScreenMap WorldScreen = "map"
 	// ScreenCheck is the screen "Check this World".
 	ScreenCheck WorldScreen = "check"
+	// ScreenTry is the screen "Try it".
+	ScreenTry WorldScreen = "try"
 )
 
 // partWords is the word of the address for each kind of part, after the term of the glossary. The
@@ -108,6 +110,7 @@ func (a WorldAddress) SelectedPart() world.PartRef {
 //	world/<key>[/version/<number>]
 //	world/<key>/edit[/<kind>/<part>]
 //	world/<key>/check
+//	world/<key>/try[/scenario|objective/<part>]
 //	world/<key>/lines[/objective/<part>]
 //	world/<key>/map[/<room or region>/<part> | /<objective or trigger>/<part>]
 //
@@ -142,7 +145,7 @@ func ParseWorldAddress(raw string) WorldAddress {
 	if len(segments) > 3 && segments[2] == versionWord {
 		address.Part = segments[2:4]
 	}
-	if len(segments) > 2 && slices.Contains([]WorldScreen{ScreenEdit, ScreenLines, ScreenMap, ScreenCheck}, WorldScreen(segments[2])) {
+	if len(segments) > 2 && slices.Contains([]WorldScreen{ScreenEdit, ScreenLines, ScreenMap, ScreenCheck, ScreenTry}, WorldScreen(segments[2])) {
 		address.Screen = WorldScreen(segments[2])
 		if len(segments) > 3 {
 			address.Part = segments[3:]
@@ -156,7 +159,7 @@ func (a WorldAddress) String() string {
 	switch a.Screen {
 	case ScreenWorld:
 		segments = append([]string{string(ScreenWorld), string(a.World)}, a.Part...)
-	case ScreenEdit, ScreenLines, ScreenMap, ScreenCheck:
+	case ScreenEdit, ScreenLines, ScreenMap, ScreenCheck, ScreenTry:
 		segments = append([]string{string(ScreenWorld), string(a.World), string(a.Screen)}, a.Part...)
 	case ScreenQuickSetup, ScreenWorlds:
 		segments = []string{string(a.Screen)}

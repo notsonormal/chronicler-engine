@@ -33,6 +33,7 @@ type worldsData struct {
 	Lines *storyLinesData
 	Map   *worldMapData
 	Check *worldCheckData
+	Try   *worldTryData
 }
 
 type worldListData struct {

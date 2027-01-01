@@ -117,6 +117,30 @@ func onceReason(tr world.Trigger, state story.SwipeState) Reason {
 	return Reason{Kind: ReasonOnce, Met: !slices.Contains(state.FiredTriggers, tr.Key)}
 }
 
+// Next are the reasons of every Trigger as the next Narration would find them, if the player stays
+// and no Objective ends with it. Have of a count is what has passed so far.
+func Next(state story.SwipeState, w world.World, nudges story.NudgesMode, events story.EventsMode) []Evaluated {
+	s := story.CloneSwipeState(state)
+	s.Objectives.Join(w.Objectives)
+	var out []Evaluated
+	for _, tr := range w.Triggers {
+		if tr.Nudge != "" {
+			out = append(out, Evaluated{Key: tr.Key, Reasons: NudgeReasons(tr, s, w, nudges)})
+		}
+	}
+	s.NarrationCount++
+	s.Objectives.CountNarration()
+	_, evaluated := evaluateTriggers(s, w, nil, events)
+	for _, e := range evaluated {
+		for i := range e.Reasons {
+			if e.Reasons[i].Kind == ReasonCount && e.Reasons[i].Have > 0 {
+				e.Reasons[i].Have--
+			}
+		}
+	}
+	return append(out, evaluated...)
+}
+
 // conditions are what the author wrote on the Trigger. ignoreAfter leaves the count out, as the
 // setting "instant" does.
 func conditions(tr world.Trigger, state story.SwipeState, w world.World, ignoreAfter bool) []Reason {

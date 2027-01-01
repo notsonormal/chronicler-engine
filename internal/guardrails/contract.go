@@ -198,6 +198,11 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "quickSetup"}},
 		},
 		{
+			File:     tmpl + "world_try.html",
+			Marker:   `id="world-try"`,
+			Handlers: []HandlerContract{{Func: "tryWorld"}},
+		},
+		{
 			File:     tmpl + "world_import_form.html",
 			Marker:   `hx-post="/worlds/import"`,
 			Handlers: []HandlerContract{{Func: "importWorld"}},

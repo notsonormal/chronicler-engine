@@ -17,7 +17,7 @@ func DefaultStartingRoomID() ident.RoomID { return defaultStartRoom }
 func NewOpening(w world.World, persona world.Persona, perspective world.Perspective, tense world.Tense) (swipes []NewSwipe, active int) {
 	if len(w.Scenarios) == 0 {
 		state := StartingState(nil, w, DefaultStartingRoomID())
-		recordObjectiveStartLoads(&state, w)
+		RecordObjectiveStartLoads(&state, w)
 		return []NewSwipe{{Authored: true, State: state}}, 0
 	}
 	vars := preset.VarsFor(persona, perspective, tense)
@@ -29,7 +29,7 @@ func NewOpening(w world.World, persona world.Persona, perspective world.Perspect
 		state := StartingState(scenario, w, scenario.StartingRoomID)
 		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, 0)
 		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, startPremise, 0)
-		recordObjectiveStartLoads(&state, w)
+		RecordObjectiveStartLoads(&state, w)
 		swipes = append(swipes, NewSwipe{Text: text, StartPremise: startPremise, Authored: true, State: state})
 	}
 	if chosen, ok := w.DefaultScenario(); ok {
@@ -84,7 +84,8 @@ func StartingState(scenario *world.Scenario, w world.World, room ident.RoomID) S
 	return state
 }
 
-func recordObjectiveStartLoads(state *SwipeState, w world.World) {
+// RecordObjectiveStartLoads loads what the current Objectives of a new state name.
+func RecordObjectiveStartLoads(state *SwipeState, w world.World) {
 	for _, objective := range state.Objectives.Current(w.Objectives) {
 		for _, key := range ObjectiveStartLoads(objective, w) {
 			state.LoadedEntries.RecordIfAbsent(key, 0)

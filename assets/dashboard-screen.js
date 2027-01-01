@@ -158,7 +158,9 @@ function releaseInFlight(node) {
 
 function endRequest(element, config) {
   if (element && requestsInFlight.has(element)) releaseInFlight(element);
-  if (!config || config.verb !== "get") forgetScreenStamp();
+  // A post that only reads, as its control says, leaves the screen as it is.
+  const reads = config && (config.verb === "get" || element?.closest("[data-reads-only]"));
+  if (!reads) forgetScreenStamp();
   askNow();
 }
 

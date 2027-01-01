@@ -1,0 +1,61 @@
+{{define "world-try"}}
+<div class="world-screen world-try" data-world-address="{{.Address}}">
+{{template "world-frame-head" .Head}}
+{{template "world-try-body" .Body}}
+</div>
+{{end}}
+
+{{define "world-try-body"}}
+<form class="try-body" id="world-try" data-try="{{.Key}}" data-keeps-typing data-reads-only{{if .Fresh}} data-try-fresh{{end}} hx-post="{{.URL}}" hx-target="this" hx-swap="outerHTML">
+<input type="hidden" name="way" value="{{.Way}}">
+<div class="try-run">
+<h2 tabindex="-1">Try it</h2>
+{{if .Starts}}<label class="try-start">Start <select name="start" id="try-start" hx-post="{{.URL}}" hx-include="closest form" hx-vals='{"do":"start"}' hx-target="#world-try" hx-swap="outerHTML">
+{{range .Starts}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
+</select></label>{{end}}
+{{if .Reason}}<p class="try-warn">{{.Reason}}</p>{{else}}
+<p class="form-field-hint">This runs the rules of your World without the AI. You say what the AI says in a Game: where the player goes, who is there and which end conditions are met. It cannot know what the words of the narrator load.</p>
+{{if .Opening}}<p class="try-opening">{{.Opening}}</p>{{end}}
+{{range .Started}}<p class="try-beat">Objective started: <a href="{{.Href}}">{{.Name}}</a></p>{{end}}
+<ol class="try-turns">{{range .Turns}}<li>
+{{if .Text}}<p class="try-you">{{.Text}}</p>{{end}}
+{{with .MovedTo}}<p class="form-field-hint">The player is now in <a href="{{.Href}}">{{.Name}}</a></p>{{end}}
+{{range .Cards}}<div class="try-card is-{{.Kind}}"><p><a href="{{.Href}}">{{.Name}}</a> <span>{{.Kind}}</span></p><p>{{.Text}}</p></div>{{end}}
+{{range .Ended}}<p class="try-beat">Objective ended: <a href="{{.Href}}">{{.Name}}</a></p>{{end}}
+{{range .Started}}<p class="try-beat">Objective started: <a href="{{.Href}}">{{.Name}}</a></p>{{end}}
+{{if .Loaded}}<p class="form-field-hint">Loaded: {{range $i, $l := .Loaded}}{{if $i}}, {{end}}<a href="{{$l.Href}}">{{$l.Name}}</a>{{end}}</p>{{end}}
+{{if not (or .Cards .Ended .Started)}}<p class="form-field-hint">No Event or Nudge on this Narration.</p>{{end}}
+{{if .Stuck}}<p class="try-warn">Three Narrations in a row without anything from the World. A real player can feel stuck here.</p>{{end}}
+</li>{{end}}</ol>
+{{if and .AllEnded .Played}}<p class="try-beat">All Objectives have ended. The player can go on playing.</p>{{end}}
+{{if .Stopped}}<p class="try-warn" role="alert">{{.Stopped}}</p>{{end}}
+<fieldset class="try-next">
+<legend>Next Narration</legend>
+{{if .Full}}<p class="try-warn">That is the most Narrations that one run takes. Start again.</p>{{else}}
+<label>What the player does <textarea name="text" id="try-text" rows="2"></textarea></label>
+<label>Where the player is then <select name="room" id="try-room">{{range .Rooms}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select></label>
+{{if .Characters}}<div class="try-checks" role="group" aria-label="Who is there"><span>Who is there</span>{{range .Characters}}<label><input type="checkbox" name="present" value="{{.Value}}"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}</div>{{end}}
+{{if .Ends}}<div class="try-checks is-column" role="group" aria-label="End conditions that are met"><span>End conditions that are met</span>{{range .Ends}}<label><input type="checkbox" name="done" value="{{.Value}}"> {{.Label}}</label>{{end}}</div>{{end}}
+{{end}}
+<div class="try-acts">
+{{if not .Full}}<button type="submit" class="btn-primary" id="try-next" name="do" value="next">Next Narration</button>{{end}}
+{{if .Played}}<button type="submit" class="btn-cyan" id="try-back" name="do" value="back">Take back the last one</button><button type="submit" class="btn-cyan" id="try-again" name="do" value="again">Start again</button>{{end}}
+</div>
+</fieldset>
+{{end}}
+</div>
+{{if not .Reason}}<aside class="try-now" aria-label="Where the story stands">
+<h3>Now</h3>
+<p>The player is in <a href="{{.Room.Href}}">{{.Room.Name}}</a></p>
+{{if .Objectives}}<h4>Current Objectives</h4><ul>{{range .Objectives}}<li><a href="{{.Href}}">{{.Name}}</a> <span>{{.Note}}</span></li>{{end}}</ul>{{end}}
+{{if .Loaded}}<h4>Loaded</h4><ul>{{range .Loaded}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul>{{end}}
+<h4>Waiting Events and Nudges</h4>
+{{if not .Waiting}}<p class="form-field-hint">None.</p>{{end}}
+{{range .Waiting}}<div class="try-why"><p><a href="{{.Href}}">{{.Name}}</a> <span>{{.Kind}}</span></p><ul>
+{{range .Reasons}}<li class="{{if .Met}}is-met{{else}}is-unmet{{end}}"><span class="visually-hidden">{{if .Met}}Met:{{else}}Not yet:{{end}}</span> {{.Text}}</li>{{end}}
+</ul>{{if .Ready}}<p class="try-ready">Ready: it comes with the next Narration{{if eq .Kind "Event"}} if the player stays{{end}}.</p>{{end}}</div>{{end}}
+{{if .Later}}<p class="form-field-hint">{{.Later}} more belong to Objectives that have not started.</p>{{end}}
+{{if .Happened}}<h4>Already happened</h4><ul>{{range .Happened}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul>{{end}}
+</aside>{{end}}
+</form>
+{{end}}

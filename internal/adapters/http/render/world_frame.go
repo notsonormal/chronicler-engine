@@ -46,6 +46,7 @@ func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, red
 			{Label: "Edit", Href: worldHref(ScreenEdit, key), Current: screen == ScreenEdit},
 			{Label: "Map", Href: worldHref(ScreenMap, key), Current: screen == ScreenMap},
 			{Label: "Story lines", Href: worldHref(ScreenLines, key), Current: screen == ScreenLines},
+			{Label: "Try it", Href: worldHref(ScreenTry, key), Current: screen == ScreenTry},
 		},
 		CheckHref: "#" + CheckAddress(key).String(), CheckLabel: checkLabel(tally), Checking: screen == ScreenCheck, Stops: tally.Stops > 0,
 		UndoURL: base + "/undo", VersionsURL: "/fragment" + base + "/versions", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,

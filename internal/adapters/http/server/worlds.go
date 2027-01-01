@@ -161,6 +161,21 @@ func (s *server) worldsPart(ctx context.Context, opts screenOptions) (string, er
 		if found {
 			return s.worldMap(ctx, screen)
 		}
+	case render.ScreenTry:
+		var way worldeditor.TryWay
+		switch start := address.SelectedPart(); start.Kind {
+		case world.PartScenario:
+			way.Scenario = ident.ScenarioID(start.Key)
+		case world.PartObjective:
+			way.Objective = ident.ObjectiveKey(start.Key)
+		}
+		page, found, err := s.Editor.Try(ctx, address.World, way)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return s.Renderer.WorldTry(page)
+		}
 	case render.ScreenCheck:
 		page, found, err := s.Editor.Check(ctx, address.World)
 		if err != nil {

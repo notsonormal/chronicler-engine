@@ -40,6 +40,8 @@ type Outcome struct {
 	Fired         *story.EventRecord
 	UnknownRegion ident.RegionID
 	UnknownJoin   string
+	// Nudges are the Nudges that the Narration showed.
+	Nudges []world.Trigger
 	// Events are the Events and what only loads, each with its reasons. An event Narration
 	// evaluates none.
 	Events []Evaluated
@@ -116,7 +118,7 @@ func Apply(
 			state.Encounters[id] = e
 		}
 	}
-	return Outcome{State: state, Fired: fired, UnknownRegion: unknownRegion, UnknownJoin: unknownJoin, Events: evaluated}, nil
+	return Outcome{State: state, Fired: fired, UnknownRegion: unknownRegion, UnknownJoin: unknownJoin, Nudges: dueOnStart, Events: evaluated}, nil
 }
 
 func moveIfNamed(state *story.SwipeState, r QuantifierResult, m world.Map) (unknownRegion ident.RegionID, unknownJoin string) {
