@@ -22,6 +22,7 @@ func conversions() map[int]convertFunc {
 		9:  convertNarrationCount,
 		10: convertObjectiveCheck,
 		21: convertCardOverlayIDs,
+		23: fillWorldSystemPreset,
 	}
 }
 
@@ -46,6 +47,23 @@ func markAuthoredSwipes(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, 
 		if _, err := tx.ExecContext(ctx, `UPDATE swipes SET authored = 1 WHERE idx < ? AND message_id IN
 			(SELECT m.id FROM messages m JOIN games g ON g.id = m.game_id
 			 WHERE m.kind = 'opening_narration' AND g.world_key = ?)`, max(n, 1), key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// fillWorldSystemPreset gives a stored edit of a shipped World the shipped World's System
+// preset, unless the stored World has another Narrator Mode. Nobody could choose ” before
+// version 23, so no choice is lost.
+func fillWorldSystemPreset(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, _ *slog.Logger) error {
+	for _, w := range shipped.Worlds {
+		if w.SystemPreset == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE worlds SET system_preset = ? WHERE world_key = ? AND narrator_mode = ?",
+			string(w.SystemPreset), string(w.Key), string(w.NarratorMode)); err != nil {
 			return err
 		}
 	}

@@ -426,6 +426,19 @@ func testPresets(t *testing.T, design storetest.Design) {
 			Key: "custom_preset_world", Name: "Custom Preset World", NarratorMode: world.ModeNovel, SystemPreset: "custom-sys",
 		}))
 		storetest.WantErr(t, "SavePreset drop World mode", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
+		wrongMode := preset.Preset{
+			ID: "custom-wrong-mode", Name: "Custom Wrong Mode", Type: preset.System,
+			AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}, Instructions: "Old text.",
+		}
+		storetest.WantOK(t, "SavePreset wrong mode preset", env.Store.SavePreset(ctx, wrongMode))
+		storetest.WantOK(t, "CreateWorld with wrong mode preset", env.Store.CreateWorld(ctx, world.WorldMeta{
+			Key: "wrong_mode_world", Name: "Wrong Mode World", NarratorMode: world.ModeNovel, SystemPreset: "custom-wrong-mode",
+		}))
+		wrongModeText := wrongMode
+		wrongModeText.Instructions = "Changed text."
+		storetest.WantOK(t, "SavePreset text of wrong mode World preset", env.Store.SavePreset(ctx, wrongModeText))
+		storetest.WantOK(t, "DeletePreset wrong mode World", env.Store.DeleteWorld(ctx, "wrong_mode_world"))
+		storetest.WantOK(t, "DeletePreset wrong mode preset", env.Store.DeletePreset(ctx, "custom-wrong-mode"))
 		var inUse *ports.PresetInUseError
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.Is(err, errtext.ErrInUse) || !errors.As(err, &inUse) || inUse.ModeDefault || inUse.GameCount != 0 || inUse.WorldCount != 1 {
 			t.Fatalf("DeletePreset in 1 World = %v, want WorldCount=1 PresetInUseError", err)

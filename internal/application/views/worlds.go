@@ -551,7 +551,7 @@ func BuildWorldForm(w *world.World, presets []preset.Preset) (WorldForm, error) 
 		StoryFrame:       val.StoryFrame,
 		WritingStyle:     val.WritingStyle,
 		SystemPreset:     string(val.SystemPreset),
-		SystemPresets:    presetOptions(presets, preset.System, val.NarratorMode, string(val.SystemPreset)),
+		SystemPresets:    systemPresetOptions(presets, val.NarratorMode, string(val.SystemPreset)),
 		DefaultRoomImage: val.DefaultRoomImage,
 		MapJSON:          mapJSON,
 		ScenariosJSON:    scenariosJSON,

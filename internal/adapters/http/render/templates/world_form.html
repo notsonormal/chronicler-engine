@@ -7,14 +7,6 @@
 <label>Description: <textarea name="description">{{.Description}}</textarea></label>
 <label>Story frame: <textarea name="story_frame">{{.StoryFrame}}</textarea></label>
 <label>Writing style: <textarea name="writing_style">{{.WritingStyle}}</textarea></label>
-<div class="form-group">
-<label for="world-system-preset">System preset</label>
-<select id="world-system-preset" name="system_preset" data-mode-tagged aria-describedby="world-system-preset-hint">
-<option value=""{{if eq .SystemPreset ""}} selected{{end}}>Mode default</option>
-{{template "preset-options" .SystemPresets}}
-</select>
-<p class="form-field-hint" id="world-system-preset-hint">New Games in this World start with this System preset. Mode default uses the preset of the World's Narrator Mode.</p>
-</div>
 <label>Default Room Image: <input type="text" name="default_room_image" value="{{.DefaultRoomImage}}" /></label>
 <label>Narrator Mode:
 <select name="narrator_mode" aria-describedby="world-mode-perspective-tense-hint">
@@ -31,7 +23,12 @@
 {{range .Tenses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
 </select>
 </label>
-<p class="form-field-hint" id="world-mode-perspective-tense-hint">New Games in this World start with this Narrator Mode, Perspective and Tense.</p>
+<label>System preset:
+<select name="system_preset" data-mode-tagged aria-describedby="world-mode-perspective-tense-hint">
+{{template "preset-options" .SystemPresets}}
+</select>
+</label>
+<p class="form-field-hint" id="world-mode-perspective-tense-hint">New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset.</p>
 <div class="form-group">
 <label class="checkbox-label"><input type="checkbox" name="options_always_on" value="true"{{if .OptionsAlwaysOn}} checked{{end}} /> Generate options after each narration</label>
 </div>

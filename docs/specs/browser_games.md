@@ -294,3 +294,15 @@ Then the System preset select shows the Novel Mode default and hides "World Syst
 When the client chooses Interactive Fiction again
 Then the System preset select shows "World System" again
 ```
+
+#### Scenario 24: Existing Game settings restore a World's System preset after a Narrator Mode switch away and back
+
+```gherkin
+Given a Game in Novel mode of a World that names its own System preset "World System"
+When the client opens Game settings
+Then the Narrator Mode select shows Novel and the System preset select shows "World System"
+When the client chooses Interactive Fiction
+Then the System preset select shows the Interactive Fiction System preset
+When the client chooses Novel again
+Then the System preset select shows "World System" again
+```

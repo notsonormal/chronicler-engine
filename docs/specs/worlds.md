@@ -72,7 +72,7 @@ And the form posts to /worlds/if_world and holds the narrator_mode, narrative_pe
 And the narrator_mode select renders "interactive_fiction" selected
 And the narrative_perspective select renders "second" selected
 And the narrative_tense select renders "past" selected
-And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
+And the form shows the hint "New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset."
 And the form holds no fieldset, no legend, no saved flag, and no Cancel scope note
 And the editor root is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`, and carries no hx-target
 ```
@@ -86,7 +86,7 @@ Then the response status is "200 OK"
 And the body is a form that posts to /worlds
 And the form holds an input named for each field that the create route reads: key, name, description, story_frame, writing_style, system_preset, default_room_image, map_json, scenarios_json and options_always_on
 And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
-And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
+And the form shows the hint "New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset."
 And the form holds no fieldset and no legend
 ```
 
@@ -477,12 +477,16 @@ Then the stored World carries no system_preset
 
 ```gherkin
 Given a seeded World in Interactive Fiction mode with system_preset "World System", a System preset that allows Interactive Fiction and carries "World preset instructions."
-And a Game of that World whose settings come from the World
+And a Novel mode default System preset that differs from "World System"
 When the client GET /fragment/games/new
 Then the System preset select has "World System" selected
 And the Quantifier, Objective check, Impersonate and Options selects have the Interactive Fiction Mode defaults selected
+And the World option's data-settings carries its System preset "World System"
+And the World option's data-mode-defaults carries "World System" for Interactive Fiction and the Novel Mode default for Novel
 When a Game of that World is created without choosing presets
 Then the Game's System preset is "World System"
+When the client GET /fragment/games/{game_id}/settings for that Game
+Then the form's ModeDefaults carry "World System" for Interactive Fiction and the Novel Mode default for Novel
 ```
 
 #### Scenario 39: A World with an absent System preset shows it as missing and starting refuses it
@@ -494,4 +498,17 @@ Then the System preset select has "(missing) gone_world_system" selected
 When the client POST /games for that World with the form fields that the New Game form sent
 Then the response is a 400 naming "gone_world_system" and saying it was not found
 And no Game of that World is created
+```
+
+#### Scenario 40: A World with an absent System preset can be renamed but not change its preset or Mode
+
+```gherkin
+Given a seeded World in Novel mode with system_preset "gone_world_system", which no stored preset has
+When the client POST /worlds/{key} with the World's name changed to "Renamed World" and the same system_preset
+Then the stored World is named "Renamed World" and still carries system_preset "gone_world_system"
+When the client POST /worlds/{key} with system_preset="other_missing_system"
+Then the response is a 400 saying "Preset not found: other_missing_system"
+When the client POST /worlds/{key} with narrator_mode="interactive_fiction" and the same system_preset
+Then the response is a 400 saying "Preset not found: gone_world_system"
+And the stored World still carries system_preset "gone_world_system"
 ```

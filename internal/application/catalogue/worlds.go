@@ -95,8 +95,14 @@ func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 }
 
 func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
-	if err := s.checkSystemPreset(ctx, meta.SystemPreset, meta.NarratorMode); err != nil {
+	current, err := s.Get(ctx, key)
+	if err != nil {
 		return err
+	}
+	if meta.SystemPreset != current.SystemPreset || meta.NarratorMode != current.NarratorMode {
+		if err := s.checkSystemPreset(ctx, meta.SystemPreset, meta.NarratorMode); err != nil {
+			return err
+		}
 	}
 	return s.edit(ctx, key, func(w *world.World) error {
 		meta.Key = key

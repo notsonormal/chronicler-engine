@@ -1,5 +1,5 @@
 function gameSettingsForm(element) {
-  const form = element.closest("form[data-mode-defaults]");
+  const form = element.closest("form[data-game-settings]");
   return form && form.closest("#edit-dialog") ? form : null;
 }
 
@@ -21,27 +21,18 @@ function chooseValue(select, value) {
 function showPresetsOf(form, mode) {
   for (const field of modeTaggedSelects(form)) {
     for (const option of field.options) {
-      if (!option.hasAttribute("data-modes")) {
-        option.hidden = false;
-        continue;
-      }
       const modes = option.dataset.modes.split(" ");
       option.hidden = !option.selected && !modes.includes(mode);
     }
   }
 }
 
-// In the World's own Narrator Mode, its System preset wins over the Mode default, as when it fills the form.
+// The server computes each World's per-Mode defaults with the World's own System preset rule.
 function modeDefaultsFor(form, mode) {
-  const defaults = JSON.parse(form.dataset.modeDefaults);
-  const to = { ...(defaults[mode] || {}) };
   const worldSelect = form.elements.world_key;
   const option = worldSelect && worldSelect.selectedOptions[0];
-  if (option) {
-    const world = JSON.parse(option.dataset.settings || "{}");
-    if (world.narrator_mode === mode) to.system_preset_id = world.system_preset_id;
-  }
-  return to;
+  const defaults = JSON.parse((option && option.dataset.modeDefaults) || form.dataset.modeDefaults || "{}");
+  return { ...(defaults[mode] || {}) };
 }
 
 function switchMode(form, select) {
@@ -121,9 +112,17 @@ document.addEventListener("change", function (evt) {
     showDescription(target);
     return;
   }
-  const worldForm = target.closest("#world-form-container form");
-  if (worldForm && (target.name === "narrator_mode" || target.name === "system_preset")) {
-    showPresetsOf(worldForm, worldForm.elements.narrator_mode.value);
+  const dialogForm = target.closest("[data-dialog-form] form");
+  if (!dialogForm || !dialogForm.querySelector("select[data-mode-tagged]")) return;
+  if (target.name === "narrator_mode") {
+    for (const field of modeTaggedSelects(dialogForm)) {
+      const option = field.selectedOptions[0];
+      const modes = option ? option.dataset.modes.split(" ") : [];
+      if (!modes.includes(target.value) && Array.from(field.options).some((o) => o.value === "")) field.value = "";
+    }
+  }
+  if (target.name === "narrator_mode" || target.hasAttribute("data-mode-tagged")) {
+    showPresetsOf(dialogForm, dialogForm.elements.narrator_mode.value);
   }
 });
 

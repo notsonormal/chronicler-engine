@@ -1379,3 +1379,51 @@ test("A World's System preset fills a new Game and returns after a Narrator Mode
     "world_system",
   ]);
 });
+
+// [docs/specs/browser_games.md] SCENARIO: 24
+test("Game settings of a World with its own System preset restores that preset after a Mode switch away and back", async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch(undefined, {
+    prepareData(dataDir) {
+      prepareDistinctModePresets(dataDir);
+      writePreset(dataDir, "system", "world_system", "World System", "System", ["novel"]);
+      const worldPath = join(dataDir, "worlds", "death_flag", "world.json");
+      const world = JSON.parse(readFileSync(worldPath, "utf8"));
+      world.system_preset = "world_system";
+      writeFileSync(worldPath, JSON.stringify(world));
+    },
+  });
+  await openDashboard(page, engine);
+  await openGamesTab(page);
+  const createdId = await createGame(page, engine, {
+    world_key: "death_flag",
+    persona_key: "leon_blackwood",
+    narrator_mode: "novel",
+    narrative_perspective: "second",
+    narrative_tense: "past",
+    system_preset_id: "world_system",
+    quantifier_preset_id: "quantifier_default",
+    objective_check_preset_id: "objective_check_default",
+    impersonate_preset_id: "impersonate_default",
+    options_preset_id: "options_default",
+  });
+  await askNow(page);
+  await openGamesTab(page);
+  await page.locator(`.games-list button[hx-post="/games/${createdId}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(createdId);
+  await openGamesTab(page);
+  const activeSettingsBtn = page.locator('.game-item.active [id^="game-settings-open-"]');
+  await openGameDialog(page, activeSettingsBtn);
+
+  const form = page.locator("#edit-dialog .game-settings-form form");
+  await expect(form.locator('select[name="narrator_mode"]')).toHaveValue("novel");
+  await expect(form.locator('select[name="system_preset_id"]')).toHaveValue("world_system");
+
+  await form.locator('select[name="narrator_mode"]').selectOption("interactive_fiction");
+  await expect(form.locator('select[name="system_preset_id"]')).toHaveValue("system_if_default");
+
+  await form.locator('select[name="narrator_mode"]').selectOption("novel");
+  await expect(form.locator('select[name="system_preset_id"]')).toHaveValue("world_system");
+});

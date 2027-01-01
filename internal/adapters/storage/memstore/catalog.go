@@ -550,7 +550,7 @@ func (s *memStore) ensurePresetNameAvailableLocked(p preset.Preset) error {
 	return preset.CheckNameAvailable(siblings, p.Type, p.Name, p.ID)
 }
 
-func (s *memStore) ensurePresetModesInUseAllowedLocked(p preset.Preset) error {
+func (s *memStore) ensurePresetModesInUseAllowedLocked(p, previous preset.Preset) error {
 	for mode, b := range s.settings.ModeDefaults {
 		if b.UsesPreset(p.ID) {
 			if err := p.CheckUsedInMode(mode); err != nil {
@@ -560,7 +560,7 @@ func (s *memStore) ensurePresetModesInUseAllowedLocked(p preset.Preset) error {
 	}
 	for _, w := range s.worlds {
 		if w.SystemPreset == p.ID {
-			if err := p.CheckUsedInMode(w.NarratorMode); err != nil {
+			if err := p.CheckUsedInModeAfterEdit(previous, w.NarratorMode); err != nil {
 				return err
 			}
 		}
@@ -588,7 +588,7 @@ func (s *memStore) SavePreset(_ context.Context, p preset.Preset) error {
 			if err := cp.CheckTypeUnchanged(existing.Type); err != nil {
 				return false, err
 			}
-			if err := s.ensurePresetModesInUseAllowedLocked(cp); err != nil {
+			if err := s.ensurePresetModesInUseAllowedLocked(cp, existing); err != nil {
 				return false, err
 			}
 			oldBytes = presetBytes(existing)

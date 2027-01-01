@@ -576,3 +576,12 @@ When the client POST /prompt-presets/{id}/delete for "Named"
 Then the response is a 400 with `<div class="error-message">The preset &quot;Named&quot; was not deleted: Cannot delete preset used by 1 World.</div>`
 And "Named" is still stored
 ```
+
+#### Scenario 46: Saving a preset that a World names without the World's Narrator Mode is refused
+
+```gherkin
+Given a World in Novel mode whose system_preset names a System preset "Named" allowing Novel
+When the client POST /prompt-presets/{id} for "Named" with the Interactive Fiction Allowed Mode and Novel cleared
+Then the response is a 400 whose first line starts with `The preset "Named" was not saved:` and says the preset is in use for novel mode
+And "Named" is still stored with its original instructions and allowed Modes
+```

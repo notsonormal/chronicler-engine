@@ -351,15 +351,22 @@ test("the World form System preset select saves a choice and hides presets the c
     });
 
   await expect(systemPreset).toHaveValue("system_if_plain");
+  await expect(systemPreset.locator('option[value=""]')).toHaveText("Mode default");
   expect(await visibleSystemPresets()).toEqual(["", "system_if_default", "system_if_plain"]);
+  await expect(
+    form.locator('label', { hasText: "System preset:" }).locator('select[name="system_preset"]'),
+  ).toHaveCount(1);
+  await expect(form.locator("#world-mode-perspective-tense-hint")).toHaveText(
+    "New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset.",
+  );
 
   await form.locator('select[name="narrator_mode"]').selectOption("novel");
+  await expect(systemPreset).toHaveValue("");
   await expect(systemPreset.locator('option[value="system_if_default"]')).toHaveAttribute("hidden", "");
   await expect(systemPreset.locator('option[value="system_default"]')).not.toHaveAttribute("hidden", "");
   await expect(systemPreset.locator('option[value=""]')).not.toHaveAttribute("hidden", "");
-
-  await systemPreset.selectOption("");
   expect(await visibleSystemPresets()).toEqual(["", "system_default"]);
+
   await systemPreset.selectOption("system_default");
   await form.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
