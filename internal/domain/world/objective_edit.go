@@ -50,7 +50,7 @@ func (w *World) AddObjective(name, tag string, spot ObjectiveSpot) (ident.Object
 	if name == "" {
 		return "", StoryChanges{}, errtext.New("Objective name cannot be empty.")
 	}
-	added := Objective{Key: newObjectiveKey(name, tag), Name: name}
+	added := Objective{Key: ident.ObjectiveKey(newPartKey(name, "objective", tag)), Name: name}
 	if w.objectiveIndex(added.Key) >= 0 {
 		return "", StoryChanges{}, errtext.Errorf("The World already has an Objective '%s'.", added.Key)
 	}
@@ -179,11 +179,11 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (StoryChanges, error) {
 	w.Triggers = slices.DeleteFunc(w.Triggers, belongs)
 	w.Objectives = slices.Delete(w.Objectives, i, i+1)
 	changes.Needs = w.replaceNeed(key, gone.Needs)
+	for _, t := range changes.Triggers {
+		w.unfire(t.Key)
+	}
 	for s := range w.Scenarios {
 		sc := &w.Scenarios[s]
-		sc.FiredTriggers = slices.DeleteFunc(sc.FiredTriggers, func(k ident.TriggerKey) bool {
-			return slices.ContainsFunc(changes.Triggers, func(t Trigger) bool { return t.Key == k })
-		})
 		if !slices.Contains(sc.Objectives, key) {
 			continue
 		}
@@ -192,16 +192,6 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (StoryChanges, error) {
 		changes.Scenarios = append(changes.Scenarios, sc.ID)
 	}
 	return changes, nil
-}
-
-// DeleteTrigger takes a Trigger out of the World. An Objective that it ends could never end
-// without it.
-func (w *World) DeleteTrigger(key ident.TriggerKey) error {
-	if o, ok := w.endedBy(key, ""); ok {
-		return errtext.Errorf("It ends the Objective “%s”. Give “%s” another ending first.", o.DisplayName(), o.DisplayName())
-	}
-	w.Triggers = slices.DeleteFunc(w.Triggers, func(t Trigger) bool { return t.Key == key })
-	return nil
 }
 
 // PlaceName is the name of the Room or the Region with this id, or "" when the map has none.
@@ -350,34 +340,6 @@ func (w *World) addToScenarios(key ident.ObjectiveKey, where func(listed []ident
 
 func (w *World) objectiveIndex(key ident.ObjectiveKey) int {
 	return slices.IndexFunc(w.Objectives, func(o Objective) bool { return o.Key == key })
-}
-
-const objectiveKeyMaxLen = 48
-
-func newObjectiveKey(name, tag string) ident.ObjectiveKey {
-	var b strings.Builder
-	gap := false
-	for _, r := range strings.ToLower(name) {
-		switch {
-		case r == '\'' || r == '’':
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			if gap && b.Len() > 0 {
-				b.WriteByte('_')
-			}
-			gap = false
-			b.WriteRune(r)
-		default:
-			gap = true
-		}
-		if b.Len() >= objectiveKeyMaxLen {
-			break
-		}
-	}
-	words := b.String()
-	if words == "" || words[0] < 'a' {
-		words = strings.TrimSuffix("objective_"+words, "_")
-	}
-	return ident.ObjectiveKey(words + "_" + tag)
 }
 
 func objectiveMissing(key ident.ObjectiveKey) error {

@@ -213,7 +213,10 @@ func openAged(t *testing.T, worlds []world.World, games []agedGame, onlyShipped 
 	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shipped})
 	storetest.WantOK(t, "open", err)
 	for _, w := range append([]world.World{storetest.ShippedWorldBeta()}, worlds...) {
-		storetest.WantOK(t, "store a World", st.UpdateWorld(ctx, w.Key, func(*world.World) error { return nil }))
+		storetest.WantOK(t, "store a World", st.UpdateWorld(ctx, w.Key, storetest.OnWorld(func(stored *world.World) error {
+			stored.Description += " Aged."
+			return nil
+		})))
 	}
 
 	old := agedDatabase{games: map[string]ident.GameID{}, objectives: slices.Concat(worlds, onlyShipped)[0].Objectives}

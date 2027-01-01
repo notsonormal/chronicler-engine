@@ -77,7 +77,7 @@ func testCreateGame(t *testing.T, design storetest.Design) {
 			WorldKey: "beta", PersonaKey: "hero-alpha", Name: "bad-p", DisplayName: "Bad", Settings: gs,
 		})), ports.ErrPersonaMismatch)
 
-		storetest.WantOK(t, "SavePersona spaced", env.Store.SavePersona(ctx, world.Persona{
+		storetest.WantOK(t, "SavePersona spaced", storetest.SavePersona(ctx, env.Store, world.Persona{
 			Key: "hero-alpha", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "  Rowan  "},
 		}))
 		est := time.FixedZone("EST", -5*3600)
@@ -222,7 +222,7 @@ func testNewGameLoadsNamedEntries(t *testing.T, design storetest.Design) {
 		shipped.Worlds[i].Lorebook, shipped.Worlds[i].Objectives = lorebook, objectives
 	}
 	forEachBackendWith(t, design, shipped, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
-		storetest.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, world.Persona{
+		storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, env.Store, world.Persona{
 			Key: "hero-alpha", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "Rowan"},
 		}))
 		alpha, err := env.Store.World(ctx, "alpha")
@@ -231,10 +231,10 @@ func testNewGameLoadsNamedEntries(t *testing.T, design storetest.Design) {
 		for _, start := range starts {
 			alpha.Scenarios = append(alpha.Scenarios, start.scenario)
 		}
-		storetest.WantOK(t, "UpdateWorld", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.WorldMeta = alpha.WorldMeta
 			return nil
-		}))
+		})))
 
 		created, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "new", DisplayName: "New", Settings: storetest.SampleGameSettings(),

@@ -242,7 +242,7 @@ func storyObjective(w world.World, o world.Objective, selected, unneeded bool) *
 	}
 	for _, tr := range w.Triggers {
 		if tr.Objective == o.Key {
-			find = append(find, triggerName(tr), triggerText(tr), w.PlaceName(string(tr.RoomID)), w.PlaceName(string(tr.RegionID)))
+			find = append(find, tr.DisplayName(), tr.Text(), w.PlaceName(string(tr.RoomID)), w.PlaceName(string(tr.RegionID)))
 		}
 	}
 	for _, key := range o.Material {
@@ -336,7 +336,7 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 			continue
 		}
 		form.Endings = append(form.Endings, ChoiceOption{
-			Value: string(tr.Key), Label: "With the Event “" + triggerName(tr) + "”", Selected: tr.Key == o.DoneBy,
+			Value: string(tr.Key), Label: "With the Event “" + tr.DisplayName() + "”", Selected: tr.Key == o.DoneBy,
 		})
 	}
 	for _, region := range w.Map.Regions {
@@ -376,29 +376,11 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 		if tr.Objective != o.Key {
 			continue
 		}
-		kind := "Event"
-		if tr.Nudge != "" {
-			kind = "Nudge"
-		}
 		form.Triggers = append(form.Triggers, StoryTrigger{
-			Key: tr.Key, Name: triggerName(tr), Kind: kind, When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: triggerText(tr),
+			Key: tr.Key, Name: tr.DisplayName(), Kind: tr.Kind().String(), When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: tr.Text(),
 		})
 	}
 	return form
-}
-
-func triggerName(tr world.Trigger) string {
-	if tr.Narration != nil && tr.Narration.Name != "" {
-		return tr.Narration.Name
-	}
-	return world.KeyWords(string(tr.Key))
-}
-
-func triggerText(tr world.Trigger) string {
-	if tr.Nudge != "" || tr.Narration == nil {
-		return tr.Nudge
-	}
-	return tr.Narration.Direction
 }
 
 func triggerWhen(entry preparedWorld, tr world.Trigger) string {
@@ -406,7 +388,7 @@ func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 	if tr.After != nil && *tr.After > 0 {
 		parts = append(parts, "after "+pluralCount(*tr.After, "Narration", "Narrations"))
 	}
-	if place := entry.world.PlaceName(string(tr.RoomID) + string(tr.RegionID)); place != "" {
+	if place := entry.world.PlaceName(tr.Place()); place != "" {
 		parts = append(parts, "in "+place)
 	}
 	if sentence := buildTriggerSentence(entry, tr); sentence.Condition != nil {
@@ -503,7 +485,7 @@ func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges
 	if n := len(changes.Triggers); n > 0 {
 		names := make([]string, n)
 		for i, tr := range changes.Triggers {
-			names[i] = "“" + triggerName(tr) + "”"
+			names[i] = "“" + tr.DisplayName() + "”"
 		}
 		note = "“" + gone.DisplayName() + "” is deleted, and so " + pluralWord(n, "is ", "are ") + andList(names) + "."
 	}

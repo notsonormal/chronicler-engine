@@ -314,7 +314,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 		return e
 	}))
 
-	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(w *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(w *world.World) error {
 		w.Objectives = []world.Objective{
 			{Key: "reach_courtyard", Name: "Reach the Courtyard", Direction: "Cross the yard.", DoneWhen: "At the gate."},
 			{Key: "unlock_gate", Direction: "Unlock the iron gate.", DoneWhen: "Gate opens.", Needs: []ident.ObjectiveKey{"reach_courtyard"}},
@@ -323,7 +323,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 			{Key: "ring_bell", Name: "Ring the Bell", Direction: "Ring the tower bell.", Needs: []ident.ObjectiveKey{"seal_tower"}},
 		}
 		return nil
-	}))
+	})))
 
 	v, err := reader.Context(ctx, id, false)
 	storetest.WantOK(t, "Context", err)

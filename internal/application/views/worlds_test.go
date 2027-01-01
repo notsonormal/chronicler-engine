@@ -393,8 +393,8 @@ func TestWorldsTreeSelectionFlagsAndPreviews(t *testing.T) {
 			wantPreview: "card",
 			check: func(t *testing.T, p views.WorldsPanel) {
 				t.Helper()
-				if len(p.Preview.Card.TriggerLinks) != 1 || p.Preview.Card.TriggerLinks[0].Name != "tr2" {
-					t.Errorf("char TriggerLinks = %+v, want only tr2", p.Preview.Card.TriggerLinks)
+				if len(p.Preview.Card.TriggerLinks) != 1 || p.Preview.Card.TriggerLinks[0].Name != "Tr2" {
+					t.Errorf("char TriggerLinks = %+v, want only Tr2", p.Preview.Card.TriggerLinks)
 				}
 			},
 		},

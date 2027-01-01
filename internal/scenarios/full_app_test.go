@@ -20,6 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 // fullApp holds a record of each kind that has a dialog, so the screen shows every control that
@@ -72,10 +73,10 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 	}
 	spare := world.CardSheet{Name: "Cara", Description: "A guard."}
 	if err := errors.Join(
-		a.Store.SaveCharacter(t.Context(), world.Character{WorldKey: "spare", ID: "cara", CardSheet: spare}),
-		a.Store.SavePersona(t.Context(), world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
-		a.Store.SavePersona(t.Context(), world.Persona{Key: "free", CardSheet: spare}),
-		a.Store.UpdateWorld(t.Context(), "spare", func(w *world.World) error {
+		storetest.SaveCharacter(t.Context(), a.Store, world.Character{WorldKey: "spare", ID: "cara", CardSheet: spare}),
+		storetest.SavePersona(t.Context(), a.Store, world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
+		storetest.SavePersona(t.Context(), a.Store, world.Persona{Key: "free", CardSheet: spare}),
+		a.Store.UpdateWorld(t.Context(), "spare", storetest.OnWorld(func(w *world.World) error {
 			w.Objectives = []world.Objective{{Key: "lake", Name: "Lake", DoneWhen: "The player swims."}}
 			w.Triggers = []world.Trigger{{
 				Key: "omen", CharacterID: "cara",
@@ -83,7 +84,7 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 				Narration:   &world.TriggerNarration{Name: "Omen", Direction: "The bell rings."},
 			}}
 			return nil
-		}),
+		})),
 	); err != nil {
 		t.Fatal(err)
 	}

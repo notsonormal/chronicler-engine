@@ -33,6 +33,7 @@ type triggerLoadsDTO struct {
 
 type triggerDTO struct {
 	Key         ident.TriggerKey     `json:"key"`
+	Name        string               `json:"name,omitempty"`
 	CharacterID ident.CharacterID    `json:"character_id"`
 	Requirement *triggerReqDTO       `json:"requirement"`
 	Narration   *triggerNarrationDTO `json:"narration"`
@@ -313,6 +314,7 @@ func triggersFromDTOs(dtos []triggerDTO) []world.Trigger {
 	for i, d := range dtos {
 		tr := world.Trigger{
 			Key:         d.Key,
+			Name:        d.Name,
 			CharacterID: d.CharacterID,
 			Repeat:      d.Repeat,
 			RoomID:      d.RoomID,

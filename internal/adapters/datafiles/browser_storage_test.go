@@ -87,6 +87,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		Triggers: []world.Trigger{
 			{
 				Key:         "trig_1",
+				Name:        "Bell",
 				CharacterID: "char_a",
 				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 2},
 				Narration:   &world.TriggerNarration{Name: "Bell", Direction: "Ring the bell."},
@@ -112,6 +113,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 				},
 				Objective: "obj_1",
 				After:     &afterVal,
+				Name:      "Bell reminder",
 				Nudge:     "Mention the bell.",
 				Every:     &everyVal,
 			},
@@ -252,8 +254,20 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		Tombstones:  []datafiles.BrowserStorageTombstone{{Kind: "character", Scope: "alpha", ID: "aria"}},
 		ImageHashes: []string{img.Hash},
 	}
+	back := world.Diff(
+		world.NewContents(world.World{}, nil, nil),
+		world.NewContents(inWorld, []world.Character{inChar}, []world.Persona{inPersona}),
+	)
+	at := time.Date(2026, 3, 4, 5, 6, 7, 8, time.UTC)
+	inState.Histories = map[ident.WorldKey]world.History{inWorld.Key: {
+		Newest: 2, EditedAt: at, LastStep: 2,
+		Older: []world.Version{{Number: 1, At: at, Back: back}},
+		Undo:  []world.Step{{ID: 1, At: at, Back: back}},
+		Redo:  []world.Step{{ID: 2, At: at, Back: back}},
+	}}
 
 	assertAllFieldsNonZero(t, "BrowserStorageState", reflect.ValueOf(inState), map[string]bool{
+		"BrowserStorageState.Histories":                                true,
 		"BrowserStorageState.Worlds[].Characters":                      true,
 		"BrowserStorageState.Worlds[].Triggers[].After":                true,
 		"BrowserStorageState.Worlds[].Triggers[].Nudge":                true,
@@ -277,7 +291,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 	if !bytes.Equal(encState1.Data, encState2.Data) || encState1.Hash != encState2.Hash {
 		t.Fatal("EncodeBrowserStorageState is not deterministic")
 	}
-	decState, err := datafiles.DecodeBrowserStorageState(encState1.Data)
+	decState, err := datafiles.DecodeBrowserStorageState(encState1.Data, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState: %v", err)
 	}
@@ -522,7 +536,7 @@ func TestBrowserStorageRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *t
 	for _, tc := range stateCases {
 		t.Run("state_"+tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := datafiles.DecodeBrowserStorageState(tc.raw)
+			_, err := datafiles.DecodeBrowserStorageState(tc.raw, 0)
 			assertInvalidSave(t, err, tc.want)
 		})
 	}
@@ -632,7 +646,7 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 			if err != nil {
 				t.Fatalf("EncodeBrowserStorageState: %v", err)
 			}
-			_, err = datafiles.DecodeBrowserStorageState(enc.Data)
+			_, err = datafiles.DecodeBrowserStorageState(enc.Data, 0)
 			assertInvalidSave(t, err, tc.want)
 		})
 	}
@@ -731,7 +745,7 @@ func TestBrowserStorageMinimalEmptyRoundTripAndNormalization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EncodeBrowserStorageState empty: %v", err)
 	}
-	decEmptyState, err := datafiles.DecodeBrowserStorageState(encEmptyState.Data)
+	decEmptyState, err := datafiles.DecodeBrowserStorageState(encEmptyState.Data, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState empty: %v", err)
 	}
@@ -756,7 +770,7 @@ func TestBrowserStorageMinimalEmptyRoundTripAndNormalization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EncodeBrowserStorageState optional: %v", err)
 	}
-	decOptState, err := datafiles.DecodeBrowserStorageState(encOptState.Data)
+	decOptState, err := datafiles.DecodeBrowserStorageState(encOptState.Data, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState optional: %v", err)
 	}
@@ -771,7 +785,7 @@ func TestBrowserStorageMinimalEmptyRoundTripAndNormalization(t *testing.T) {
 	}
 
 	rawEmptyArrays := []byte(`{"schema_version":1,"has_active":false,"seqs":{},"has_settings":false,"worlds":[],"characters":[],"personas":[],"presets":[],"tombstones":[]}`)
-	decNormState, err := datafiles.DecodeBrowserStorageState(rawEmptyArrays)
+	decNormState, err := datafiles.DecodeBrowserStorageState(rawEmptyArrays, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState empty arrays: %v", err)
 	}
@@ -895,11 +909,11 @@ func TestBrowserStorageCanonicalOrderingAcrossInputPermutations(t *testing.T) {
 	if encSortedState.Hash != encUnsortedState.Hash || !bytes.Equal(encSortedState.Data, encUnsortedState.Data) {
 		t.Fatalf("state canonical encoding depends on input order")
 	}
-	decSortedState, err := datafiles.DecodeBrowserStorageState(encSortedState.Data)
+	decSortedState, err := datafiles.DecodeBrowserStorageState(encSortedState.Data, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState sorted: %v", err)
 	}
-	decState, err := datafiles.DecodeBrowserStorageState(encUnsortedState.Data)
+	decState, err := datafiles.DecodeBrowserStorageState(encUnsortedState.Data, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState unsorted: %v", err)
 	}
@@ -1159,14 +1173,14 @@ func TestBrowserStorageStateValidationRejectsMalformedInputs(t *testing.T) {
 			if err != nil {
 				t.Fatalf("EncodeBrowserStorageState: %v", err)
 			}
-			_, err = datafiles.DecodeBrowserStorageState(enc.Data)
+			_, err = datafiles.DecodeBrowserStorageState(enc.Data, 0)
 			assertInvalidSave(t, err, tc.want)
 		})
 	}
 
 	// JSON-only settings flag mismatches that cannot be constructed via EncodeBrowserStorageState.
 	hasSettingsMissingObj := []byte(`{"schema_version":1,"has_active":false,"seqs":{},"has_settings":true}`)
-	_, err := datafiles.DecodeBrowserStorageState(hasSettingsMissingObj)
+	_, err := datafiles.DecodeBrowserStorageState(hasSettingsMissingObj, 0)
 	assertInvalidSave(t, err, "missing settings when has_settings is true")
 
 	withSettings, err := datafiles.EncodeBrowserStorageState(datafiles.BrowserStorageState{
@@ -1185,7 +1199,7 @@ func TestBrowserStorageStateValidationRejectsMalformedInputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal mismatch: %v", err)
 	}
-	_, err = datafiles.DecodeBrowserStorageState(mismatchRaw)
+	_, err = datafiles.DecodeBrowserStorageState(mismatchRaw, 0)
 	assertInvalidSave(t, err, "settings present when has_settings is false")
 }
 
@@ -1565,5 +1579,16 @@ func assertInvalidSave(t *testing.T, err error, want string) {
 	}
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %q, want substring %q", err.Error(), want)
+	}
+}
+
+func TestABrowserSaveWithoutAHistoryOpens(t *testing.T) {
+	t.Parallel()
+	state, err := datafiles.DecodeBrowserStorageState([]byte(`{"schema_version":1,"has_active":false}`), 0)
+	if err != nil {
+		t.Fatalf("DecodeBrowserStorageState: %v", err)
+	}
+	if len(state.Histories) != 0 {
+		t.Fatalf("histories = %v", state.Histories)
 	}
 }

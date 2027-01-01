@@ -758,8 +758,12 @@ func TestPersonaUploadIsDeletedWithLastCardThatNamesIt(t *testing.T) {
 	if rec := a.Post("/personas/nomad/delete", url.Values{}); rec.Code != http.StatusOK {
 		t.Fatalf("delete nomad = %d %q", rec.Code, rec.Body)
 	}
+	if rec := a.Get(uploadPath); rec.Code != http.StatusOK {
+		t.Fatalf("GET upload that an Undo can show again = %d, want 200", rec.Code)
+	}
+	deleteWorlds(t, a, "test")
 	if rec := a.Get(uploadPath); rec.Code != http.StatusNotFound {
-		t.Fatalf("GET upload after last delete = %d, want 404", rec.Code)
+		t.Fatalf("GET upload after the history is gone = %d, want 404", rec.Code)
 	}
 	hashes, err := a.Store.ListImageHashes(context.Background())
 	if err != nil {

@@ -118,13 +118,13 @@ func TestGameFileExportImportRoundTripAndCardPersonaRemap(t *testing.T) {
 
 	imgChar := storetest.MakeImage(world.ImagePNG, testimages.PNG("char-upload"))
 	imgFree := storetest.MakeImage(world.ImagePNG, testimages.PNG("free-upload"))
-	storetest.WantOK(t, "PutImage char", srcStore.PutImage(ctx, imgChar))
-	storetest.WantOK(t, "PutImage free", srcStore.PutImage(ctx, imgFree))
+	storetest.WantOK(t, "PutImage char", storetest.PutImage(ctx, srcStore, imgChar))
+	storetest.WantOK(t, "PutImage free", storetest.PutImage(ctx, srcStore, imgFree))
 
 	ann, err := srcStore.Character(ctx, "tower", "ann")
 	storetest.WantOK(t, "Character ann", err)
 	ann.ProfileImage = world.UploadedImagePrefix + imgChar.Hash
-	storetest.WantOK(t, "SaveCharacter ann", srcStore.SaveCharacter(ctx, ann))
+	storetest.WantOK(t, "SaveCharacter ann", storetest.SaveCharacter(ctx, srcStore, ann))
 
 	freePer := world.Persona{
 		Key: "traveler",
@@ -414,7 +414,7 @@ func TestGameImportConflictResolution(t *testing.T) {
 			Key: "cellar_p", WorldKey: "cellar",
 			CardSheet: world.CardSheet{Name: "Cellar Hero", Description: "Exact match"},
 		}
-		storetest.WantOK(t, "SavePersona cellar_p", store.SavePersona(ctx, cellarPer))
+		storetest.WantOK(t, "SavePersona cellar_p", storetest.SavePersona(ctx, store, cellarPer))
 		rawWorldCollision := makeSampleGameFile(ctx, t, func(gf *games.GameFile) {
 			gf.FreePersona = &world.Persona{
 				Key:       "cellar_p",

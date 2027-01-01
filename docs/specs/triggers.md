@@ -272,3 +272,34 @@ Then POST /events/trigger answers 400 ("The event was not started: The last Mess
 When the narrator call for a manual Event fails
 Then the Game keeps its prior state and GET /screen?parts=ready-events still renders the button
 ```
+
+#### Scenario 19: A move sorts Events among Events and Nudges among Nudges, in one Objective or among those without one
+
+```gherkin
+Given a World with the Events "arrive_first", "free_first", "arrive_second", and "free_second", and the Nudges "arrive_note" and "arrive_hint", where the "arrive" ones name the Objective "arrive"
+And "arrive_note" stands between "arrive_first" and "arrive_second", and "arrive_hint" is last
+When the client requests GET /screen?parts=worlds&worlds_selection=world:{key}:triggers
+Then the Move up control is disabled on "arrive_first", "free_first", and "arrive_note"
+And the Move down control is disabled on "arrive_second", "free_second", and "arrive_hint"
+When the client POST /worlds/{key}/triggers/arrive_second/move with direction "up"
+Then the response is a 200 with an empty body
+And "arrive_second" and "arrive_first" have changed places, past the Nudge between them
+And every other Trigger keeps its place
+When the client POST /worlds/{key}/triggers/arrive_hint/move with direction "up"
+Then "arrive_hint" and "arrive_note" have changed places
+And the Events keep theirs
+When the client POST /worlds/{key}/triggers/free_first/move with direction "up"
+Then the response is a 400 and the order stays
+```
+
+#### Scenario 20: An `after` count without an Objective counts the Narrations of the Game
+
+```gherkin
+Given a Game in a World without Objectives, with a Trigger that has "after" 3 and no Objective
+When the client POST /action twice
+And the Game is no longer busy
+Then the story log holds no event Narration
+When the client POST /action
+And the Game is no longer busy
+Then the story log holds an event Narration from that Trigger
+```

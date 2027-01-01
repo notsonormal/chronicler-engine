@@ -153,13 +153,15 @@ Then the response is 404
 And after all these requests GET /images/<hash> of the valid PNG answers 404, and the edit form of each refused Persona answers 404
 ```
 
-#### Scenario 11: A Persona upload is deleted with the last card that names it
+#### Scenario 11: A Persona upload stays while a card or the history of a World names it
 
 ```gherkin
 Given World Persona "resident" and Free Persona "nomad" who both name the same upload in the profile picture
 When the client deletes "resident"
 Then GET /images/<hash> still answers 200
 When the client deletes "nomad"
+Then GET /images/<hash> answers 200 because an Undo can show "resident" again
+When the World of "resident" is deleted
 Then GET /images/<hash> answers 404 and no image is stored
 ```
 

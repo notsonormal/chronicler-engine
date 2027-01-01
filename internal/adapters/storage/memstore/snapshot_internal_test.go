@@ -20,7 +20,7 @@ func TestOpenFromSnapshotExactByteLimit(t *testing.T) {
 	storetest.WantOK(t, "OpenSnapshotStore", err)
 
 	img := storetest.MakeImage(world.ImagePNG, []byte("exact-byte-limit-payload"))
-	storetest.WantOK(t, "PutImage", base.PutImage(context.Background(), img))
+	storetest.WantOK(t, "PutImage", storetest.PutImage(context.Background(), base, img))
 
 	snap, _ := base.Snapshot()
 	unbounded, err := OpenFromSnapshot(Config{Shipped: cache}, snap)

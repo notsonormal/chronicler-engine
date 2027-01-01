@@ -28,6 +28,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
@@ -392,7 +393,7 @@ func TestEditAndCreateFormsShowPlainTextTriggersAndListSeedImagesRecursively(t *
 		`row-flag`,
 		`ghost_char`,
 		`Gabriella Introduction`,
-		`gabriella_silent_flag`,
+		`Gabriella silent flag`,
 		`Edit them in the World's Triggers group.`,
 		`data-path="data/images/death_flag/sub_portrait.png"`,
 		`data-path="data/images/test_room.jpg"`,
@@ -449,7 +450,7 @@ func TestDeleteConfirmationStatesGamesTriggersAndRelationshipOwners(t *testing.T
 	for _, want := range []string{
 		`<strong>2 Games</strong> in Redmist Estate keep playing without Gabriella.`,
 		`<strong>Gabriella Introduction</strong>`,
-		`<strong>gabriella_silent_flag</strong>`,
+		`<strong>Gabriella silent flag</strong>`,
 		`will no longer fire`,
 		`<strong>Carla</strong>`,
 		`keep a missing Character name`,
@@ -912,7 +913,7 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	if rec := postMultipart(t, a, "/worlds/second_world/characters", map[string]string{"id": "twin", "name": "Twin", "headshot_image": sharedPath}); rec.Code != http.StatusOK {
 		t.Fatalf("create twin = %d %q", rec.Code, rec.Body)
 	}
-	if err := a.Store.SavePersona(context.Background(), world.Persona{
+	if err := storetest.SavePersona(context.Background(), a.Store, world.Persona{
 		Key:       "keeper",
 		CardSheet: world.CardSheet{Name: "Keeper", HeadshotImage: sharedPath},
 	}); err != nil {
@@ -936,14 +937,14 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	if a.Get(sharedPath).Code != http.StatusOK {
 		t.Fatal("shared image deleted while keeper still names it")
 	}
-	if err := a.Store.SavePersona(context.Background(), world.Persona{
+	if err := storetest.SavePersona(context.Background(), a.Store, world.Persona{
 		Key:       "keeper",
 		CardSheet: world.CardSheet{Name: "Keeper", HeadshotImage: "data/images/a.png"},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if a.Get(sharedPath).Code != http.StatusNotFound {
-		t.Fatal("shared image should be gone after last reference cleared")
+	if a.Get(sharedPath).Code != http.StatusOK {
+		t.Fatal("shared image deleted while the history of a World names it")
 	}
 
 	first := makePNGBytes("first")
@@ -961,15 +962,23 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	}, uploadPart{field: "headshot_upload", filename: "3.webp", data: third}); rec.Code != http.StatusOK {
 		t.Fatalf("save 3+keep2 = %d %q", rec.Code, rec.Body)
 	}
-	if a.Get(p1).Code != http.StatusNotFound || a.Get(p2).Code != http.StatusOK || a.Get(p3).Code != http.StatusOK {
+	if a.Get(p1).Code != http.StatusOK || a.Get(p2).Code != http.StatusOK || a.Get(p3).Code != http.StatusOK {
 		t.Fatalf("unexpected GC state after replace: p1=%d p2=%d p3=%d", a.Get(p1).Code, a.Get(p2).Code, a.Get(p3).Code)
 	}
 
 	if rec := a.Post("/worlds/test/characters/uploader/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete uploader = %d %q", rec.Code, rec.Body)
 	}
-	if a.Get(p2).Code != http.StatusNotFound || a.Get(p3).Code != http.StatusNotFound {
-		t.Fatalf("expected p2 and p3 deleted after uploader delete")
+	for _, path := range []string{sharedPath, p1, p2, p3} {
+		if a.Get(path).Code != http.StatusOK {
+			t.Fatalf("%s deleted while the history of a World names it", path)
+		}
+	}
+	deleteWorlds(t, a, "test", "second_world")
+	for _, path := range []string{sharedPath, p1, p2, p3} {
+		if a.Get(path).Code != http.StatusNotFound {
+			t.Fatalf("%s should be gone with the last history that names it", path)
+		}
 	}
 }
 
@@ -1019,21 +1028,21 @@ func TestDeletingAWorldDeletesUploadsOnlyItsCardsName(t *testing.T) {
 	webpImg := world.Image{Hash: sha256Hex(webp), MIMEType: world.ImageWebP, Data: webp}
 	ctx := context.Background()
 	for _, img := range []world.Image{pngImg, jpgImg, webpImg} {
-		if err := a.Store.PutImage(ctx, img); err != nil {
+		if err := storetest.PutImage(ctx, a.Store, img); err != nil {
 			t.Fatal(err)
 		}
 	}
 	pPNG, pJPG, pWebP := catalogue.PathFor(pngImg.Hash), catalogue.PathFor(jpgImg.Hash), catalogue.PathFor(webpImg.Hash)
-	if err := a.Store.SaveCharacter(ctx, world.Character{WorldKey: "second_world", ID: "alone", CardSheet: world.CardSheet{Name: "Alone", HeadshotImage: pPNG}}); err != nil {
+	if err := storetest.SaveCharacter(ctx, a.Store, world.Character{WorldKey: "second_world", ID: "alone", CardSheet: world.CardSheet{Name: "Alone", HeadshotImage: pPNG}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.SaveCharacter(ctx, world.Character{WorldKey: "second_world", ID: "shared", CardSheet: world.CardSheet{Name: "Shared", HeadshotImage: pJPG}}); err != nil {
+	if err := storetest.SaveCharacter(ctx, a.Store, world.Character{WorldKey: "second_world", ID: "shared", CardSheet: world.CardSheet{Name: "Shared", HeadshotImage: pJPG}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.SavePersona(ctx, world.Persona{Key: "resident", WorldKey: "second_world", CardSheet: world.CardSheet{Name: "Resident", ProfileImage: pWebP}}); err != nil {
+	if err := storetest.SavePersona(ctx, a.Store, world.Persona{Key: "resident", WorldKey: "second_world", CardSheet: world.CardSheet{Name: "Resident", ProfileImage: pWebP}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.SaveCharacter(ctx, world.Character{WorldKey: "test", ID: "elsewhere", CardSheet: world.CardSheet{Name: "Elsewhere", HeadshotImage: pJPG}}); err != nil {
+	if err := storetest.SaveCharacter(ctx, a.Store, world.Character{WorldKey: "test", ID: "elsewhere", CardSheet: world.CardSheet{Name: "Elsewhere", HeadshotImage: pJPG}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1285,8 +1294,16 @@ func TestCopiedCharacterSharesUploadedPortraitUntilBothAreDeleted(t *testing.T) 
 	if rec := a.Post("/worlds/target_world/characters/uploader/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete copy = %d %q", rec.Code, rec.Body)
 	}
+	if rec := a.Get(path); rec.Code != http.StatusOK {
+		t.Fatalf("GET after copy delete, which Undo can take back = %d, want 200", rec.Code)
+	}
+	deleteWorlds(t, a, "source_world")
+	if rec := a.Get(path); rec.Code != http.StatusOK {
+		t.Fatalf("GET while the history of the other World names the upload = %d, want 200", rec.Code)
+	}
+	deleteWorlds(t, a, "target_world")
 	if rec := a.Get(path); rec.Code != http.StatusNotFound {
-		t.Fatalf("GET after copy delete = %d, want 404", rec.Code)
+		t.Fatalf("GET after both histories are gone = %d, want 404", rec.Code)
 	}
 }
 
@@ -1349,5 +1366,13 @@ func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
 	copied := requireChar(t, a, "target_world", "aria")
 	if !reflect.DeepEqual(copied.Relationships, wantRels) {
 		t.Fatalf("copied.Relationships = %+v, want %+v", copied.Relationships, wantRels)
+	}
+}
+
+// deleteWorlds deletes the Worlds, and so their histories.
+func deleteWorlds(t *testing.T, a *harness.App, keys ...ident.WorldKey) {
+	t.Helper()
+	for _, key := range keys {
+		storetest.WantOK(t, "DeleteWorld", a.Store.DeleteWorld(context.Background(), key))
 	}
 }

@@ -684,7 +684,7 @@ func TestBrowserStorageOversizedRestoreReturns413(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EncodeBrowserStorageImage: %v", err)
 	}
-	decState, err := datafiles.DecodeBrowserStorageState(save.state)
+	decState, err := datafiles.DecodeBrowserStorageState(save.state, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState: %v", err)
 	}

@@ -76,7 +76,7 @@ func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID
 		}
 		w.Characters = s.charactersLocked(ng.WorldKey)
 		var addedBytes int64
-		id, addedBytes, err = s.games.StartGame(g, w, per, s.checkLimitLocked)
+		id, addedBytes, err = s.games.StartGame(g, w, per, func(n int64) error { return s.checkLimitLocked(n) })
 		if err != nil {
 			return false, err
 		}

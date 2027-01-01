@@ -123,17 +123,17 @@ func (s *memStore) GameFileRecords(_ context.Context, id ident.GameID) (rec port
 		return rec, err
 	}
 	for _, ch := range rec.Characters {
-		if err := addRefs(cardRefs(ch.CardSheet)); err != nil {
+		if err := addRefs(ch.UploadedImageRefs()); err != nil {
 			return rec, err
 		}
 	}
 	for _, p := range rec.WorldPersonas {
-		if err := addRefs(cardRefs(p.CardSheet)); err != nil {
+		if err := addRefs(p.UploadedImageRefs()); err != nil {
 			return rec, err
 		}
 	}
 	if rec.FreePersona != nil {
-		if err := addRefs(cardRefs(rec.FreePersona.CardSheet)); err != nil {
+		if err := addRefs(rec.FreePersona.UploadedImageRefs()); err != nil {
 			return rec, err
 		}
 	}

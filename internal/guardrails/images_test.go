@@ -1,30 +1,12 @@
 package guardrails_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/guardrails"
 )
-
-func TestImageIntakeGuardrailFindsDirectPutImageOutsideAllowedPlaces(t *testing.T) {
-	t.Parallel()
-	files := []guardrails.GoFile{
-		{Path: "internal/application/catalogue/images.go", Source: []byte("package catalogue\nfunc verifyAndStorePortraits() { store.PutImage(nil) }\n")},
-		{Path: "internal/application/catalogue/undo.go", Source: []byte("package catalogue\nfunc Undo() { store.PutImage(nil) }\n")},
-		{Path: "internal/application/games/upload.go", Source: []byte("package games\nfunc Upload() { store.PutImage(nil) }\n")},
-		{Path: "internal/application/catalogue/images_test.go", Source: []byte("package catalogue\nfunc TestX() { store.PutImage(nil) }\n")},
-		{Path: "internal/testkit/harness/faults.go", Source: []byte("package harness\nfunc PutImage() { store.PutImage(nil) }\n")},
-	}
-	problems, err := guardrails.CheckImageIntake(files)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(problems) != 1 || !strings.Contains(problems[0], "internal/application/games/upload.go") ||
-		!strings.Contains(problems[0], "IntakeImage") {
-		t.Fatalf("problems = %v, want one finding in games/upload.go", problems)
-	}
-}
 
 func TestImageImportIntakeGuardrailFindsUncheckedImportImageLists(t *testing.T) {
 	t.Parallel()
@@ -33,6 +15,8 @@ func TestImageImportIntakeGuardrailFindsUncheckedImportImageLists(t *testing.T) 
 		"internal/domain/world/world.go": `package world
 
 type Image struct{ Data []byte }
+
+type Contents struct{ NewImages []Image }
 `,
 		"internal/application/ports/ports.go": `package ports
 
@@ -45,6 +29,10 @@ type WorldImport struct {
 type GameImport struct {
 	World       WorldImport
 	ExtraImages []world.Image
+}
+
+type Store interface {
+	SavePersona(key string, card string, images ...world.Image) error
 }
 `,
 		"internal/application/catalogue/intake.go": `package catalogue
@@ -88,14 +76,32 @@ func Filtered(imp ports.WorldImport) ports.WorldImport {
 func BadGame(imgs []world.Image) ports.GameImport {
 	return ports.GameImport{ExtraImages: imgs}
 }
+
+func BadEdit(c *world.Contents, imgs []world.Image) {
+	c.NewImages = imgs
+}
+
+func BadPersona(store ports.Store, imgs []world.Image) error {
+	return store.SavePersona("k", "c", imgs...)
+}
+
+func GoodPersona(store ports.Store, data []byte) error {
+	img, _ := IntakeImage(data, "x")
+	return store.SavePersona("k", "c", img)
+}
 `,
 	})
 	problems, err := guardrails.CheckImageImportIntake(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(problems) != 3 {
-		t.Fatalf("problems = %v, want 3 findings (Bad, BadAssign, BadGame)", problems)
+	if len(problems) != 5 {
+		t.Fatalf("problems = %v, want 5 findings (Bad, BadAssign, BadGame, BadEdit, BadPersona)", problems)
+	}
+	for _, name := range []string{"BadEdit fills", "BadPersona passes"} {
+		if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, name) }) {
+			t.Errorf("findings lack %q: %v", name, problems)
+		}
 	}
 	var foundBad, foundBadAssign, foundBadGame bool
 	for _, problem := range problems {

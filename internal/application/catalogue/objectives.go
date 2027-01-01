@@ -16,14 +16,12 @@ type Objectives struct {
 	worlds *Worlds
 }
 
-const objectiveTagLen = 6
-
 func NewObjectives(worlds *Worlds) *Objectives {
 	return &Objectives{worlds: worlds}
 }
 
 func (s *Objectives) Add(ctx context.Context, worldKey ident.WorldKey, name string, spot world.ObjectiveSpot) (ident.ObjectiveKey, world.StoryChanges, error) {
-	tag := strings.ToLower(rand.Text()[:objectiveTagLen])
+	tag := newKeyTag()
 	var key ident.ObjectiveKey
 	changes, err := s.edit(ctx, worldKey, func(w *world.World) (changes world.StoryChanges, err error) {
 		key, changes, err = w.AddObjective(name, tag, spot)
@@ -44,13 +42,26 @@ func (s *Objectives) edit(ctx context.Context, worldKey ident.WorldKey, change f
 	var changes world.StoryChanges
 	err := s.worlds.edit(ctx, worldKey, func(w *world.World) error {
 		var err error
-		if changes, err = change(w); err != nil && !errors.Is(err, errtext.ErrNotFound) {
-			return invalid(err.Error())
-		}
-		return err
+		changes, err = change(w)
+		return refused(err)
 	})
 	if err != nil {
 		return world.StoryChanges{}, err
 	}
 	return changes, nil
+}
+
+// refused marks a rule of the World that said no as invalid input.
+func refused(err error) error {
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		return invalid(err.Error())
+	}
+	return err
+}
+
+const keyTagLen = 6
+
+// newKeyTag makes the random end of the key of a new part of a World.
+func newKeyTag() string {
+	return strings.ToLower(rand.Text()[:keyTagLen])
 }

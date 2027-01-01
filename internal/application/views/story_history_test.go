@@ -78,10 +78,10 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		Name:    w.Map.Name,
 		Regions: []world.Region{{ID: "r_cellar", Name: "Cellar", Rooms: []world.Room{{ID: "cellar", Name: "Cellar"}}}},
 	}
-	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(stored *world.World) error {
 		stored.WorldMeta = w.WorldMeta
 		return nil
-	}))
+	})))
 	storetest.WantOK(t, "seed deleted room messages", store.Update(ctx, id, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Back to roof.", State: deletedRoomState}},
@@ -93,7 +93,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		msgDeletedRoom, msgQuantFail = ids[0], ids[1]
 		return nil
 	}))
-	storetest.WantOK(t, "DeleteCharacter", store.DeleteCharacter(ctx, "tower", "ghost_char"))
+	storetest.WantOK(t, "DeleteCharacter", storetest.DeleteCharacter(ctx, store, "tower", "ghost_char"))
 
 	h, err := reader.StoryHistory(ctx, id, 1)
 	storetest.WantOK(t, "StoryHistory", err)

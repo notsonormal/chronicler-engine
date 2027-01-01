@@ -476,7 +476,9 @@ func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (W
 	}
 	panel := BuildWorldsPanel(details, personas, gamesPerWorld, requested)
 	if panel.Story != nil {
-		panel.Story.CanUndo = r.worlds.CanUndo(ident.WorldKey(panel.Story.WorldKey))
+		if panel.Story.CanUndo, err = r.worlds.CanUndo(ctx, ident.WorldKey(panel.Story.WorldKey)); err != nil {
+			return WorldsPanel{}, err
+		}
 	}
 	return panel, nil
 }
@@ -850,6 +852,8 @@ func groupPreview(entry preparedWorld, group WorldGroupKind) WorldsPreview {
 		total := len(entry.world.Triggers)
 		items := make([]TriggerListItem, total)
 		for i, tr := range entry.world.Triggers {
+			_, _, canUp := entry.world.TriggerNeighbour(tr.Key, world.MoveUp)
+			_, _, canDown := entry.world.TriggerNeighbour(tr.Key, world.MoveDown)
 			items[i] = TriggerListItem{
 				Number:      i + 1,
 				Key:         string(tr.Key),
@@ -857,8 +861,8 @@ func groupPreview(entry preparedWorld, group WorldGroupKind) WorldsPreview {
 				Selection:   (WorldsSelection{Kind: SelectTrigger, WorldKey: wk, TriggerKey: tr.Key}).Encode(),
 				Sentence:    buildTriggerSentence(entry, tr),
 				Flags:       triggerFlags(entry, tr),
-				CanMoveUp:   i > 0,
-				CanMoveDown: i+1 < total,
+				CanMoveUp:   canUp,
+				CanMoveDown: canDown,
 			}
 		}
 		return WorldsPreview{TriggersGroup: &TriggersGroupPreview{
