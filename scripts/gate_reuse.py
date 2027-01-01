@@ -33,25 +33,28 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAX_AGE_SECS = 7 * 24 * 3600
 
-NON_DOCS_NOT_READ = r"[.]agents/skills/|[^/]+\.md$|scripts/hooks/|scripts/gate_tree_pass\.py$"
-SHARED_NOT_READ = NON_DOCS_NOT_READ + r"|docs/"
-GO_TEST_STEPS_DO_NOT_READ = SHARED_NOT_READ + r"|tests/browser/"
+SHARED_NOT_READ = (
+    r"[.]agents/skills/|[^/]+\.md$|docs/|\.golangci\.yml$"
+    r"|scripts/(hooks/|changed\.py$|clean_images\.go$|gate_slot\.py$|gate_tree_pass\.py$"
+    r"|gen_diagrams\.py$|public_check\.py$|release\.py$|tla_verify\.py$|trim_go_cache\.py$)"
+)
+GO_TEST_STEPS_DO_NOT_READ = (
+    SHARED_NOT_READ + r"|tests/browser/|scripts/(browser_slot\.py|slot\.py|small_images\.go)$"
+)
 # Excluded even though scripts/gate.py runs the browser step, because the browser key hashes the command.
-OTHER_STEPS_ONLY = (
-    r"(\.golangci\.yml|scripts/(changed\.py|gate\.py"
-    r"|gate_slot\.py|gated_tests\.go|gen_diagrams\.py|public_check\.py|release\.py"
-    r"|tla_verify\.py|tlc_check\.py|trace_to_tla\.py))$"
+BROWSER_ONLY_NOT_READ = (
+    r"models/|internal/guardrails/|internal/testkit/|.*_test\.go$"
+    r"|scripts/(gate\.py|gated_tests\.go|tlc_check\.py|trace_to_tla\.py)$"
 )
 # internal/testkit/ is not in the engine that the browser tests start: the guardrail
 # TestTheImportsFollowTheLayers refuses it outside test files ("only a test file imports testkit"),
 # and it runs in every gate.
-# internal/guardrails runs uncached in scripts/gate.py so it always checks root *.md,
-# .agents/skills/, scripts/hooks/, scripts/gate_tree_pass.py, and tests/browser/. Non-guardrail
-# packages (render, server) read docs/, so docs/ is in the race key.
+# internal/guardrails runs uncached in scripts/gate.py so it always checks root *.md, docs/,
+# .agents/skills/, scripts/hooks/, scripts/gate_tree_pass.py, and tests/browser/.
 NOT_READ = {
-    "browser": SHARED_NOT_READ + r"|models/|internal/guardrails/|internal/testkit/|.*_test\.go$|" + OTHER_STEPS_ONLY,
-    "race": NON_DOCS_NOT_READ + r"|tests/browser/",
-    "rapid": GO_TEST_STEPS_DO_NOT_READ,
+    "browser": SHARED_NOT_READ + "|" + BROWSER_ONLY_NOT_READ,
+    "race": GO_TEST_STEPS_DO_NOT_READ + r"|scripts/(gated_tests\.go|tlc_check\.py|trace_to_tla\.py)$",
+    "rapid": GO_TEST_STEPS_DO_NOT_READ + r"|scripts/(tlc_check\.py|trace_to_tla\.py)$",
     "traces": GO_TEST_STEPS_DO_NOT_READ,
 }
 NOT_WALKED = {"tmp", "db", "tests/browser/node_modules", "tests/browser/test-results", "tests/browser/playwright-report"}

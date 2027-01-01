@@ -165,6 +165,18 @@ func (r Repo) RouteDocs() (map[string]string, error) {
 	return out, nil
 }
 
+func (r Repo) ServerRoutes() ([]string, error) {
+	files := make(map[string][]byte, len(routeSourcePaths))
+	for _, rel := range routeSourcePaths {
+		raw, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, err
+		}
+		files[rel] = raw
+	}
+	return ExtractRoutes(files)
+}
+
 func (r Repo) Exists(path string) bool {
 	_, err := os.Stat(filepath.Join(r.Root, filepath.FromSlash(path)))
 	return err == nil

@@ -103,7 +103,7 @@ func TestImportRules(t *testing.T) {
 		{"bootstrap tests can import bootstrap", "internal/bootstrap/a_test.go", []string{mod + "internal/bootstrap"}, false},
 		{"guardrails cannot import adapters", "internal/guardrails/a.go", []string{mod + "internal/adapters/http/render"}, true},
 		{"guardrails test cannot import adapters", "internal/guardrails/a_test.go", []string{mod + "internal/adapters/http/server"}, true},
-		{"the route test calls a guardrail", "internal/adapters/http/server/routes_guard_test.go", []string{mod + "internal/guardrails"}, false},
+		{"server test cannot import guardrails", "internal/adapters/http/server/routes_guard_test.go", []string{mod + "internal/guardrails"}, true},
 		{"production code cannot import guardrails", "internal/adapters/http/server/routes.go", []string{mod + "internal/guardrails"}, true},
 		{"another adapter test cannot import guardrails", "internal/adapters/llm/a_test.go", []string{mod + "internal/guardrails"}, true},
 		{"tlc cannot import guardrails", "internal/testkit/tlc/a_test.go", []string{mod + "internal/guardrails"}, true},

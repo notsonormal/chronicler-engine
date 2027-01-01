@@ -2,10 +2,14 @@ package guardrails
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"maps"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -242,4 +246,283 @@ func (r docRoute) matches(method string, parts []string) bool {
 		}
 	}
 	return len(parts) == len(r.parts)
+}
+
+var routeSourcePaths = []string{
+	"internal/adapters/http/server/static.go",
+	"internal/adapters/http/server/routes.go",
+	"internal/adapters/http/browserstorage/browserstorage.go",
+}
+
+func ExtractRoutes(files map[string][]byte) ([]string, error) {
+	fset := token.NewFileSet()
+	parse := func(rel string) (*ast.File, error) {
+		src, ok := files[rel]
+		if !ok {
+			return nil, fmt.Errorf("missing route source %s", rel)
+		}
+		return parser.ParseFile(fset, rel, src, 0)
+	}
+	staticFile, err := parse(routeSourcePaths[0])
+	if err != nil {
+		return nil, err
+	}
+	routesFile, err := parse(routeSourcePaths[1])
+	if err != nil {
+		return nil, err
+	}
+	browserFile, err := parse(routeSourcePaths[2])
+	if err != nil {
+		return nil, err
+	}
+
+	var out []string
+	staticRoutes, err := extractReturnedCompositeRoutes(staticFile, "assetServer", "routes", "RouteInfo", routeSourcePaths[0])
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, staticRoutes...)
+
+	serverRoutes, err := extractServerRouteTable(routesFile, routeSourcePaths[1])
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, serverRoutes...)
+
+	browserRoutes, err := extractReturnedCompositeRoutes(browserFile, "handler", "routeTable", "Route", routeSourcePaths[2])
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, browserRoutes...)
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no routes extracted")
+	}
+	return out, nil
+}
+
+func findMethodDecl(file *ast.File, recvType, name string) (*ast.FuncDecl, error) {
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != name || fn.Recv == nil || len(fn.Recv.List) != 1 {
+			continue
+		}
+		recv := fn.Recv.List[0].Type
+		if star, ok := recv.(*ast.StarExpr); ok {
+			recv = star.X
+		}
+		if id, ok := recv.(*ast.Ident); ok && id.Name == recvType {
+			return fn, nil
+		}
+	}
+	return nil, fmt.Errorf("method (*%s).%s not found", recvType, name)
+}
+
+func extractReturnedCompositeRoutes(file *ast.File, recvType, methodName, innerField, path string) ([]string, error) {
+	fn, err := findMethodDecl(file, recvType, methodName)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if fn.Body == nil || len(fn.Body.List) != 1 {
+		return nil, fmt.Errorf("%s: (*%s).%s must contain a single return statement", path, recvType, methodName)
+	}
+	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return nil, fmt.Errorf("%s: (*%s).%s must return a slice literal", path, recvType, methodName)
+	}
+	lit, ok := ret.Results[0].(*ast.CompositeLit)
+	if !ok {
+		return nil, fmt.Errorf("%s: (*%s).%s return value is not a composite literal", path, recvType, methodName)
+	}
+	var routes []string
+	for _, elt := range lit.Elts {
+		entry, ok := elt.(*ast.CompositeLit)
+		if !ok {
+			return nil, fmt.Errorf("%s: route entry is not a composite literal", path)
+		}
+		infoExpr, ok := keyedField(entry, innerField)
+		if !ok {
+			return nil, fmt.Errorf("%s: route entry missing %s field", path, innerField)
+		}
+		infoLit, ok := infoExpr.(*ast.CompositeLit)
+		if !ok {
+			return nil, fmt.Errorf("%s: %s field is not a composite literal", path, innerField)
+		}
+		methodExpr, ok := keyedField(infoLit, "Method")
+		if !ok {
+			return nil, fmt.Errorf("%s: %s missing Method field", path, innerField)
+		}
+		patternExpr, ok := keyedField(infoLit, "Pattern")
+		if !ok {
+			return nil, fmt.Errorf("%s: %s missing Pattern field", path, innerField)
+		}
+		method, err := routeMethodLit(methodExpr)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		pattern, err := routeStringLit(patternExpr)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		routes = append(routes, method+" "+pattern)
+	}
+	return routes, nil
+}
+
+func extractServerRouteTable(file *ast.File, path string) ([]string, error) {
+	fn, err := findMethodDecl(file, "server", "routeTable")
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if fn.Body == nil {
+		return nil, fmt.Errorf("%s: routeTable has no body", path)
+	}
+	helpers := map[string]bool{"gameRoute": true, "globalFunc": true, "dialogFunc": true}
+	var routes []string
+	sawStatic := false
+
+	var walkStmts func([]ast.Stmt) error
+	walkStmts = func(stmts []ast.Stmt) error {
+		for _, stmt := range stmts {
+			switch s := stmt.(type) {
+			case *ast.AssignStmt:
+				if len(s.Lhs) != 1 || len(s.Rhs) != 1 {
+					return fmt.Errorf("%s: unsupported assignment in routeTable", path)
+				}
+				lhs, ok := s.Lhs[0].(*ast.Ident)
+				if !ok {
+					return fmt.Errorf("%s: unsupported assignment target in routeTable", path)
+				}
+				if s.Tok == token.DEFINE && helpers[lhs.Name] {
+					if _, ok := s.Rhs[0].(*ast.FuncLit); ok {
+						continue
+					}
+					return fmt.Errorf("%s: helper %s is not a function literal", path, lhs.Name)
+				}
+				if lhs.Name != "routes" {
+					return fmt.Errorf("%s: unexpected variable %s in routeTable", path, lhs.Name)
+				}
+				call, ok := s.Rhs[0].(*ast.CallExpr)
+				if !ok {
+					return fmt.Errorf("%s: routes assignment is not append(...)", path)
+				}
+				fun, ok := call.Fun.(*ast.Ident)
+				if !ok || fun.Name != "append" || len(call.Args) < 2 {
+					return fmt.Errorf("%s: routes assignment is not append(...)", path)
+				}
+				if s.Tok == token.DEFINE && isStaticRoutesExpr(call.Args[1]) && call.Ellipsis.IsValid() && len(call.Args) == 2 {
+					sawStatic = true
+					continue
+				}
+				if s.Tok != token.ASSIGN || !isIdent(call.Args[0], "routes") {
+					return fmt.Errorf("%s: unsupported append target in routeTable", path)
+				}
+				for _, arg := range call.Args[1:] {
+					route, err := extractHelperRoute(arg, helpers)
+					if err != nil {
+						return fmt.Errorf("%s: %w", path, err)
+					}
+					routes = append(routes, route)
+				}
+			case *ast.IfStmt:
+				if s.Init != nil || s.Else != nil {
+					return fmt.Errorf("%s: unsupported if statement in routeTable", path)
+				}
+				if err := walkStmts(s.Body.List); err != nil {
+					return err
+				}
+			case *ast.ReturnStmt:
+				if len(s.Results) != 1 || !isIdent(s.Results[0], "routes") {
+					return fmt.Errorf("%s: unexpected return in routeTable", path)
+				}
+			default:
+				return fmt.Errorf("%s: unsupported statement %T in routeTable", path, stmt)
+			}
+		}
+		return nil
+	}
+
+	if err := walkStmts(fn.Body.List); err != nil {
+		return nil, err
+	}
+	if !sawStatic {
+		return nil, fmt.Errorf("%s: routeTable does not include s.assets.routes()", path)
+	}
+	return routes, nil
+}
+
+func extractHelperRoute(expr ast.Expr, helpers map[string]bool) (string, error) {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok {
+		return "", fmt.Errorf("route entry %T is not a helper call", expr)
+	}
+	id, ok := call.Fun.(*ast.Ident)
+	if !ok || !helpers[id.Name] || len(call.Args) < 2 {
+		return "", fmt.Errorf("unrecognized route helper call in routeTable")
+	}
+	method, err := routeMethodLit(call.Args[0])
+	if err != nil {
+		return "", err
+	}
+	pattern, err := routeStringLit(call.Args[1])
+	if err != nil {
+		return "", err
+	}
+	return method + " " + pattern, nil
+}
+
+func isStaticRoutesExpr(expr ast.Expr) bool {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok || len(call.Args) != 0 {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "routes" {
+		return false
+	}
+	inner, ok := sel.X.(*ast.SelectorExpr)
+	return ok && isIdent(inner.X, "s") && inner.Sel.Name == "assets"
+}
+
+func isIdent(expr ast.Expr, name string) bool {
+	id, ok := expr.(*ast.Ident)
+	return ok && id.Name == name
+}
+
+func keyedField(lit *ast.CompositeLit, name string) (ast.Expr, bool) {
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if ok && isIdent(kv.Key, name) {
+			return kv.Value, true
+		}
+	}
+	return nil, false
+}
+
+var httpMethods = map[string]string{
+	"MethodGet":    "GET",
+	"MethodHead":   "HEAD",
+	"MethodPost":   "POST",
+	"MethodPut":    "PUT",
+	"MethodPatch":  "PATCH",
+	"MethodDelete": "DELETE",
+}
+
+func routeMethodLit(expr ast.Expr) (string, error) {
+	if s, err := routeStringLit(expr); err == nil {
+		return s, nil
+	}
+	if sel, ok := expr.(*ast.SelectorExpr); ok && isIdent(sel.X, "http") {
+		if m, ok := httpMethods[sel.Sel.Name]; ok {
+			return m, nil
+		}
+	}
+	return "", fmt.Errorf("route method %T is not a string literal or http.Method* constant", expr)
+}
+
+func routeStringLit(expr ast.Expr) (string, error) {
+	lit, ok := expr.(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return "", fmt.Errorf("route field %T is not a string literal", expr)
+	}
+	return strconv.Unquote(lit.Value)
 }

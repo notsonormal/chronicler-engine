@@ -297,39 +297,70 @@ const reuseExclusionHarness = `import importlib.util, json, re, sys
 spec = importlib.util.spec_from_file_location("gate_reuse_under_test", sys.argv[1])
 reuse = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reuse)
-paths = [
-    "scripts/hooks/pre-push",
-    "scripts/gate_tree_pass.py",
-    "CODING_STANDARDS.md",
-    ".agents/skills/vision/SKILL.md",
-    "tests/browser/layout.spec.ts",
-    "docs/specs/screen.md",
-    "go.mod",
-]
-print(json.dumps({step: [bool(re.compile(reuse.NOT_READ[step]).match(path)) for path in paths]
+paths = json.loads(sys.argv[2])
+print(json.dumps({step: {path: bool(re.compile(reuse.NOT_READ[step]).match(path)) for path in paths}
                   for step in ("browser", "race", "rapid", "traces")}))
 `
 
 func TestEveryReuseKeyIgnoresTheHookAndTreePass(t *testing.T) {
 	t.Parallel()
 	repo, _ := repoFiles(t)
-	cmd := exec.Command("python3", "-c", reuseExclusionHarness, filepath.Join(repo.Root, "scripts", "gate_reuse.py"))
+	allSteps := map[string]bool{"browser": true, "race": true, "rapid": true, "traces": true}
+	none := map[string]bool{}
+	expectedIgnored := map[string]map[string]bool{
+		"scripts/hooks/pre-push":         allSteps,
+		"scripts/gate_tree_pass.py":      allSteps,
+		"CODING_STANDARDS.md":            allSteps,
+		".agents/skills/vision/SKILL.md": allSteps,
+		"docs/specs/screen.md":           allSteps,
+		".golangci.yml":                  allSteps,
+		"scripts/changed.py":             allSteps,
+		"scripts/clean_images.go":        allSteps,
+		"scripts/gate_slot.py":           allSteps,
+		"scripts/gen_diagrams.py":        allSteps,
+		"scripts/public_check.py":        allSteps,
+		"scripts/release.py":             allSteps,
+		"scripts/tla_verify.py":          allSteps,
+		"scripts/trim_go_cache.py":       allSteps,
+		"tests/browser/layout.spec.ts":   {"race": true, "rapid": true, "traces": true},
+		"scripts/browser_slot.py":        {"race": true, "rapid": true, "traces": true},
+		"scripts/slot.py":                {"race": true, "rapid": true, "traces": true},
+		"scripts/small_images.go":        {"race": true, "rapid": true, "traces": true},
+		"scripts/gated_tests.go":         {"browser": true, "race": true},
+		"scripts/tlc_check.py":           {"browser": true, "race": true, "rapid": true},
+		"scripts/trace_to_tla.py":        {"browser": true, "race": true, "rapid": true},
+		"scripts/gate.py":                {"browser": true},
+		"scripts/gate_reuse.py":          none,
+		"scripts/lib.py":                 none,
+		"go.mod":                         none,
+	}
+	var paths []string
+	for p := range expectedIgnored {
+		paths = append(paths, p)
+	}
+	slices.Sort(paths)
+	pathsJSON, err := json.Marshal(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("python3", "-c", reuseExclusionHarness, filepath.Join(repo.Root, "scripts", "gate_reuse.py"), string(pathsJSON))
 	cmd.Dir = repo.Root
 	cmd.Env = cleanEnv(os.Environ())
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("load gate_reuse: %v\n%s", err, out)
 	}
-	var matches map[string][]bool
+	var matches map[string]map[string]bool
 	if err := json.Unmarshal(out, &matches); err != nil {
 		t.Fatalf("reuse exclusions %q: %v", out, err)
 	}
-	for _, step := range []string{"browser", "race", "rapid", "traces"} {
-		got := matches[step]
-		wantBrowserIgnored := step != "browser"
-		wantDocsIgnored := step != "race"
-		if len(got) != 7 || !got[0] || !got[1] || !got[2] || !got[3] || got[4] != wantBrowserIgnored || got[5] != wantDocsIgnored || got[6] {
-			t.Fatalf("%s exclusions for hooks, tree pass, root markdown, skills, browser tests, docs, and go.mod: %v", step, got)
+	for _, path := range paths {
+		for _, step := range []string{"browser", "race", "rapid", "traces"} {
+			got := matches[step][path]
+			want := expectedIgnored[path][step]
+			if got != want {
+				t.Errorf("%s exclusion for %s = %v, want %v", step, path, got, want)
+			}
 		}
 	}
 }
@@ -557,6 +588,7 @@ func TestGateRaceReuseSkipsOnlyWhenInputsMatch(t *testing.T) {
 	writeCheckoutFile(t, repoDir, "go.mod", "module example.com/reuse\n\ngo 1.27.5\n")
 	writeCheckoutFile(t, repoDir, "CODING_STANDARDS.md", "# Rules\nkeep clean\n")
 	writeCheckoutFile(t, repoDir, "docs/specs/screen.md", "# Screen\n")
+	writeCheckoutFile(t, repoDir, "scripts/public_check.py", "#!/usr/bin/env python3\n")
 	writeCheckoutFile(t, repoDir, "data/input.txt", "OK\n")
 	writeCheckoutFile(t, repoDir, "internal/guardrails/guard_test.go", `package guardrails_test
 
@@ -634,7 +666,7 @@ func TestApp(t *testing.T) {
 		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
 		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nkeep clean\nupdated\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
 		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nFORBIDDEN\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nkeep clean\nupdated\n", "docs/specs/screen.md": "# Screen\nupdated\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nkeep clean\nupdated\n", "docs/specs/screen.md": "# Screen\nupdated\n", "scripts/public_check.py": "#!/usr/bin/env python3\n# updated\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
 		{Writes: map[string]string{"data/input.txt": "OK2\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
 		{Writes: map[string]string{"internal/app/app.go": "package app\n\nfunc Value() string { return \"v2\" }\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
 		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog(), "CHRONICLER_GATE_REUSE": "0"}},
@@ -685,12 +717,12 @@ func TestApp(t *testing.T) {
 		t.Fatalf("guardrails did not run on broken doc: %q", resBrokenDoc.Log)
 	}
 
-	if resDocs.Code != 0 || resDocs.Key == res1.Key || !resDocs.PassExists {
-		t.Fatalf("docs/ edit should change key and run race: %+v (prev %s)", resDocs, res1.Key)
+	if resDocs.Code != 0 || resDocs.Key != res1.Key || !resDocs.PassExists {
+		t.Fatalf("docs/ and public_check.py edit should keep key and skip race: %+v (prev %s)", resDocs, res1.Key)
 	}
-	assertGoTestCmds(t, resDocs.Cmds, true)
-	if !strings.Contains(resDocs.Log, "app:ok\n") {
-		t.Fatalf("docs/ edit did not run race tests: %q", resDocs.Log)
+	assertGoTestCmds(t, resDocs.Cmds, false)
+	if !strings.Contains(resDocs.Log, "guardrails\n") || strings.Contains(resDocs.Log, "app:") {
+		t.Fatalf("docs/ and public_check.py edit log = %q, want guardrails only", resDocs.Log)
 	}
 
 	if resData.Code != 0 || resData.Key == resDocs.Key || !resData.PassExists {
@@ -734,5 +766,114 @@ func TestApp(t *testing.T) {
 	assertGoTestCmds(t, resFail.Cmds, true)
 	if resFail.PassExists {
 		t.Fatalf("failing race run stored a pass for %s", resFail.Key)
+	}
+}
+
+const stepReuseKeyHarness = `import importlib.util, json, os, sys
+
+root, steps_json = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location("gate_reuse_under_test", os.path.join(root, "scripts", "gate_reuse.py"))
+reuse = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(reuse)
+
+reuse.system = lambda: {"stub": True}
+reuse.go_toolchains = lambda: [{"GOVERSION": "stub"}]
+reuse.java_inputs = lambda: {"java": "stub", "tlc": "stub"}
+
+steps = json.loads(steps_json)
+out = []
+for entry in steps:
+    for rel, text in entry.get("writes", {}).items():
+        path = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as wf:
+            wf.write(text)
+    out.append({step: reuse.key_of(step, [step]) for step in ("race", "rapid", "traces")})
+print(json.dumps(out))
+`
+
+func TestStepReuseKeysIgnoreDocsAndUnreadScripts(t *testing.T) {
+	t.Parallel()
+	source, _ := repoFiles(t)
+	repoDir := t.TempDir()
+
+	for _, rel := range []string{
+		"scripts/gate.py",
+		"scripts/gate_reuse.py",
+		"scripts/lib.py",
+		"scripts/gated_tests.go",
+		"scripts/tlc_check.py",
+		"scripts/trace_to_tla.py",
+		"scripts/public_check.py",
+	} {
+		raw, err := os.ReadFile(filepath.Join(source.Root, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeCheckoutFile(t, repoDir, rel, string(raw))
+	}
+	writeCheckoutFile(t, repoDir, "go.mod", "module example.com/reuse\n\ngo 1.27.5\n")
+	writeCheckoutFile(t, repoDir, "docs/specs/screen.md", "# Screen\n")
+	writeCheckoutFile(t, repoDir, "data/input.txt", "ok\n")
+	writeCheckoutFile(t, repoDir, "internal/app/app.go", "package app\n\nfunc V() int { return 1 }\n")
+
+	mutations := []map[string]map[string]string{
+		{},
+		{"writes": {"scripts/public_check.py": "#!/usr/bin/env python3\n# v2\n", "docs/specs/screen.md": "# Screen\nv2\n"}},
+		{"writes": {"scripts/gated_tests.go": "// v2\npackage main\n"}},
+		{"writes": {"scripts/tlc_check.py": "#!/usr/bin/env python3\n# v2\n"}},
+		{"writes": {"scripts/gate.py": "#!/usr/bin/env python3\n# v2\n"}},
+		{"writes": {"internal/app/app.go": "package app\n\nfunc V() int { return 2 }\n"}},
+		{"writes": {"data/input.txt": "ok2\n"}},
+	}
+	mutationsJSON, err := json.Marshal(mutations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("python3", "-c", stepReuseKeyHarness, repoDir, string(mutationsJSON))
+	cmd.Dir = repoDir
+	cmd.Env = cleanEnv(os.Environ())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("run stepReuseKeyHarness: %v\n%s", err, out)
+	}
+	var keys []map[string]string
+	if err := json.Unmarshal(out, &keys); err != nil {
+		t.Fatalf("decode keys %q: %v", out, err)
+	}
+	base, afterDocsAndPublic, afterGatedTests, afterTLCCheck, afterGatePy, afterGo, afterData :=
+		keys[0], keys[1], keys[2], keys[3], keys[4], keys[5], keys[6]
+
+	for _, step := range []string{"race", "rapid", "traces"} {
+		if afterDocsAndPublic[step] != base[step] {
+			t.Errorf("%s key changed after editing public_check.py and docs/specs/screen.md", step)
+		}
+	}
+	if afterGatedTests["race"] != afterDocsAndPublic["race"] {
+		t.Errorf("race key changed after editing scripts/gated_tests.go")
+	}
+	for _, step := range []string{"rapid", "traces"} {
+		if afterGatedTests[step] == afterDocsAndPublic[step] {
+			t.Errorf("%s key did not change after editing scripts/gated_tests.go", step)
+		}
+	}
+	for _, step := range []string{"race", "rapid"} {
+		if afterTLCCheck[step] != afterGatedTests[step] {
+			t.Errorf("%s key changed after editing scripts/tlc_check.py", step)
+		}
+	}
+	if afterTLCCheck["traces"] == afterGatedTests["traces"] {
+		t.Errorf("traces key did not change after editing scripts/tlc_check.py")
+	}
+	for _, step := range []string{"race", "rapid", "traces"} {
+		if afterGatePy[step] == afterTLCCheck[step] {
+			t.Errorf("%s key did not change after editing scripts/gate.py", step)
+		}
+		if afterGo[step] == afterGatePy[step] {
+			t.Errorf("%s key did not change after editing a Go file", step)
+		}
+		if afterData[step] == afterGo[step] {
+			t.Errorf("%s key did not change after editing data/", step)
+		}
 	}
 }
