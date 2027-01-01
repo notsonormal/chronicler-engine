@@ -74,6 +74,8 @@ type tryBody struct {
 	Played, Fresh            bool
 	Reason, Opening, Stopped string
 	Full, AllEnded           bool
+	// FromObjective is a run that starts at an Objective, which knows nothing of what came before.
+	FromObjective bool
 	Starts                   []tryChoiceGroup
 	Started                  []link
 	Turns                    []tryTurn
@@ -131,6 +133,7 @@ func newTryBody(v worldeditor.TryPage) tryBody {
 		Key: string(v.Key), URL: "/worlds/" + url.PathEscape(string(v.Key)) + "/try", Way: string(way),
 		Played: len(v.Way.Steps) > 0,
 		Reason: v.Reason, Opening: v.Opening, Stopped: v.Stopped, Full: v.Full, AllEnded: v.Now.AllEnded,
+		FromObjective: v.Way.Objective != "",
 		Starts: tryStarts(v), Started: parts(v.Started), Later: v.Now.Later,
 	}
 	for _, t := range v.Turns {

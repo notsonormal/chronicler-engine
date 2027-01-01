@@ -33,3 +33,10 @@ Given a run of more Narrations than one run takes
 Then the screen asks for a new start
 And a row of Narrations without anything from the World is pointed out
 ```
+
+#### Scenario 4: A start at an Objective says what it cannot know
+
+```gherkin
+Given the screen "Try it" with a start at an Objective
+Then the screen says that it cannot know whom the player has met or what earlier Events loaded
+```

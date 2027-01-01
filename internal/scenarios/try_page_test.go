@@ -58,3 +58,14 @@ func TestTryItStopsAtAStepThatTheWorldNoLongerAllowsAndAtTheLimit(t *testing.T) 
 		t.Error("a full run still takes a step")
 	}
 }
+
+// [docs/specs/try_it.md] SCENARIO: 4
+func TestTryItFromAnObjectiveSaysWhatItCannotKnow(t *testing.T) {
+	t.Parallel()
+	a := appWithMap(t)
+	const unknown = "cannot know whom the player has met"
+	if strings.Contains(getHTML(t, a, worldScreenURI("world/keep/try")), unknown) {
+		t.Error("a run from a starting scenario says what only a start at an Objective cannot know")
+	}
+	contains(t, getHTML(t, a, worldScreenURI("world/keep/try/objective/arrive")), unknown)
+}
