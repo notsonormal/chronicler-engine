@@ -119,10 +119,13 @@ func undoRandomEdits(rt *rapid.T, design storetest.Design, shipped ports.Shipped
 	for n := range steps {
 		assertSameOutcome(rt, fmt.Sprintf("edit %d (%+v)", n, steps[n]), errs[0][n], errs[1][n])
 	}
-	end := stores[0].contents(rt, key)
-	stores[1].want(rt, "after the edits", key, end)
+	ends := []world.Contents{stores[0].contents(rt, key), stores[1].contents(rt, key)}
+	if got, want := withoutTags(ends[1]), withoutTags(ends[0]); !reflect.DeepEqual(got, want) {
+		rt.Fatalf("after the edits, memory differs from sqlite:\n got %+v\nwant %+v", got, want)
+	}
 
-	for _, s := range stores {
+	for i, s := range stores {
+		end := ends[i]
 		worlds := func() *catalogue.Worlds { return catalogue.NewWorlds(s.store) }
 		takeAll := func(move func(context.Context, ident.WorldKey) (world.Contents, world.Contents, error)) {
 			for {
@@ -143,6 +146,25 @@ func undoRandomEdits(rt *rapid.T, design storetest.Design, shipped ports.Shipped
 		s.open(rt)
 		s.want(rt, "after every Redo and a new start", key, end)
 	}
+}
+
+// withoutTags gives the contents with the random end cut from the key of each new card, which
+// differs from store to store.
+func withoutTags(c world.Contents) world.Contents {
+	c.Characters = untagged(c.Characters)
+	c.Personas = untagged(c.Personas)
+	return c
+}
+
+func untagged[K ~string](cards map[K]world.CardSheet) map[K]world.CardSheet {
+	out := make(map[K]world.CardSheet, len(cards))
+	for key, card := range cards {
+		if strings.HasPrefix(string(key), "made") {
+			key = key[:strings.LastIndex(string(key), "_")]
+		}
+		out[key] = card
+	}
+	return out
 }
 
 // randomEdit is one edit that a page can ask for. A store may refuse it: the key of a deleted
