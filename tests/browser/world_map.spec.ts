@@ -23,6 +23,11 @@ test("a person adds a Room beside another one on the Map, renames it, and delete
   await expect(drawerName(page)).toHaveValue("Front Gates");
   await expect(box(page, "Front Gates")).toBeFocused();
 
+  // A starting scenario starts here, so the delete is refused, and the notice names the Room.
+  await acceptDialogs(page, { once: true });
+  await page.locator('.map-drawer [id^="world-room-delete"]').click();
+  await expect(page.getByText("Delete of “Front Gates”")).toBeVisible();
+
   await page.getByRole("button", { name: "Add a Room south of Front Gates" }).click();
   const dialog = page.locator("#edit-dialog");
   await dialog.locator('input[name="name"]').fill("Gate House");
@@ -50,4 +55,10 @@ test("the Map shows what the player sees at a moment @chromium", async ({ page, 
   expect(await boxes(page).count()).toBeLessThan(count);
   await show.selectOption({ label: "Every Room" });
   await expect(boxes(page)).toHaveCount(count);
+
+  // On a phone, a picture of a few Rooms fits the screen: the margins of the + signs count.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await show.selectOption({ label: "At “The small window”" });
+  await expect(page.locator(".map-legend")).toContainText("the player knows");
+  await expect.poll(() => page.locator("#world-map-picture").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });

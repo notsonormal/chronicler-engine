@@ -10,6 +10,8 @@ Endpoint: browser DOM.
 Given the Map of Redmist Estate
 When the client presses Enter on the box of "Front Gates"
 Then the fields of the Room stand beside the Map, and the box has the focus
+When the client deletes this Room, where a starting scenario starts, and answers yes
+Then a notice names "Front Gates" and says why it was not deleted
 When the client presses a plus sign of the box and creates "Gate House"
 Then "Gate House" is on the Map, selected, with its fields beside it
 When the client types a new name and leaves the field
@@ -26,4 +28,6 @@ When the client chooses a moment of the story
 Then the picture has fewer Rooms, and says that it is what the player sees
 When the client chooses "Every Room"
 Then every Room is on the picture again
+When the window is as narrow as a phone and the client chooses a moment with a few Rooms
+Then the picture fits the window
 ```

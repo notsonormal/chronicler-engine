@@ -47,6 +47,11 @@
     font: inherit;
 }
 
+.map-add {
+    display: inline-flex;
+    gap: 12px;
+}
+
 .map-bar button {
     min-height: 30px;
 }

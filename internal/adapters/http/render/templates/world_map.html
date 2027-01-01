@@ -6,8 +6,8 @@
 <div class="map-bar">
 {{if .Moments}}<label>Show <select data-world-jump data-screen-filter>{{template "world-options" .Moments}}</select></label>{{end}}
 {{if .Rooms}}<label>Room <select data-world-jump data-screen-filter><option value="" disabled selected>Find a Room…</option>{{template "world-options" .Rooms}}</select></label>{{end}}
-{{if .NewRoomURL}}<button type="button" class="btn-cyan" id="world-map-new-room" hx-get="{{.NewRoomURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">+ Room</button>{{end}}
-<button type="button" class="btn-cyan" id="world-map-new-region" hx-get="{{.NewRegionURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">+ Region</button>
+<span class="map-add">{{if .NewRoomURL}}<button type="button" class="btn-cyan" id="world-map-new-room" hx-get="{{.NewRoomURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">+ Room</button>{{end}}
+<button type="button" class="btn-cyan" id="world-map-new-region" hx-get="{{.NewRegionURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">+ Region</button></span>
 </div>
 <div class="map-picture" id="world-map-picture" tabindex="0" role="group" aria-label="Map">
 {{with .Player}}<section class="map-area">

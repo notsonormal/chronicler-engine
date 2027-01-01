@@ -135,7 +135,7 @@ function fireSaveEvent(name, detail) {
 // What the notice calls a save whose form the person has left.
 function nameOfSave(element) {
   const screen = element.closest(".world-screen");
-  const part = screen.querySelector(".frame-page h2")?.textContent
+  const part = screen.querySelector(".frame-page h2, .map-drawer h2")?.textContent
     || screen.querySelector('.lines-drawer input[name="name"]')?.value
     || screen.querySelector(".frame-title")?.textContent
     || screen.querySelector("h2")?.textContent;

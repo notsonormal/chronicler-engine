@@ -6,14 +6,17 @@
   const LARGEST_SCALE = 1.25;
   // So tall that the rows of a drawing get their full air: the picture scrolls instead.
   const ANY_HEIGHT = 100000;
+  const PHONE_QUERY = "(max-width: 768px)";
 
   function drawArea(root) {
     const map = draw.readMap(root);
     if (!map.rooms.length) return;
-    const available = root.parentElement.clientWidth;
-    if (!available) return;
-    const font = getComputedStyle(root).fontFamily;
-    const plan = draw.layoutMap(map, available, ANY_HEIGHT, false, font);
+    const style = getComputedStyle(root);
+    // The drawing has margins for the plus signs, and they are no room for it.
+    const available = root.parentElement.clientWidth - parseFloat(style.marginLeft) - parseFloat(style.marginRight);
+    if (available <= 0) return;
+    const narrow = window.matchMedia(PHONE_QUERY).matches;
+    const plan = draw.layoutMap(map, available, ANY_HEIGHT, narrow, style.fontFamily);
     const width = plan.x.total + draw.EDGE * 2;
     const height = plan.y.total + draw.EDGE * 2;
     const scale = Math.max(1, Math.min(LARGEST_SCALE, available / width));
