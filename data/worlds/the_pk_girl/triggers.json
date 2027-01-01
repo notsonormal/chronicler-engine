@@ -334,7 +334,7 @@
         "key": "laurie_behind_the_forcefield",
         "narration": {
             "name": "Behind the Forcefield",
-            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused, and flirts with him in front of Laurie: \"My, but you are taking your time about rescuing this jittery woman.\" She tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. If the forcefield is already down, she comes out to him, and only Katryn's line about the jittery woman is left of the steps. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused, and flirts with him in front of Laurie: \"My, but you are taking your time about rescuing this jittery woman.\" She tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "detainment",
@@ -357,11 +357,19 @@
         "key": "chadwick_attacks",
         "narration": {
             "name": "Chadwick Attacks",
-            "narration_prompt": "Chadwick is in the control room, between {{user}} and the switchboard. He says little. He glares at {{user}}, and a blinding pain shoots through his skull.\n\nStop there, while Chadwick still attacks. {{user}} is in pain, but he can still act. Katryn is close by, and has not stepped in yet. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Chadwick is in the control room, between {{user}} and the switchboard. He says little: Octal has been told, and is on his way. If his glare has not hit {{user}} yet, it does now, and a blinding pain shoots through his skull. If it has, do not describe the pain again: Chadwick comes closer, and something in the room flies at {{user}}.\n\nStop there, while Chadwick still attacks. {{user}} is in pain, but he can still act. Katryn is close by, and has not stepped in yet. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "control_room",
-        "objective": "the_switch"
+        "loads": {
+            "characters": [
+                "katryn"
+            ],
+            "lore": [
+                "chadwick",
+                "the_control_room"
+            ]
+        }
     },
     {
         "key": "flip_the_switch",

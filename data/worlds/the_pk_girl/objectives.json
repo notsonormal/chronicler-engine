@@ -255,7 +255,7 @@
         "key": "the_sunset",
         "name": "The sunset",
         "direction": "Octal is beaten, and the danger is over. The low sun stains the valley crimson. Laurie is worn out and free, and wants to go home to her sister. Cassie and Monika wait at Monika's house. What {{user}} and Laurie are to each other is what the story has shown so far, and no more. If Octal is alive, Katryn locks him up. She looks after Dustin, who is hurt and lives. Nothing keeps {{user}} and Laurie at the silo.",
-        "done_when": "{{user}} has left the silo.",
+        "done_when": "Octal is beaten, and {{user}} has ridden away from the base.",
         "needs": [
             "the_roof"
         ],
