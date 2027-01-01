@@ -20,40 +20,31 @@ func NewObjectives(worlds *Worlds) *Objectives {
 	return &Objectives{worlds: worlds}
 }
 
-func (s *Objectives) Add(ctx context.Context, worldKey ident.WorldKey, name string, spot world.ObjectiveSpot) (ident.ObjectiveKey, world.StoryChanges, error) {
+func (s *Objectives) Add(ctx context.Context, worldKey ident.WorldKey, name string, spot world.ObjectiveSpot) (ident.ObjectiveKey, world.AlsoChanged, error) {
 	tag := newKeyTag()
 	var key ident.ObjectiveKey
-	changes, err := s.edit(ctx, worldKey, func(w *world.World) (changes world.StoryChanges, err error) {
+	changes, err := s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (changes world.AlsoChanged, err error) {
 		key, changes, err = w.AddObjective(name, tag, spot)
 		return changes, err
 	})
 	return key, changes, err
 }
 
-func (s *Objectives) Update(ctx context.Context, worldKey ident.WorldKey, key ident.ObjectiveKey, edit world.ObjectiveEdit) (world.StoryChanges, error) {
-	return s.edit(ctx, worldKey, func(w *world.World) (world.StoryChanges, error) { return w.EditObjective(key, edit) })
+func (s *Objectives) Update(ctx context.Context, worldKey ident.WorldKey, key ident.ObjectiveKey, edit world.ObjectiveEdit) (world.AlsoChanged, error) {
+	return s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (world.AlsoChanged, error) { return w.EditObjective(key, edit) })
 }
 
-func (s *Objectives) Delete(ctx context.Context, worldKey ident.WorldKey, key ident.ObjectiveKey) (world.StoryChanges, error) {
-	return s.edit(ctx, worldKey, func(w *world.World) (world.StoryChanges, error) { return w.DeleteObjective(key) })
-}
-
-func (s *Objectives) edit(ctx context.Context, worldKey ident.WorldKey, change func(*world.World) (world.StoryChanges, error)) (world.StoryChanges, error) {
-	var changes world.StoryChanges
-	err := s.worlds.edit(ctx, worldKey, func(w *world.World) error {
-		var err error
-		changes, err = change(w)
-		return refused(err)
-	})
-	if err != nil {
-		return world.StoryChanges{}, err
-	}
-	return changes, nil
+func (s *Objectives) Delete(ctx context.Context, worldKey ident.WorldKey, key ident.ObjectiveKey) (world.AlsoChanged, error) {
+	return s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (world.AlsoChanged, error) { return w.DeleteObjective(key) })
 }
 
 // refused marks a rule of the World that said no as invalid input.
 func refused(err error) error {
-	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+	var card *world.CardPrepareError
+	switch {
+	case errors.As(err, &card):
+		return mapPrepareError(err)
+	case err != nil && !errors.Is(err, errtext.ErrNotFound):
 		return invalid(err.Error())
 	}
 	return err

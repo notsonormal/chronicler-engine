@@ -240,7 +240,7 @@ func TestCreatingACharacterRefusesBlankNamesBadDuplicateAndDeletedSeedKeysAndDup
 			makeChar(w.Key, "removed_seed", "Removed Seed"),
 		}
 	})
-	if err := a.Characters.Delete(context.Background(), "test", "removed_seed"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "test", "removed_seed"); err != nil {
 		t.Fatalf("delete removed_seed: %v", err)
 	}
 
@@ -545,7 +545,7 @@ func TestEditingOrDeletingADeletedCharacterOrMissingWorldAnswers404(t *testing.T
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Characters = []world.Character{makeChar(w.Key, "gabriella", "Gabriella")}
 	})
-	if err := a.Characters.Delete(context.Background(), "redmist_estate", "gabriella"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "redmist_estate", "gabriella"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -773,7 +773,7 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Characters = []world.Character{makeChar(w.Key, "shipped_tomb", "Shipped Tomb")}
 	})
-	if err := a.Characters.Delete(context.Background(), w.Key, "shipped_tomb"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), w.Key, "shipped_tomb"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1090,7 +1090,7 @@ func TestCopyingACharacterToOtherWorldsKeepsOrSuffixesKeyAndLeavesRunningGameUnc
 		}
 		s.Personas = []world.Persona{seedGuestPersona("source_keep")}
 	}))
-	if err := a.Characters.Delete(context.Background(), "tombstone_world", "gabriella"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "tombstone_world", "gabriella"); err != nil {
 		t.Fatal(err)
 	}
 	rowsBefore := a.Rows()
@@ -1173,7 +1173,7 @@ func TestCharacterCopyRefusesSelfWorldClashesInvalidSourceAndMissingRecords(t *t
 		}
 		s.Personas = nil
 	}))
-	if err := a.Characters.Delete(context.Background(), "source_world", "gone_char"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "source_world", "gone_char"); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Worlds.Delete(context.Background(), "gone_world"); err != nil {
@@ -1374,5 +1374,62 @@ func deleteWorlds(t *testing.T, a *harness.App, keys ...ident.WorldKey) {
 	t.Helper()
 	for _, key := range keys {
 		storetest.WantOK(t, "DeleteWorld", a.Store.DeleteWorld(context.Background(), key))
+	}
+}
+
+// [docs/specs/characters.md] SCENARIO: 21
+func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) {
+	t.Parallel()
+	w := redmistWorld()
+	w.Scenarios[0].Characters = []ident.CharacterID{"gabriella", "carla"}
+	w.Lorebook.CharacterModes = []world.CharacterLoadRule{{CharacterID: "gabriella", Mode: world.LoadKeyed}}
+	w.Triggers = []world.Trigger{
+		{
+			Key:       "gabriella_intro",
+			Narration: &world.TriggerNarration{Name: "Gabriella Introduction", Direction: "She enters."},
+			Loads:     world.TriggerLoads{Characters: []ident.CharacterID{"gabriella", "carla"}},
+		},
+		{Key: "quiet_arrival", Loads: world.TriggerLoads{Characters: []ident.CharacterID{"gabriella"}}},
+	}
+	// A starting scenario without her, which only counts the deleted Trigger as fired.
+	other := w.Scenarios[0]
+	other.ID, other.Name, other.Characters = "other", "Other start", nil
+	other.FiredTriggers = []ident.TriggerKey{"quiet_arrival"}
+	w.Scenarios = append(w.Scenarios, other)
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Characters = []world.Character{makeChar(w.Key, "gabriella", "Gabriella"), makeChar(w.Key, "carla", "Carla")}
+	})
+
+	dialog := a.Get("/fragment/worlds/redmist_estate/characters/gabriella/delete")
+	if dialog.Code != http.StatusOK {
+		t.Fatalf("GET delete = %d %q", dialog.Code, dialog.Body)
+	}
+	for _, want := range []string{
+		`Gabriella is taken out of these starting scenarios: <strong>Test Intro</strong>.`,
+		`The loading mode and key words of Gabriella are deleted from the Lorebook.`,
+		`no longer bring Gabriella in: <strong>Gabriella Introduction</strong>.`,
+		`are deleted, because they only brought Gabriella in: <strong>Quiet arrival</strong>.`,
+	} {
+		if !strings.Contains(dialog.Body.String(), want) {
+			t.Errorf("the confirmation misses %q\n%s", want, dialog.Body)
+		}
+	}
+
+	rec := a.Post("/worlds/redmist_estate/characters/gabriella/delete", url.Values{"name": {"Gabriella"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST delete = %d %q", rec.Code, rec.Body)
+	}
+	stored := storedWorld(t, a, "redmist_estate")
+	if got := stored.Scenarios[0].Characters; !reflect.DeepEqual(got, []ident.CharacterID{"carla"}) {
+		t.Errorf("starting Characters = %v", got)
+	}
+	if got := stored.Scenarios[1].FiredTriggers; len(got) != 0 {
+		t.Errorf("fired = %v", got)
+	}
+	if got := stored.Lorebook.CharacterModes; len(got) != 0 {
+		t.Errorf("Lorebook rules = %+v", got)
+	}
+	if len(stored.Triggers) != 1 || !reflect.DeepEqual(stored.Triggers[0].Loads.Characters, []ident.CharacterID{"carla"}) {
+		t.Errorf("Triggers = %+v", stored.Triggers)
 	}
 }

@@ -3,6 +3,8 @@ package roommap
 import (
 	"maps"
 	"slices"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 // link says that a Room lies at a side of another. A side that is not a compass side or a
@@ -12,7 +14,7 @@ type link struct {
 	side     string
 }
 
-var compass = map[string]point{"north": {0, -1}, "south": {0, 1}, "east": {1, 0}, "west": {-1, 0}}
+var compass = map[string]point{world.North: {0, -1}, world.South: {0, 1}, world.East: {1, 0}, world.West: {-1, 0}}
 
 // stairs have a wanted side on a flat map, not a fixed one.
 var stairs = map[string]point{"up": {0, -1}, "down": {0, 1}}

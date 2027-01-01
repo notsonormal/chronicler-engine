@@ -573,7 +573,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 			case "delete_char":
 				wk := m.pickWorldKey(rt)
 				cid := m.pickCharID(rt)
-				err := charsSvc.Delete(ctx, wk, cid)
+				_, err := charsSvc.Delete(ctx, wk, cid)
 				ck := charRefKey{wk, cid}
 				_, worldExists := m.worlds[wk]
 				_, charExists := m.chars[ck]
@@ -902,7 +902,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				if wExists && len(w.Triggers) > 0 && rapid.Bool().Draw(rt, "pickDelTrig") {
 					tk = w.Triggers[rapid.IntRange(0, len(w.Triggers)-1).Draw(rt, "delTrigIdx")].Key
 				}
-				err := triggersSvc.Delete(ctx, wk, tk)
+				_, err := triggersSvc.Delete(ctx, wk, tk)
 				if !wExists {
 					if !errors.Is(err, errtext.ErrNotFound) {
 						rt.Fatalf("delete trigger missing world err = %v", err)
