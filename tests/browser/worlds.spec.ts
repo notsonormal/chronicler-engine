@@ -594,6 +594,14 @@ test("an older version is read, restored, and the restore undone", needsRealClic
   await page.locator("#edit-dialog .world-versions a").last().click();
   await expect(page.locator("#edit-dialog")).toBeHidden();
   await expect(page.locator(".world-version")).toContainText("This is not the current World.");
+  // The time reads in the time zone of the person, not in the UTC of the server.
+  const time = page.locator(".world-version time");
+  const local = await time.evaluate((el) => {
+    const at = new Date(el.getAttribute("datetime")!);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+  });
+  await expect(time).toHaveText(local);
   await expect(page.locator(".world-column")).not.toContainText("First change");
   await page.locator("#world-spoilers").click();
   await expect(page.locator("#world-spoilers")).toHaveText("Hide spoilers");

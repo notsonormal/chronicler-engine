@@ -86,12 +86,13 @@
 <div class="editor-form-container world-form-container" data-dialog-form>
 <h2 id="edit-dialog-title">Versions</h2>
 {{if .}}<ul class="world-versions">
-{{range .}}<li>{{if .Href}}<a href="{{.Href}}" data-close-dialog>Version {{.Number}}</a>{{else}}<span>Version {{.Number}}, the current World</span>{{end}} <span class="world-row-note">{{.At}}</span></li>{{end}}
+{{range .}}<li>{{if .Href}}<a href="{{.Href}}" data-close-dialog>Version {{.Number}}</a>{{else}}<span>Version {{.Number}}, the current World</span>{{end}} <span class="world-row-note">{{template "world-time" .At}}</span></li>{{end}}
 </ul>
 {{else}}<p class="muted">This World has not been edited yet, so it has no earlier versions.</p>{{end}}
 <div class="form-actions"><button type="button" class="btn-cyan" data-close-dialog>Close</button></div>
 </div>
 {{end}}
+{{define "world-time"}}<time datetime="{{.Machine}}" data-local-time>{{.Text}}</time>{{end}}
 {{define "world-crumbs"}}<nav class="world-crumbs" aria-label="Breadcrumb"><a href="{{.ListHref}}">Worlds</a><span aria-hidden="true">›</span>{{if .PageHref}}<a href="{{.PageHref}}">{{.Name}}</a>{{else}}<span aria-current="page">{{.Name}}</span>{{end}}</nav>{{end}}
 {{define "world-person"}}<article class="world-person">
 {{template "worlds-thumb" .Thumb}}
@@ -112,7 +113,7 @@
 <div class="world-column">
 {{template "world-crumbs" .Crumbs}}
 {{with .Version}}<div class="world-version" role="note">
-<p><strong>Version {{.Number}}</strong> of {{.At}}. This is not the current World.</p>
+<p><strong>Version {{.Number}}</strong> of {{template "world-time" .At}}. This is not the current World.</p>
 <div class="world-actions">
 <button type="button" class="btn-primary" id="world-version-restore" hx-post="{{.RestoreURL}}" hx-confirm="Restore version {{.Number}}? Running Games get it at once." hx-swap="none" data-world-open>Restore this version</button>
 <a class="btn-cyan" href="{{.BackHref}}">Back to the editor</a>
@@ -212,6 +213,7 @@
 <nav class="frame-screens" aria-label="Screens">{{range .Screens}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 <p class="frame-note" id="world-note-{{.Key}}" role="status" data-keep="data-note"></p>
 <span class="saved-flag frame-saved" id="world-saved" data-keep="data-saved"></span>
+{{if .HasParts}}<button type="button" class="btn-cyan frame-list-button" id="world-list-button" aria-expanded="false" aria-controls="world-parts" data-keep="aria-expanded" data-world-parts>List of parts</button>{{end}}
 <div class="frame-steps">
 <button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
 <button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
@@ -223,7 +225,6 @@
 {{define "world-frame"}}
 <div class="world-screen world-frame" data-world-address="{{.Address}}">
 {{template "world-frame-head" .Head}}
-<button type="button" class="btn-cyan frame-list-button" id="world-list-button" aria-expanded="false" aria-controls="world-parts" data-keep="aria-expanded" data-world-parts>List of parts</button>
 <nav class="frame-list" id="world-parts" aria-label="Parts of the World">
 <input type="search" id="world-find" class="frame-find" data-screen-filter value="{{.Find}}" placeholder="Find in this World" aria-label="Find in this World" autocomplete="off" data-keep="value" />
 <p class="visually-hidden" id="world-find-status" role="status">{{if .Find}}{{.Found}} parts found{{end}}</p>

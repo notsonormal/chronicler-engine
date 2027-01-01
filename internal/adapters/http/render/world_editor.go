@@ -99,7 +99,7 @@ type person struct {
 // versionData says that the page shows an earlier version of the World.
 type versionData struct {
 	Number               int
-	At                   string
+	At                   versionStamp
 	RestoreURL, BackHref string
 }
 

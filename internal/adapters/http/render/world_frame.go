@@ -23,6 +23,8 @@ type frameHead struct {
 	RedoURL string
 	CanUndo bool
 	CanRedo bool
+	// HasParts says that the screen has a list of parts, which a narrow screen opens with a button.
+	HasParts bool
 	// VersionsURL opens the list of versions.
 	VersionsURL string
 }
@@ -136,6 +138,7 @@ func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage)
 		SettingsCurrent: v.Current.Kind == world.PartSettings,
 		Find:            v.Find,
 	}
+	data.Head.HasParts = true
 	href := func(ref world.PartRef) string { return "#" + PartAddress(v.Key, ref).String() }
 
 	total := 0

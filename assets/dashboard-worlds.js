@@ -247,3 +247,16 @@ document.addEventListener("DOMContentLoaded", function () {
     openTab("worlds");
   }
 });
+
+// A time that the server wrote in UTC reads in the time zone of the person.
+function showLocalTimes() {
+  const two = (n) => String(n).padStart(2, "0");
+  document.querySelectorAll("time[data-local-time]").forEach((time) => {
+    const at = new Date(time.getAttribute("datetime"));
+    time.textContent =
+      at.getFullYear() + "-" + two(at.getMonth() + 1) + "-" + two(at.getDate()) + " " + two(at.getHours()) + ":" + two(at.getMinutes());
+  });
+}
+
+document.addEventListener("screen:loaded", showLocalTimes);
+document.body.addEventListener("htmx:afterSettle", showLocalTimes);

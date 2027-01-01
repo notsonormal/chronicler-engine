@@ -31,9 +31,13 @@ func (r *Renderer) MapForm(key ident.WorldKey, name, mapJSON string) (string, er
 }
 
 type versionRow struct {
-	Number   int
-	At, Href string
+	Number int
+	At     versionStamp
+	Href   string
 }
+
+// versionStamp is the time of a version. The browser shows Text in the time zone of the person.
+type versionStamp struct{ Machine, Text string }
 
 // Versions draws the list of the versions of a World. The newest one is the World as it is.
 func (r *Renderer) Versions(v worldeditor.VersionList) (string, error) {
@@ -47,4 +51,6 @@ func (r *Renderer) Versions(v worldeditor.VersionList) (string, error) {
 	return r.run("version-list", rows)
 }
 
-func versionTime(at time.Time) string { return at.UTC().Format("2006-01-02 15:04 UTC") }
+func versionTime(at time.Time) versionStamp {
+	return versionStamp{Machine: at.UTC().Format(time.RFC3339), Text: at.UTC().Format("2006-01-02 15:04 UTC")}
+}
