@@ -1028,7 +1028,7 @@ func TestDeletingAWorldDeletesUploadsOnlyItsCardsName(t *testing.T) {
 	webpImg := world.Image{Hash: sha256Hex(webp), MIMEType: world.ImageWebP, Data: webp}
 	ctx := context.Background()
 	for _, img := range []world.Image{pngImg, jpgImg, webpImg} {
-		if err := a.Store.PutImage(ctx, img); err != nil {
+		if err := storetest.PutImage(ctx, a.Store, img); err != nil {
 			t.Fatal(err)
 		}
 	}

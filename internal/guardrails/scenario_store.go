@@ -34,8 +34,6 @@ var scenarioStoreAllowedWrites = map[string]bool{
 	"RecordCall":       true,
 	"PruneLLMMessages": true,
 	"PurgeLLMPrompts":  true,
-	"PutImage":         true,
-	"DeleteImage":      true,
 	"ImportGame":       true,
 }
 

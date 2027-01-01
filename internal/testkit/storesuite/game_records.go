@@ -187,7 +187,7 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 		freeImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nfree-hero"))
 		orphanImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\norphan-unused"))
 		for _, img := range []world.Image{worldImg, charImg, worldPersImg, freeImg, orphanImg} {
-			storetest.WantOK(t, "PutImage", env.Store.PutImage(ctx, img))
+			storetest.WantOK(t, "PutImage", storetest.PutImage(ctx, env.Store, img))
 		}
 		storetest.WantOK(t, "UpdateWorld image", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.DefaultRoomImage = world.UploadedImagePrefix + worldImg.Hash

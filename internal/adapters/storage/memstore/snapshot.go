@@ -341,13 +341,17 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		s.personasBytes += personaBytes(cp)
 	}
 
+	// The history of a World that is no longer there, which came with Chronicler before, is left out.
+	var orphaned []string
 	for key, h := range snap.Histories {
-		if err := s.requireWorldLocked(key); err != nil {
-			return err
+		if s.requireWorldLocked(key) != nil {
+			orphaned = append(orphaned, h.UploadedImageRefs()...)
+			continue
 		}
 		s.histories[key] = h.Clone()
 	}
-	s.historyBytes = historiesBytes(s.histories)
+	s.meters = s.metersFor(s.histories)
+	s.historyBytes = meterBytes(s.meters)
 
 	for _, p := range snap.Presets {
 		if p.ID == "" {
@@ -370,6 +374,7 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		s.presets[cp.ID] = cp
 		s.presetsBytes += presetBytes(cp)
 	}
+	s.gcImagesLocked(orphaned)
 	return nil
 }
 

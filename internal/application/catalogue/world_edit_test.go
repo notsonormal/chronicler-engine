@@ -15,7 +15,7 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	triggers := catalogue.NewTriggers(worlds)
 
 	const editors = 8

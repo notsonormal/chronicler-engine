@@ -43,7 +43,7 @@ type editing struct {
 }
 
 func newEditing(t *testing.T, env *storetest.Env) *editing {
-	worlds := catalogue.NewWorlds(env.Store, env.Clock)
+	worlds := catalogue.NewWorlds(env.Store)
 	return &editing{t, env, worlds, catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)}
 }
 
@@ -86,10 +86,8 @@ func (e *editing) version(number int) world.Contents {
 func (e *editing) describe(key ident.WorldKey, text string) {
 	e.t.Helper()
 	storetest.WantOK(e.t, "describe", e.env.Store.UpdateWorld(e.t.Context(), key,
-		func(c *world.Contents, h *world.History) error {
-			before := c.Clone()
+		func(c *world.Contents) error {
 			c.World.Description = text
-			h.Record(before, *c, e.env.Clock.Now())
 			return nil
 		}))
 }
@@ -182,7 +180,7 @@ func testSittings(t *testing.T, design storetest.Design) {
 func (e *editing) uploaded(name string) string {
 	e.t.Helper()
 	img := storetest.MakeImage(world.ImagePNG, []byte(name))
-	storetest.WantOK(e.t, "PutImage", e.env.Store.PutImage(e.t.Context(), img))
+	storetest.WantOK(e.t, "PutImage", storetest.PutImage(e.t.Context(), e.env.Store, img))
 	return world.UploadedImagePrefix + img.Hash
 }
 
@@ -208,10 +206,8 @@ func testRestoreShipped(t *testing.T, design storetest.Design) {
 
 		aria := start.Characters["aria"]
 		aria.HeadshotImage = e.uploaded(string(portrait.Data))
-		storetest.WantOK(t, "edit aria", env.Store.UpdateWorld(ctx, key, func(c *world.Contents, h *world.History) error {
-			before := c.Clone()
+		storetest.WantOK(t, "edit aria", env.Store.UpdateWorld(ctx, key, func(c *world.Contents) error {
 			c.Characters["aria"] = aria
-			h.Record(before, *c, env.Clock.Now())
 			return nil
 		}))
 		env.Clock.Advance(2 * time.Hour)
@@ -316,11 +312,9 @@ func testRefusedRevert(t *testing.T, design storetest.Design) {
 
 		// Version 2 has a new Persona and a new Room, and a Game then uses both.
 		storetest.WantOK(t, "add a Persona and a Room", env.Store.UpdateWorld(ctx, key,
-			func(c *world.Contents, h *world.History) error {
-				before := c.Clone()
+			func(c *world.Contents) error {
 				c.Personas["second"] = world.CardSheet{Name: "Second"}
 				c.World.Map.Regions[0].Rooms = append(c.World.Map.Regions[0].Rooms, world.Room{ID: "tower", Name: "Tower"})
-				h.Record(before, *c, env.Clock.Now())
 				return nil
 			}))
 		game, err := env.Store.CreateGame(ctx, story.NewGame{
@@ -374,8 +368,6 @@ func testHistoryHoldsImages(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "create cora", err)
 		storetest.WantOK(t, "delete cora", e.characters.Delete(ctx, "mine", "cora"))
 		e.wantImage("Undo can show it", ref, nil)
-		storetest.WantOK(t, "DeleteImage", env.Store.DeleteImage(ctx, strings.TrimPrefix(ref, world.UploadedImagePrefix)))
-		e.wantImage("an image that the history names is not deleted", ref, nil)
 		e.reopen(b)
 		storetest.WantOK(t, "Undo", e.undo("mine"))
 		e.wantImage("the image of the card that Undo brought back", ref, nil)

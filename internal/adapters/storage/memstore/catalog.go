@@ -107,7 +107,7 @@ func (s *memStore) CreateWorld(_ context.Context, meta world.WorldMeta) error {
 			Objectives: []world.Objective{},
 		}
 		add := newW.Bytes()
-		if err := s.checkLimitLocked(add); err != nil {
+		if err := s.forgetHistoryLocked(cp.Key, add); err != nil {
 			return false, err
 		}
 		s.worlds[cp.Key] = newW
@@ -123,45 +123,37 @@ func (s *memStore) checkRoomsLocked(before, after world.Contents) error {
 	return story.CheckWorldMapEdit(before.World.Map, after.World.Map, s.games.ActiveGameRoomsForWorld(after.World.Key))
 }
 
-// checkContentsChangeLocked checks what needs other records than the World and its cards. A revert
-// brings an earlier state back, so a deleted shipped card and its images are not refused.
-func (s *memStore) checkContentsChangeLocked(before, after world.Contents, change world.ContentsChange, revert bool) error {
-	key := before.World.Key
-	for _, ch := range change.SavedCharacters {
-		if ch.ID == "" {
-			return bad("character needs an id")
-		}
-		if !revert && s.tombstones[tombKey{"character", string(key), string(ch.ID)}] {
-			return fmt.Errorf("%w: character %q in world %q", errtext.ErrKeyReserved, ch.ID, key)
+// checkWriteLocked looks up the records that the Write names.
+func (s *memStore) checkWriteLocked(w world.Write) error {
+	key := w.After.World.Key
+	for _, id := range w.FreeCharacters {
+		if s.tombstones[tombKey{"character", string(key), string(id)}] {
+			return fmt.Errorf("%w: character %q in world %q", errtext.ErrKeyReserved, id, key)
 		}
 	}
-	for _, p := range change.SavedPersonas {
-		if p.Key == "" {
-			return bad("persona key is empty")
+	for _, pk := range w.FreePersonas {
+		if s.tombstones[tombKey{"persona", "", string(pk)}] {
+			return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, pk)
 		}
-		if !revert && s.tombstones[tombKey{"persona", "", string(p.Key)}] {
-			return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, p.Key)
-		}
+	}
+	for _, p := range w.Change.SavedPersonas {
 		if old, err := s.personaLocked(p.Key); err == nil && old.WorldKey != key {
 			return fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, p.Key)
 		}
 	}
-	for _, pk := range change.DeletedPersonas {
+	for _, pk := range w.Change.DeletedPersonas {
 		if s.games.UsesPersona(pk) {
 			return fmt.Errorf("%w: persona %q has games", errtext.ErrInUse, pk)
 		}
 	}
-	if revert {
-		return nil
-	}
-	return s.checkImageRefsLocked(nil, world.MissingRefs(before.UploadedImageRefs(), after.UploadedImageRefs()))
+	return s.checkImageRefsLocked(w.Images, w.NeedImages)
 }
 
-// putContentsChangeLocked writes the whole change with its history, or nothing when it passes the
-// storage limit.
-func (s *memStore) putContentsChangeLocked(before, after world.Contents, change world.ContentsChange, history world.History) error {
-	key, w := after.World.Key, after.World
-	var worldAdd, charsAdd, personasAdd int64
+// putWriteLocked writes the whole change with its history and its new images, or nothing when it
+// passes the storage limit.
+func (s *memStore) putWriteLocked(before world.Contents, write world.Write, images []world.Image) error {
+	key, w, change := write.After.World.Key, write.After.World, write.Change
+	var worldAdd, charsAdd, personasAdd, imagesAdd int64
 	if change.World {
 		worldAdd = w.Bytes()
 		if stored, ok := s.worlds[key]; ok {
@@ -190,12 +182,19 @@ func (s *memStore) putContentsChangeLocked(before, after world.Contents, change 
 			personasAdd -= personaBytes(old)
 		}
 	}
+	for _, img := range images {
+		imagesAdd += imageBytes(img)
+	}
 	histories := maps.Clone(s.histories)
-	histories[key] = history
-	histories, err := s.fitLocked(worldAdd+charsAdd+personasAdd, histories, s.liveImageRefsLocked(key), after.UploadedImageRefs())
+	if write.HistoryChanged {
+		histories[key] = write.History
+	}
+	after := write.After.UploadedImageRefs()
+	f, err := s.fitLocked(worldAdd+charsAdd+personasAdd+imagesAdd, histories, s.liveImageRefsLocked(key), after)
 	if err != nil {
 		return err
 	}
+	s.putImagesLocked(images)
 	if change.World {
 		stored := w.Clone()
 		stored.Characters = nil
@@ -224,7 +223,20 @@ func (s *memStore) putContentsChangeLocked(before, after world.Contents, change 
 	s.worldsBytes += worldAdd
 	s.charsBytes += charsAdd
 	s.personasBytes += personasAdd
-	s.setHistoriesLocked(histories, nil, before.UploadedImageRefs())
+	s.applyLocked(f, nil, before.UploadedImageRefs())
+	return nil
+}
+
+// forgetHistoryLocked makes room for the delta of a new World with key, and forgets the history
+// that a World with that key left behind.
+func (s *memStore) forgetHistoryLocked(key ident.WorldKey, delta int64, written ...string) error {
+	histories := maps.Clone(s.histories)
+	delete(histories, key)
+	f, err := s.fitLocked(delta, histories, s.liveImageRefsLocked(""), written)
+	if err != nil {
+		return err
+	}
+	s.applyLocked(f, written, nil)
 	return nil
 }
 
@@ -243,7 +255,6 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 		persCopy = append(persCopy, p.Clone())
 	}
 	imgsCopy := make([]world.Image, 0, len(imp.Images))
-	newImgHashes := make(map[string]bool, len(imp.Images))
 	for _, img := range imp.Images {
 		cp := world.Image{
 			Hash:     img.Hash,
@@ -251,7 +262,6 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 			Data:     slices.Clone(img.Data),
 		}
 		imgsCopy = append(imgsCopy, cp)
-		newImgHashes[cp.Hash] = true
 	}
 	return s.write(func() (bool, error) {
 		if s.tombstones[tombKey{"world", "", string(wCopy.Key)}] {
@@ -265,16 +275,16 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 				return false, err
 			}
 		}
-		if err := s.checkImageRefsLocked(newImgHashes, world.UploadedImageRefs(wCopy)); err != nil {
+		if err := s.checkImageRefsLocked(imgsCopy, world.UploadedImageRefs(wCopy)); err != nil {
 			return false, err
 		}
 		for _, ch := range charsCopy {
-			if err := s.checkImageRefsLocked(newImgHashes, ch.UploadedImageRefs()); err != nil {
+			if err := s.checkImageRefsLocked(imgsCopy, ch.UploadedImageRefs()); err != nil {
 				return false, err
 			}
 		}
 		for _, p := range persCopy {
-			if err := s.checkImageRefsLocked(newImgHashes, p.UploadedImageRefs()); err != nil {
+			if err := s.checkImageRefsLocked(imgsCopy, p.UploadedImageRefs()); err != nil {
 				return false, err
 			}
 		}
@@ -290,10 +300,10 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 				addBytes += imageBytes(img)
 			}
 		}
-		if err := s.checkLimitLocked(addBytes, importedRefs(imgsCopy)...); err != nil {
+		if err := s.forgetHistoryLocked(wCopy.Key, addBytes, importedRefs(imgsCopy)...); err != nil {
 			return false, err
 		}
-		s.putImportedImagesLocked(imgsCopy)
+		s.putImagesLocked(imgsCopy)
 		s.worlds[wCopy.Key] = wCopy
 		s.worldsBytes += wCopy.Bytes()
 		for _, ch := range charsCopy {
@@ -349,7 +359,7 @@ func (s *memStore) DeleteWorld(_ context.Context, key ident.WorldKey) error {
 				s.tombstones[tombKey{"persona", "", string(pk)}] = true
 			}
 		}
-		s.setHistoriesLocked(histories, nil, refs)
+		s.applyLocked(fit{histories: histories, meters: s.metersFor(histories)}, nil, refs)
 		return true, nil
 	})
 }
@@ -417,26 +427,25 @@ func (s *memStore) Persona(_ context.Context, key ident.PersonaKey) (world.Perso
 	return s.personaLocked(key)
 }
 
-func (s *memStore) SavePersona(_ context.Context, p world.Persona) error {
-	if p.Key == "" {
-		return bad("persona key is empty")
+func (s *memStore) SavePersona(_ context.Context, p world.Persona, images ...world.Image) error {
+	copies := make([]world.Image, len(images))
+	for i, img := range images {
+		copies[i] = cloneImage(img)
 	}
-	if !p.IsFree() {
-		return bad("a World Persona is written with its World")
-	}
-	cp := p.Clone()
 	return s.writeStory(func() (bool, error) {
+		var had *world.Persona
+		if visible, err := s.personaLocked(p.Key); err == nil {
+			had = &visible
+		}
+		w, err := world.NewPersonaWrite(had, p, copies)
+		if err != nil {
+			return false, err
+		}
+		cp := w.Persona
 		if s.tombstones[tombKey{"persona", "", string(cp.Key)}] {
 			return false, fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, cp.Key)
 		}
-		var had []string
-		if visible, err := s.personaLocked(cp.Key); err == nil {
-			if !visible.IsFree() {
-				return false, fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, cp.Key)
-			}
-			had = visible.UploadedImageRefs()
-		}
-		if err := s.checkImageRefsLocked(nil, world.MissingRefs(had, cp.UploadedImageRefs())); err != nil {
+		if err := s.checkImageRefsLocked(w.Images, w.NeedImages); err != nil {
 			return false, err
 		}
 		old, stored := s.personas[cp.Key]
@@ -445,9 +454,15 @@ func (s *memStore) SavePersona(_ context.Context, p world.Persona) error {
 			oldBytes = personaBytes(old)
 		}
 		newBytes := personaBytes(cp)
-		if err := s.checkLimitLocked(newBytes-oldBytes, cp.UploadedImageRefs()...); err != nil {
+		added := s.newImagesLocked(w.Images)
+		var imagesAdd int64
+		for _, img := range added {
+			imagesAdd += imageBytes(img)
+		}
+		if err := s.checkLimitLocked(newBytes-oldBytes+imagesAdd, cp.UploadedImageRefs()...); err != nil {
 			return false, err
 		}
+		s.putImagesLocked(added)
 		s.personas[cp.Key] = cp
 		s.personasBytes += newBytes - oldBytes
 		if stored {
@@ -525,18 +540,30 @@ func (s *memStore) checkPersonaFreeLocked(key ident.PersonaKey) error {
 	return nil
 }
 
-func (s *memStore) checkImageRefsLocked(newImgHashes map[string]bool, refs []string) error {
+// checkImageRefsLocked refuses a reference whose image is neither stored nor one of coming.
+func (s *memStore) checkImageRefsLocked(coming []world.Image, refs []string) error {
 	for _, ref := range refs {
 		hash := strings.TrimPrefix(ref, world.UploadedImagePrefix)
 		if _, ok := s.images[hash]; ok {
 			continue
 		}
-		if newImgHashes[hash] {
+		if slices.ContainsFunc(coming, func(img world.Image) bool { return img.Hash == hash }) {
 			continue
 		}
 		return fmt.Errorf("%w: %s", ports.ErrUnknownImage, ref)
 	}
 	return nil
+}
+
+// newImagesLocked gives those of imgs that are not stored.
+func (s *memStore) newImagesLocked(imgs []world.Image) []world.Image {
+	var out []world.Image
+	for _, img := range imgs {
+		if _, ok := s.images[img.Hash]; !ok {
+			out = append(out, img)
+		}
+	}
+	return out
 }
 
 func importedRefs(imgs []world.Image) []string {
@@ -547,7 +574,7 @@ func importedRefs(imgs []world.Image) []string {
 	return refs
 }
 
-func (s *memStore) putImportedImagesLocked(imgs []world.Image) {
+func (s *memStore) putImagesLocked(imgs []world.Image) {
 	for _, img := range imgs {
 		if _, ok := s.images[img.Hash]; !ok {
 			s.images[img.Hash] = img
@@ -740,7 +767,7 @@ func (s *memStore) gcImagesLocked(refs []string) {
 
 // heldImageRefsLocked gives the uploaded images that a record or the history of a World names.
 func (s *memStore) heldImageRefsLocked() map[string]bool {
-	return refSet(s.histories, s.liveImageRefsLocked(""))
+	return refSet(s.meters, s.liveImageRefsLocked(""))
 }
 
 func (s *memStore) removeImageLocked(hash string) bool {
@@ -756,26 +783,6 @@ func (s *memStore) removeImageLocked(hash string) bool {
 	return true
 }
 
-func (s *memStore) PutImage(_ context.Context, img world.Image) error {
-	if err := img.Validate(); err != nil {
-		return bad("%v", err)
-	}
-	cp := cloneImage(img)
-	return s.write(func() (bool, error) {
-		if _, exists := s.images[cp.Hash]; exists {
-			return false, nil
-		}
-		add := imageBytes(cp)
-		if err := s.checkLimitLocked(add); err != nil {
-			return false, err
-		}
-		s.images[cp.Hash] = cp
-		s.imageOrder = append(s.imageOrder, cp.Hash)
-		s.imagesBytes += add
-		return true, nil
-	})
-}
-
 func (s *memStore) Image(_ context.Context, hash string) (world.Image, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -784,15 +791,6 @@ func (s *memStore) Image(_ context.Context, hash string) (world.Image, error) {
 		return world.Image{}, fmt.Errorf("%w: image %q", errtext.ErrNotFound, hash)
 	}
 	return cloneImage(img), nil
-}
-
-func (s *memStore) DeleteImage(_ context.Context, hash string) error {
-	return s.write(func() (bool, error) {
-		if s.heldImageRefsLocked()[world.UploadedImagePrefix+hash] {
-			return false, nil
-		}
-		return s.removeImageLocked(hash), nil
-	})
 }
 
 func (s *memStore) ListImageHashes(_ context.Context) ([]string, error) {

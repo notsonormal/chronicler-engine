@@ -61,7 +61,7 @@ func newWorldsService(store ports.Store, staticImgs map[string][]byte) *catalogu
 	if staticImgs != nil {
 		reader = mapStaticImageReader(staticImgs)
 	}
-	return catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)).WithWorldFiles(datafiles.WorldFileCodec{}, reader)
+	return catalogue.NewWorlds(store).WithWorldFiles(datafiles.WorldFileCodec{}, reader)
 }
 
 func TestWorldExportFailsOnMissingOrEscapingStaticImage(t *testing.T) {
@@ -240,7 +240,7 @@ func TestWorldExportImportCoversEveryDomainField(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, img := range []world.Image{roomImg, charProf, charHead, persProf, persHead} {
-		if err := srcStore.PutImage(ctx, img); err != nil {
+		if err := storetest.PutImage(ctx, srcStore, img); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -629,7 +629,7 @@ func TestWorldExportImportRapidRoundTrip(t *testing.T) {
 			rt.Fatal(err)
 		}
 		for _, img := range uploadedImgs {
-			if err := srcStore.PutImage(ctx, img); err != nil {
+			if err := storetest.PutImage(ctx, srcStore, img); err != nil {
 				rt.Fatal(err)
 			}
 		}

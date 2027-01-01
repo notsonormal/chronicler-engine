@@ -23,7 +23,6 @@ func TestGood() {
 	a.Store.CreateGame(nil, g)
 	a.Store.ResetGame(nil, 1, "n")
 	a.Store.SetActiveGame(nil, 1)
-	a.Store.PutImage(nil, img)
 	a.Store.PruneLLMMessages(nil, 1)
 	a.Store.PurgeLLMPrompts(nil, nil)
 	a.Store.ImportWorld(nil, w)

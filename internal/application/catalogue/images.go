@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -71,75 +69,6 @@ func portraitSlots(sheet world.CardSheet) [2]struct {
 
 func missingUploadError(slot string) error {
 	return invalid(fmt.Sprintf("The %s image is no longer stored. Choose a file or another image again", slot))
-}
-
-// verifyAndStorePortraits stores the uploads and puts their paths on the sheet. The write of the
-// card checks that the images it names exist. It returns the hashes that the store did not have.
-func verifyAndStorePortraits(ctx context.Context, store ports.Store, sheet *world.CardSheet, uploads PortraitUploads) ([]string, error) {
-	newImages, err := uploads.AttachTo(sheet)
-	if err != nil {
-		return nil, err
-	}
-	var inserted []string
-	for _, img := range newImages {
-		_, getErr := store.Image(ctx, img.Hash)
-		if getErr != nil && !errors.Is(getErr, errtext.ErrNotFound) {
-			gcImages(ctx, store, inserted)
-			return nil, getErr
-		}
-		if err := store.PutImage(ctx, img); err != nil {
-			gcImages(ctx, store, inserted)
-			return nil, err
-		}
-		if errors.Is(getErr, errtext.ErrNotFound) && !slices.Contains(inserted, img.Hash) {
-			inserted = append(inserted, img.Hash)
-		}
-	}
-	return inserted, nil
-}
-
-func gcImages(ctx context.Context, store ports.Store, hashes []string) {
-	if len(hashes) == 0 {
-		return
-	}
-	referenced := make(map[string]bool)
-	worlds, err := store.Worlds(ctx)
-	if err != nil {
-		return
-	}
-	for _, w := range worlds {
-		for _, ref := range world.UploadedImageRefs(w) {
-			if h, ok := strings.CutPrefix(ref, world.UploadedImagePrefix); ok {
-				referenced[h] = true
-			}
-		}
-		chars, err := store.Characters(ctx, w.Key)
-		if err != nil {
-			return
-		}
-		for _, c := range chars {
-			for _, ref := range c.UploadedImageRefs() {
-				referenced[strings.TrimPrefix(ref, world.UploadedImagePrefix)] = true
-			}
-		}
-	}
-	personas, err := store.Personas(ctx)
-	if err != nil {
-		return
-	}
-	for _, p := range personas {
-		for _, ref := range p.UploadedImageRefs() {
-			referenced[strings.TrimPrefix(ref, world.UploadedImagePrefix)] = true
-		}
-	}
-	seen := make(map[string]bool, len(hashes))
-	for _, hash := range hashes {
-		if seen[hash] || referenced[hash] {
-			continue
-		}
-		seen[hash] = true
-		_ = store.DeleteImage(ctx, hash)
-	}
 }
 
 func mapUnknownImageError(sheet world.CardSheet, err error) error {

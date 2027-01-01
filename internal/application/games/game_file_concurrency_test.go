@@ -266,19 +266,16 @@ func TestGameExportResolvesUploadedImagesFromAtomicSnapshotWithoutStoreImageCall
 	})
 
 	img := storetest.MakeImage(world.ImagePNG, concurrencyTestPNG)
-	if err := store.PutImage(ctx, img); err != nil {
+	if err := storetest.PutImage(ctx, store, img); err != nil {
 		t.Fatal(err)
 	}
-	bob, err := store.Character(ctx, "tower", "bob")
-	if err != nil {
-		t.Fatal(err)
-	}
-	bob.HeadshotImage = world.UploadedImagePrefix + img.Hash
-	if err := storetest.SaveCharacter(ctx, store, bob); err != nil {
+	// A free Persona keeps no history, so its cleared headshot leaves no reference to the image.
+	wanderer := world.Persona{Key: "wanderer", CardSheet: world.CardSheet{Name: "Wanderer", HeadshotImage: world.UploadedImagePrefix + img.Hash}}
+	if err := store.SavePersona(ctx, wanderer); err != nil {
 		t.Fatal(err)
 	}
 
-	gameID, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	gameID, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "wanderer"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,8 +291,8 @@ func TestGameExportResolvesUploadedImagesFromAtomicSnapshotWithoutStoreImageCall
 	}()
 	<-entered
 
-	bob.HeadshotImage = ""
-	if err := storetest.SaveCharacter(ctx, store, bob); err != nil {
+	wanderer.HeadshotImage = ""
+	if err := store.SavePersona(ctx, wanderer); err != nil {
 		close(release)
 		t.Fatal(err)
 	}

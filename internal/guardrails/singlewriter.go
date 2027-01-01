@@ -38,7 +38,7 @@ var storeRules = []StoreRule{
 			"ActiveGame", "Game", "ListSavedGames", "ListAllGameIDs",
 			"Story", "StoryWindow", "StoryOutline", "Dock", "RewriteChats", "MemoryEntries", "CardChanges", "HistoryCuts", "PlayerChanges",
 			"RecordCall", "LLMMessage", "ListLLMMessages", "ListAllLLMMessages", "NewestPerRole", "PruneLLMMessages", "PurgeLLMPrompts",
-			"PutImage", "Image", "DeleteImage", "ListImageHashes",
+			"Image", "ListImageHashes",
 			"GameRecords", "GameFileRecords",
 		},
 	},

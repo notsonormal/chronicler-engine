@@ -65,12 +65,10 @@ func randomCardEdits(t *testing.T, design storetest.Design) {
 
 			var errs []error
 			for _, store := range []ports.Store{sq, mem} {
-				if img >= 0 && !remove {
-					if err := store.PutImage(ctx, images[img]); err != nil {
-						rt.Fatalf("PutImage: %v", err)
+				errs = append(errs, store.UpdateWorld(ctx, key, func(c *world.Contents) error {
+					if img >= 0 {
+						c.NewImages = []world.Image{images[img]}
 					}
-				}
-				errs = append(errs, store.UpdateWorld(ctx, key, func(c *world.Contents, _ *world.History) error {
 					switch {
 					case persona && remove:
 						delete(c.Personas, ident.PersonaKey(id))

@@ -15,13 +15,14 @@ import (
 
 func uploaded(ref string) bool { return strings.HasPrefix(ref, world.UploadedImagePrefix) }
 
-func checkImages(ctx context.Context, q queryer, cs world.CardSheet) error {
-	return checkImageRefs(ctx, q, cs.UploadedImageRefs())
-}
-
-func checkImageRefs(ctx context.Context, q queryer, refs []string) error {
+// checkImageRefs refuses a reference whose image is neither stored nor one of coming.
+func checkImageRefs(ctx context.Context, q queryer, refs []string, coming []world.Image) error {
 	for _, ref := range refs {
-		ok, err := exists(ctx, q, "SELECT 1 FROM images WHERE hash=?", strings.TrimPrefix(ref, world.UploadedImagePrefix))
+		hash := strings.TrimPrefix(ref, world.UploadedImagePrefix)
+		if slices.ContainsFunc(coming, func(img world.Image) bool { return img.Hash == hash }) {
+			continue
+		}
+		ok, err := exists(ctx, q, "SELECT 1 FROM images WHERE hash=?", hash)
 		if err != nil {
 			return err
 		}
@@ -71,32 +72,6 @@ func recordImageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
 	return historyImageUsed(ctx, q, ref)
 }
 
-func imageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
-	used, err := recordImageUsed(ctx, q, ref)
-	if err != nil || used {
-		return used, err
-	}
-	foundInWorld := false
-	err = eachRow(ctx, q, "SELECT "+worldCols+" FROM worlds", nil, func(rows *sql.Rows) error {
-		if foundInWorld {
-			return nil
-		}
-		var r worldRow
-		if err := rows.Scan(r.dests()...); err != nil {
-			return err
-		}
-		w, err := r.world()
-		if err != nil {
-			return err
-		}
-		if slices.Contains(world.UploadedImageRefs(w), ref) {
-			foundInWorld = true
-		}
-		return nil
-	})
-	return foundInWorld, err
-}
-
 func gcImages(ctx context.Context, q queryer, refs []string) error {
 	seen := map[string]bool{}
 	var candidates []string
@@ -135,16 +110,6 @@ func gcImages(ctx context.Context, q queryer, refs []string) error {
 	return nil
 }
 
-func (c *catalogStore) PutImage(ctx context.Context, img world.Image) error {
-	if err := img.Validate(); err != nil {
-		return bad("%v", err)
-	}
-	return c.db.write(ctx, func(q queryer) error {
-		_, err := q.ExecContext(ctx, "INSERT OR IGNORE INTO images(hash,mime_type,data) VALUES(?,?,?)", img.Hash, img.MIMEType, img.Data)
-		return err
-	})
-}
-
 func loadImage(ctx context.Context, q queryer, hash string) (world.Image, error) {
 	img := world.Image{Hash: hash}
 	err := q.QueryRowContext(ctx, "SELECT mime_type,data FROM images WHERE hash=?", hash).Scan(&img.MIMEType, &img.Data)
@@ -157,21 +122,6 @@ func loadImage(ctx context.Context, q queryer, hash string) (world.Image, error)
 func (c *catalogStore) Image(ctx context.Context, hash string) (world.Image, error) {
 	return view(ctx, c.db, func(q queryer) (world.Image, error) {
 		return loadImage(ctx, q, hash)
-	})
-}
-
-func (c *catalogStore) DeleteImage(ctx context.Context, hash string) error {
-	return c.db.write(ctx, func(q queryer) error {
-		ref := world.UploadedImagePrefix + hash
-		used, err := imageUsed(ctx, q, ref)
-		if err != nil {
-			return err
-		}
-		if used {
-			return nil
-		}
-		_, err = q.ExecContext(ctx, "DELETE FROM images WHERE hash=?", hash)
-		return err
 	})
 }
 

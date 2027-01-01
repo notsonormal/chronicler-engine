@@ -79,7 +79,7 @@ func newFixture(t *testing.T) fixture {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	return fixture{views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng), eng, store, id}
+	return fixture{views.NewReader(store, catalogue.NewWorlds(store), eng), eng, store, id}
 }
 
 func TestHeaderNamesTheGameOrWhyItCannot(t *testing.T) {
@@ -139,7 +139,7 @@ func TestStoryLogOpeningRetryHidesImagesAndControlsFollowLastMessage(t *testing.
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusThinking, Busy: true, SendHeld: true},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 	msgs, err := store.Story(ctx, id)
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +295,7 @@ func TestOptionsDockShowsOptionsOnlyWhenSendIsFreeAndKeepsFailure(t *testing.T) 
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, SendHeld: false},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	if err := store.Update(ctx, id, func(tx ports.GameTx) error {
 		return tx.SetDock(story.Dock{
@@ -506,7 +506,7 @@ func TestDebugStateShowsAnObjectiveThatTheStateLacksAsWaiting(t *testing.T) {
 		return err
 	}))
 
-	dbg, err := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), &stubEngine{}).DebugState(ctx, id)
+	dbg, err := views.NewReader(store, catalogue.NewWorlds(store), &stubEngine{}).DebugState(ctx, id)
 	storetest.WantOK(t, "debug state", err)
 
 	if want := []views.DebugObjective{{Key: "climb", State: "waiting"}}; !reflect.DeepEqual(dbg.Objectives, want) {
@@ -555,7 +555,7 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	}
 
 	counted := &countStoryWindowStore{Store: store}
-	reader := views.NewReader(counted, catalogue.NewWorlds(counted, storetest.NewClock(storetest.Now)), &stubEngine{})
+	reader := views.NewReader(counted, catalogue.NewWorlds(counted), &stubEngine{})
 
 	v1, err := reader.StoryLog(ctx, g1, 0)
 	storetest.WantOK(t, "default", err)
@@ -624,7 +624,7 @@ func TestDemoBudgetExhaustedChecksAllFiveRoleSlots(t *testing.T) {
 		},
 		APIKey: func() string { return "demo-key" },
 	}
-	reader := views.NewReader(f.store, catalogue.NewWorlds(f.store, storetest.NewClock(storetest.Now)), f.engine, views.ReaderConfig{Demo: demo})
+	reader := views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine, views.ReaderConfig{Demo: demo})
 
 	if _, err := f.store.RecordCall(ctx, story.LLMMessage{
 		Role: failure.Narrator, Kind: story.CallNarration, Provider: "OpenRouter", Model: "m", Error: failure.LineDemoLimitReached,

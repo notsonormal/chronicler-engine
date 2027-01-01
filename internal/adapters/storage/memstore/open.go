@@ -110,6 +110,7 @@ type memStore struct {
 	tombstones  map[tombKey]bool
 	images      map[string]world.Image
 	histories   map[ident.WorldKey]world.History
+	meters      map[ident.WorldKey]historyMeter
 	imageOrder  []string
 	hasSettings bool
 	settings    settings.Settings

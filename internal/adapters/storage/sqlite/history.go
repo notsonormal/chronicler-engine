@@ -262,6 +262,29 @@ func putHistory(ctx context.Context, q queryer, key ident.WorldKey, old, h world
 	return err
 }
 
+// deleteHistory deletes the history of a World without decoding it, so that a damaged row does not
+// keep it, and gives the images that it named.
+func deleteHistory(ctx context.Context, q queryer, key ident.WorldKey) ([]string, error) {
+	var refs []string
+	err := eachRow(ctx, q, "SELECT images FROM world_history WHERE world_key=?", []any{key}, func(r *sql.Rows) error {
+		var images string
+		if err := r.Scan(&images); err != nil {
+			return err
+		}
+		refs = append(refs, strings.Fields(images)...)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, stmt := range []string{"DELETE FROM world_history_heads WHERE world_key=?", "DELETE FROM world_history WHERE world_key=?"} {
+		if _, err := q.ExecContext(ctx, stmt, key); err != nil {
+			return nil, err
+		}
+	}
+	return refs, nil
+}
+
 func (c *catalogStore) WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error) {
 	type read struct {
 		contents world.Contents

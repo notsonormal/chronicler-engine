@@ -112,7 +112,7 @@ func testShippedIsolation(t *testing.T, design storetest.Design) {
 	})
 }
 
-func noEdit(*world.Contents, *world.History) error { return nil }
+func noEdit(*world.Contents) error { return nil }
 
 func testWorldSections(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
@@ -1058,9 +1058,8 @@ func testWorldImageGCAndProtection(t *testing.T, design storetest.Design) {
 		}))
 
 		for _, img := range []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared} {
-			storetest.WantOK(t, "DeleteImage while referenced", env.Store.DeleteImage(ctx, img.Hash))
 			if _, err := env.Store.Image(ctx, img.Hash); err != nil {
-				t.Fatalf("DeleteImage deleted World-referenced image %s: %v", img.Hash, err)
+				t.Fatalf("World-referenced image %s is missing: %v", img.Hash, err)
 			}
 		}
 
@@ -1073,15 +1072,15 @@ func testWorldImageGCAndProtection(t *testing.T, design storetest.Design) {
 			w.DefaultRoomImage = ""
 			return nil
 		})))
-		if _, err := env.Store.Image(ctx, imgDef.Hash); !errors.Is(err, errtext.ErrNotFound) {
-			t.Fatalf("UpdateWorld did not GC dropped DefaultRoomImage: %v", err)
+		if _, err := env.Store.Image(ctx, imgDef.Hash); err != nil {
+			t.Fatalf("UpdateWorld dropped a DefaultRoomImage that the history names: %v", err)
 		}
 		if _, err := env.Store.Image(ctx, imgRoom.Hash); err != nil {
 			t.Fatalf("UpdateWorld dropped still-referenced room image: %v", err)
 		}
 
 		storetest.WantOK(t, "DeleteWorld", env.Store.DeleteWorld(ctx, "img_world"))
-		for _, img := range []world.Image{imgRoom, imgDesc, imgScen, imgShared} {
+		for _, img := range []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared} {
 			if _, err := env.Store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {
 				t.Fatalf("DeleteWorld left World image %s behind: %v", img.Hash, err)
 			}

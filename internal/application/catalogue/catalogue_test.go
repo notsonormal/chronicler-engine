@@ -126,7 +126,7 @@ func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := openTestStore(t, baseShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 
 	err := worlds.Create(ctx, world.WorldMeta{Key: "keep", Name: "Dup"})
 	if !errors.Is(err, errtext.ErrDuplicateName) || !strings.Contains(err.Error(), "keep") || !strings.Contains(err.Error(), "already exists") {
@@ -199,8 +199,8 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		CardSheet: world.CardSheet{Name: "Harbor Aria"},
 	})
 	store := openTestStore(t, sh)
-	chars := catalogue.NewCharacters(catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)))
-	personas := catalogue.NewPersonas(catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)))
+	chars := catalogue.NewCharacters(catalogue.NewWorlds(store))
+	personas := catalogue.NewPersonas(catalogue.NewWorlds(store))
 	images := catalogue.NewImages(store)
 
 	if err := chars.Delete(ctx, "harbor", "aria"); err != nil {
@@ -258,7 +258,7 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	payload := []byte("png-bytes")
 	sum := sha256.Sum256(payload)
 	hash := hex.EncodeToString(sum[:])
-	if err := store.PutImage(ctx, world.Image{Hash: hash, MIMEType: world.ImagePNG, Data: payload}); err != nil {
+	if err := storetest.PutImage(ctx, store, world.Image{Hash: hash, MIMEType: world.ImagePNG, Data: payload}); err != nil {
 		t.Fatal(err)
 	}
 	img, err := images.Get(ctx, hash)
@@ -270,7 +270,7 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	}
 
 	failing := failingIDsStore{Store: store, err: errors.New("games unreadable")}
-	if _, err := catalogue.NewWorlds(failing, storetest.NewClock(storetest.Now)).GamesPerWorld(ctx); err == nil || !strings.Contains(err.Error(), "games unreadable") {
+	if _, err := catalogue.NewWorlds(failing).GamesPerWorld(ctx); err == nil || !strings.Contains(err.Error(), "games unreadable") {
 		t.Fatalf("expected GamesPerWorld error, got %v", err)
 	}
 }
@@ -288,7 +288,7 @@ func TestWorldCreateAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := openTestStore(t, baseShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 
 	if err := worlds.Create(ctx, world.WorldMeta{Key: ""}); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("empty key err = %v", err)
@@ -321,36 +321,25 @@ func TestWorldCreateAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 
 type faultPortraitStore struct {
 	ports.Store
-	putCalls        int
-	failPutOnCall   int
 	failWorldErr    error
 	failSavePersErr error
-	putErr          error
 }
 
-func (f *faultPortraitStore) PutImage(ctx context.Context, img world.Image) error {
-	f.putCalls++
-	if f.failPutOnCall > 0 && f.putCalls == f.failPutOnCall {
-		return f.putErr
-	}
-	return f.Store.PutImage(ctx, img)
-}
-
-func (f *faultPortraitStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History) error) error {
+func (f *faultPortraitStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
 	if f.failWorldErr != nil {
 		return f.failWorldErr
 	}
 	return f.Store.UpdateWorld(ctx, key, edit)
 }
 
-func (f *faultPortraitStore) SavePersona(ctx context.Context, p world.Persona) error {
+func (f *faultPortraitStore) SavePersona(ctx context.Context, p world.Persona, images ...world.Image) error {
 	if f.failSavePersErr != nil {
 		return f.failSavePersErr
 	}
-	return storetest.SavePersona(ctx, f.Store, p)
+	return f.Store.SavePersona(ctx, p, images...)
 }
 
-func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
+func TestAFailedCardSaveLeavesImageHashesUnchanged(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pngHead := testimages.PNG("headshot-1")
@@ -360,7 +349,7 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	base := openTestStore(t, baseShipped())
 	sharedSum := sha256.Sum256(pngShared)
 	sharedHash := hex.EncodeToString(sharedSum[:])
-	if err := base.PutImage(ctx, world.Image{Hash: sharedHash, MIMEType: world.ImagePNG, Data: pngShared}); err != nil {
+	if err := storetest.PutImage(ctx, base, world.Image{Hash: sharedHash, MIMEType: world.ImagePNG, Data: pngShared}); err != nil {
 		t.Fatal(err)
 	}
 	if err := storetest.SaveCharacter(ctx, base, world.Character{
@@ -376,7 +365,7 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	wantHashes := []string{sharedHash}
 
 	fake := &faultPortraitStore{Store: base, failWorldErr: errors.New("save char failed")}
-	chars := catalogue.NewCharacters(catalogue.NewWorlds(fake, storetest.NewClock(storetest.Now)))
+	chars := catalogue.NewCharacters(catalogue.NewWorlds(fake))
 	if _, err := chars.Create(ctx, "keep", world.Character{
 		ID:        "new_char",
 		CardSheet: world.CardSheet{Name: "New Char"},
@@ -402,7 +391,7 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	}
 
 	fake = &faultPortraitStore{Store: base, failWorldErr: errors.New("save persona failed"), failSavePersErr: errors.New("save persona failed")}
-	personas := catalogue.NewPersonas(catalogue.NewWorlds(fake, storetest.NewClock(storetest.Now)))
+	personas := catalogue.NewPersonas(catalogue.NewWorlds(fake))
 	if _, err := personas.Create(ctx, "keep", world.Persona{
 		Key:       "new_p",
 		CardSheet: world.CardSheet{Name: "New Persona"},
@@ -421,28 +410,13 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
 		t.Fatalf("ListImageHashes after failed persona Create/Update = (%v, %v), want %v", got, err, wantHashes)
 	}
-
-	fake = &faultPortraitStore{Store: base, failPutOnCall: 2, putErr: errors.New("second put failed")}
-	chars = catalogue.NewCharacters(catalogue.NewWorlds(fake, storetest.NewClock(storetest.Now)))
-	if _, err := chars.Create(ctx, "keep", world.Character{
-		ID:        "partial_char",
-		CardSheet: world.CardSheet{Name: "Partial Char"},
-	}, catalogue.PortraitUploads{
-		Headshot: &catalogue.PortraitUpload{Data: pngHead},
-		Profile:  &catalogue.PortraitUpload{Data: pngProf},
-	}); err == nil {
-		t.Fatal("expected second PutImage error")
-	}
-	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
-		t.Fatalf("ListImageHashes after partial PutImage failure = (%v, %v), want %v", got, err, wantHashes)
-	}
 }
 
 func TestWorldsCreateIsAtomicUnderConcurrency(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := openTestStore(t, baseShipped())
-	svc := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	svc := catalogue.NewWorlds(store)
 
 	if err := svc.Create(ctx, world.WorldMeta{Key: "keep", Name: "Overwrite"}); !errors.Is(err, errtext.ErrDuplicateName) {
 		t.Fatalf("Create shipped key err = %v, want ErrDuplicateName", err)
@@ -501,7 +475,7 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 	sh := baseShipped()
 	sh.Worlds[0].Map.Regions[0].Rooms = append(sh.Worlds[0].Map.Regions[0].Rooms, world.Room{ID: "tower", Name: "Watchtower"})
 	store := openTestStore(t, sh)
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 
 	gid, err := store.CreateGame(ctx, story.NewGame{
 		WorldKey: "keep", PersonaKey: "knight", Name: "g-gate", DisplayName: "Gate Watch",

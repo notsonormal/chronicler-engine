@@ -47,7 +47,7 @@ func TestEveryFieldOfEveryShippedTriggerSentBackUnchangedLeavesTheWorldAsItWas(t
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, shippeddata.LoadShipped(t, "../../../data"))
-	triggers := catalogue.NewTriggers(catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)))
+	triggers := catalogue.NewTriggers(catalogue.NewWorlds(store))
 	worlds, err := store.Worlds(ctx)
 	storetest.WantOK(t, "Worlds", err)
 
@@ -82,7 +82,7 @@ func TestTwoQuickEditsOfTheListsOfATriggerAreBothKept(t *testing.T) {
 		{Key: "two", Name: "Two", Text: "2", Mode: world.LoadKeyed, Keys: []string{"two"}},
 	}
 	store := openTestStore(t, shipped)
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	triggers := catalogue.NewTriggers(worlds)
 	worldKey := shipped.Worlds[0].Key
 	key, err := triggers.Add(ctx, worldKey, world.NewTrigger{Kind: world.TriggerEvent, Name: "Bell", Text: "It rings."})

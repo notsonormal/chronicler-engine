@@ -44,7 +44,7 @@ func TestContextWindowReservedForReplyMatchesInputLimitAndSumsToMaxContext(t *te
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng)
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 			v, err := reader.Context(ctx, id, false)
 			storetest.WantOK(t, "Context", err)
@@ -168,7 +168,7 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	hist, err := reader.StoryHistory(ctx, g2, 1)
 	storetest.WantOK(t, "StoryHistory", err)
@@ -297,7 +297,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	msgs, err := store.Story(ctx, id)
 	storetest.WantOK(t, "Story", err)

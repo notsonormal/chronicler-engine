@@ -3,6 +3,7 @@ package catalogue
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -14,27 +15,19 @@ func (s *Worlds) edit(ctx context.Context, key ident.WorldKey, change func(*worl
 	return s.editContents(ctx, key, func(c *world.Contents) error { return change(&c.World) })
 }
 
-// editContents runs change on the stored World with its cards, and saves the result and its history
-// as one write. A World that is not there, or that was deleted, is "not found".
+// editContents runs change on the stored World with its cards, and saves the result, with its place
+// in the history, as one write. A World that is not there, or that was deleted, is "not found".
 func (s *Worlds) editContents(ctx context.Context, key ident.WorldKey, change func(*world.Contents) error) error {
-	return writeWorld(ctx, s.store.UpdateWorld, key, func(c *world.Contents, h *world.History) error {
-		before := c.Clone()
-		if err := change(c); err != nil {
-			return err
-		}
-		h.Record(before, *c, s.clock.Now())
-		return nil
+	found := false
+	err := s.store.UpdateWorld(ctx, key, func(c *world.Contents) error {
+		found = true
+		return change(c)
 	})
+	return editError(key, found, err)
 }
 
-type worldWrite func(context.Context, ident.WorldKey, func(*world.Contents, *world.History) error) error
-
-func writeWorld(ctx context.Context, write worldWrite, key ident.WorldKey, change func(*world.Contents, *world.History) error) error {
-	found := false
-	err := write(ctx, key, func(c *world.Contents, h *world.History) error {
-		found = true
-		return change(c, h)
-	})
+// editError names the World when the store refused before the edit ran.
+func editError(key ident.WorldKey, found bool, err error) error {
 	if !found && (errors.Is(err, errtext.ErrNotFound) || errors.Is(err, errtext.ErrKeyReserved)) {
 		return worldNotFound(key)
 	}
@@ -57,8 +50,8 @@ func (s *Worlds) CanUndo(ctx context.Context, key ident.WorldKey) (bool, error) 
 // Undo takes back the last edit of the World or of its cards, from whichever form it came. It
 // returns the World with that edit and the World without it. A refused Undo changes nothing.
 func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) (edited, restored world.World, err error) {
-	return s.revert(ctx, key, "Undo", func(c *world.Contents, h *world.History) error {
-		if !h.UndoStep(c, s.clock.Now()) {
+	return s.revert(ctx, key, "Undo", func(c *world.Contents, h *world.History, at time.Time) error {
+		if !h.UndoStep(c, at) {
 			return errtext.Wrap(errtext.ErrInvalidInput, "There is nothing to undo.")
 		}
 		return nil
@@ -67,8 +60,8 @@ func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) (edited, restored
 
 // Redo makes the last edit that Undo took back again, and returns as Undo does.
 func (s *Worlds) Redo(ctx context.Context, key ident.WorldKey) (before, after world.World, err error) {
-	return s.revert(ctx, key, "Redo", func(c *world.Contents, h *world.History) error {
-		if !h.RedoStep(c, s.clock.Now()) {
+	return s.revert(ctx, key, "Redo", func(c *world.Contents, h *world.History, at time.Time) error {
+		if !h.RedoStep(c, at) {
 			return errtext.Wrap(errtext.ErrInvalidInput, "There is nothing to redo.")
 		}
 		return nil
@@ -79,8 +72,8 @@ const noSuchVersion = "There is no version %d of this World."
 
 // Restore makes the World and its cards what the version holds, as a new version.
 func (s *Worlds) Restore(ctx context.Context, key ident.WorldKey, number int) error {
-	_, _, err := s.revert(ctx, key, "The restore", func(c *world.Contents, h *world.History) error {
-		if !h.Restore(c, number, s.clock.Now()) {
+	_, _, err := s.revert(ctx, key, "The restore", func(c *world.Contents, h *world.History, at time.Time) error {
+		if !h.Restore(c, number, at) {
 			return errtext.Wrapf(errtext.ErrNotFound, noSuchVersion, number)
 		}
 		return nil
@@ -110,18 +103,20 @@ func (s *Worlds) Version(ctx context.Context, key ident.WorldKey, number int) (w
 // revert writes an earlier state back, and returns the World before and after. action is the name
 // that a refusal gives to the request.
 func (s *Worlds) revert(
-	ctx context.Context, key ident.WorldKey, action string, change func(*world.Contents, *world.History) error,
+	ctx context.Context, key ident.WorldKey, action string, change func(*world.Contents, *world.History, time.Time) error,
 ) (before, after world.World, err error) {
 	var was, now world.Contents
-	err = writeWorld(ctx, s.store.RevertWorld, key, func(c *world.Contents, h *world.History) error {
+	found := false
+	err = s.store.RevertWorld(ctx, key, func(c *world.Contents, h *world.History, at time.Time) error {
+		found = true
 		was = c.Clone()
-		if err := change(c, h); err != nil {
+		if err := change(c, h, at); err != nil {
 			return err
 		}
 		now = c.Clone()
 		return nil
 	})
-	if err != nil {
+	if err = editError(key, found, err); err != nil {
 		return world.World{}, world.World{}, s.refusal(ctx, action, was, now, err)
 	}
 	return was.World, now.World, nil

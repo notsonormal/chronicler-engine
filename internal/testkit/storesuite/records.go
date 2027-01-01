@@ -530,27 +530,38 @@ func testPurgeLLMPrompts(t *testing.T, design storetest.Design) {
 func testImagesAndGC(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
-		storetest.WantErr(t, "empty data", env.Store.PutImage(ctx, world.Image{Hash: storetest.HashBytes(nil), MIMEType: world.ImagePNG}), errtext.ErrInvalidInput)
-		storetest.WantErr(t, "bad mime", env.Store.PutImage(ctx, storetest.MakeImage("image/gif", []byte("gif"))), errtext.ErrInvalidInput)
+		// An image that an edit brings is checked, also when no card names it.
+		bring := func(img world.Image) error {
+			return env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+				c.NewImages = []world.Image{img}
+				return nil
+			})
+		}
+		storetest.WantErr(t, "empty data", bring(world.Image{Hash: storetest.HashBytes(nil), MIMEType: world.ImagePNG}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "bad mime", bring(storetest.MakeImage("image/gif", []byte("gif"))), errtext.ErrInvalidInput)
 		badHash := storetest.MakeImage(world.ImagePNG, []byte("abc"))
 		badHash.Hash = strings.ToUpper(badHash.Hash)
-		storetest.WantErr(t, "uppercase hash", env.Store.PutImage(ctx, badHash), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "uppercase hash", bring(badHash), errtext.ErrInvalidInput)
 		wrongHash := storetest.MakeImage(world.ImagePNG, []byte("abc"))
 		wrongHash.Hash = storetest.HashBytes([]byte("xyz"))
-		storetest.WantErr(t, "wrong hash", env.Store.PutImage(ctx, wrongHash), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "wrong hash", bring(wrongHash), errtext.ErrInvalidInput)
 
 		img1 := storetest.MakeImage(world.ImagePNG, []byte("portrait-one"))
 		img2 := storetest.MakeImage(world.ImageJPEG, []byte("portrait-two"))
 		imgUnref := storetest.MakeImage(world.ImageWebP, []byte("uploaded-concurrently"))
 
 		env.Commits.Reset()
-		storetest.WantOK(t, "PutImage img1", env.Store.PutImage(ctx, img1))
-		storetest.AssertCommits(t, "PutImage new", env.Commits, 1)
-		img1.Data[0] = 'X'
+		storetest.WantOK(t, "an image that no card names", bring(img1))
+		storetest.AssertCommits(t, "an image that no card names", env.Commits, 0)
+		free := world.Persona{Key: "holder", CardSheet: world.CardSheet{ProfileImage: world.UploadedImagePrefix + img1.Hash}}
+		sent := storetest.MakeImage(world.ImagePNG, []byte("portrait-one"))
+		storetest.WantOK(t, "a card with its image", env.Store.SavePersona(ctx, free, sent))
+		storetest.AssertCommits(t, "a card with its image", env.Commits, 1)
+		sent.Data[0] = 'X'
 		got, err := env.Store.Image(ctx, img1.Hash)
 		storetest.WantOK(t, "Image img1", err)
 		if !bytes.Equal(got.Data, []byte("portrait-one")) {
-			t.Fatalf("PutImage did not copy data")
+			t.Fatalf("the store did not copy the data")
 		}
 		got.Data[0] = 'Y'
 		got2, err := env.Store.Image(ctx, img1.Hash)
@@ -558,13 +569,15 @@ func testImagesAndGC(t *testing.T, design storetest.Design) {
 		if !bytes.Equal(got2.Data, []byte("portrait-one")) {
 			t.Fatalf("Image did not copy data")
 		}
-		dup := storetest.MakeImage(world.ImagePNG, []byte("portrait-one"))
 		env.Commits.Reset()
-		storetest.WantOK(t, "PutImage dup", env.Store.PutImage(ctx, dup))
-		storetest.AssertCommits(t, "PutImage dup", env.Commits, 0)
+		storetest.WantOK(t, "the same card and image", env.Store.SavePersona(ctx, free, img1))
+		storetest.WantOK(t, "delete the holder", env.Store.DeletePersona(ctx, free.Key))
+		_, err = env.Store.Image(ctx, img1.Hash)
+		storetest.WantErr(t, "an image goes with the last card that names it", err, errtext.ErrNotFound)
 
-		storetest.WantOK(t, "PutImage img2", env.Store.PutImage(ctx, img2))
-		storetest.WantOK(t, "PutImage unref", env.Store.PutImage(ctx, imgUnref))
+		storetest.WantOK(t, "seed img1", storetest.PutImage(ctx, env.Store, img1))
+		storetest.WantOK(t, "seed img2", storetest.PutImage(ctx, env.Store, img2))
+		storetest.WantOK(t, "seed imgUnref", storetest.PutImage(ctx, env.Store, imgUnref))
 		hashes, err := env.Store.ListImageHashes(ctx)
 		storetest.WantOK(t, "ListImageHashes initial", err)
 		if !slices.Equal(hashes, []string{img1.Hash, img2.Hash, imgUnref.Hash}) {
@@ -588,7 +601,7 @@ func testImagesAndGC(t *testing.T, design storetest.Design) {
 			WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + img1.Hash},
 		}))
 		_, err = env.Store.Image(ctx, img2.Hash)
-		storetest.WantErr(t, "img2 GC'd", err, errtext.ErrNotFound)
+		storetest.WantOK(t, "the history of alpha holds img2", err)
 		_, err = env.Store.Image(ctx, img1.Hash)
 		storetest.WantOK(t, "img1 kept", err)
 		_, err = env.Store.Image(ctx, imgUnref.Hash)
@@ -600,13 +613,15 @@ func testImagesAndGC(t *testing.T, design storetest.Design) {
 		}
 		_, err = env.Store.Image(ctx, img1.Hash)
 		storetest.WantErr(t, "img1 GC'd after world delete", err, errtext.ErrNotFound)
+		_, err = env.Store.Image(ctx, img2.Hash)
+		storetest.WantErr(t, "img2 GC'd with the history of its World", err, errtext.ErrNotFound)
 		_, err = env.Store.Image(ctx, imgUnref.Hash)
 		storetest.WantOK(t, "imgUnref still kept", err)
 
 		imgChar := storetest.MakeImage(world.ImagePNG, []byte("beta-char-portrait"))
 		imgPers := storetest.MakeImage(world.ImagePNG, []byte("free-persona-portrait"))
-		storetest.WantOK(t, "PutImage char", env.Store.PutImage(ctx, imgChar))
-		storetest.WantOK(t, "PutImage pers", env.Store.PutImage(ctx, imgPers))
+		storetest.WantOK(t, "PutImage char", storetest.PutImage(ctx, env.Store, imgChar))
+		storetest.WantOK(t, "PutImage pers", storetest.PutImage(ctx, env.Store, imgPers))
 		storetest.WantOK(t, "SaveCharacter beta/aria img", storetest.SaveCharacter(ctx, env.Store, world.Character{
 			WorldKey: "beta", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + imgChar.Hash},
 		}))
@@ -616,28 +631,18 @@ func testImagesAndGC(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "DeleteCharacter beta/aria", storetest.DeleteCharacter(ctx, env.Store, "beta", "aria"))
 		storetest.WantOK(t, "DeletePersona traveler-free", storetest.DeletePersona(ctx, env.Store, "traveler-free"))
 		_, err = env.Store.Image(ctx, imgChar.Hash)
-		storetest.WantErr(t, "imgChar GC'd after DeleteCharacter", err, errtext.ErrNotFound)
+		storetest.WantOK(t, "the history of beta holds imgChar", err)
 		_, err = env.Store.Image(ctx, imgPers.Hash)
 		storetest.WantErr(t, "imgPers GC'd after DeletePersona", err, errtext.ErrNotFound)
 		_, err = env.Store.Image(ctx, imgUnref.Hash)
 		storetest.WantOK(t, "imgUnref survived card deletes", err)
+		storetest.WantOK(t, "DeleteWorld beta", env.Store.DeleteWorld(ctx, "beta"))
+		_, err = env.Store.Image(ctx, imgChar.Hash)
+		storetest.WantErr(t, "imgChar GC'd with the history of its World", err, errtext.ErrNotFound)
 		hashes, err = env.Store.ListImageHashes(ctx)
 		storetest.WantOK(t, "ListImageHashes final", err)
 		if !slices.Equal(hashes, []string{imgUnref.Hash}) {
 			t.Fatalf("ListImageHashes final = %v, want [%s]", hashes, imgUnref.Hash)
-		}
-
-		env.Commits.Reset()
-		storetest.WantOK(t, "DeleteImage missing", env.Store.DeleteImage(ctx, storetest.HashBytes([]byte("absent"))))
-		storetest.AssertCommits(t, "DeleteImage missing", env.Commits, 0)
-		storetest.WantOK(t, "DeleteImage unref", env.Store.DeleteImage(ctx, imgUnref.Hash))
-		storetest.AssertCommits(t, "DeleteImage unref", env.Commits, 1)
-		_, err = env.Store.Image(ctx, imgUnref.Hash)
-		storetest.WantErr(t, "imgUnref deleted", err, errtext.ErrNotFound)
-		hashes, err = env.Store.ListImageHashes(ctx)
-		storetest.WantOK(t, "ListImageHashes empty", err)
-		if len(hashes) != 0 {
-			t.Fatalf("ListImageHashes empty = %v, want []", hashes)
 		}
 	})
 }

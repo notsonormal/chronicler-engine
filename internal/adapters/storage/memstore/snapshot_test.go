@@ -40,8 +40,8 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 
 	img1 := storetest.MakeImage(world.ImagePNG, []byte("png-1"))
 	img2 := storetest.MakeImage(world.ImageJPEG, []byte("jpg-2"))
-	storetest.WantOK(t, "PutImage 1", orig.PutImage(ctx, img1))
-	storetest.WantOK(t, "PutImage 2", orig.PutImage(ctx, img2))
+	storetest.WantOK(t, "PutImage 1", storetest.PutImage(ctx, orig, img1))
+	storetest.WantOK(t, "PutImage 2", storetest.PutImage(ctx, orig, img2))
 
 	customWorld := storetest.ShippedWorldAlpha()
 	customWorld.Key = "custom_world"
@@ -264,7 +264,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 	base, err := memstore.OpenSnapshotStore(memstore.Config{Shipped: cache})
 	storetest.WantOK(t, "OpenSnapshotStore", err)
 	img := storetest.MakeImage(world.ImagePNG, []byte("portrait-payload-for-cap-test"))
-	storetest.WantOK(t, "PutImage", base.PutImage(context.Background(), img))
+	storetest.WantOK(t, "PutImage", storetest.PutImage(context.Background(), base, img))
 	storetest.WantOK(t, "SavePersona", storetest.SavePersona(context.Background(), base, world.Persona{
 		Key: "p_with_img", CardSheet: world.CardSheet{Name: "P", HeadshotImage: world.UploadedImagePrefix + img.Hash},
 	}))

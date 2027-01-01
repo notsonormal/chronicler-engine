@@ -26,10 +26,8 @@ func TestTheStorageLimitTakesHistoryOldestFirstAndARefusedEditTakesNone(t *testi
 	storetest.WantOK(t, "OpenWithConfig", err)
 	describe := func(text string) error {
 		clock.Advance(2 * time.Hour) // each edit is its own version
-		return st.UpdateWorld(ctx, "alpha", func(c *world.Contents, h *world.History) error {
-			before := c.Clone()
+		return st.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
 			c.World.Description = text
-			h.Record(before, *c, clock.Now())
 			return nil
 		})
 	}
@@ -41,7 +39,7 @@ func TestTheStorageLimitTakesHistoryOldestFirstAndARefusedEditTakesNone(t *testi
 
 	// Only the history names this image after the second edit.
 	img := storetest.MakeImage(world.ImagePNG, []byte("portrait"))
-	storetest.WantOK(t, "PutImage", st.PutImage(ctx, img))
+	storetest.WantOK(t, "PutImage", storetest.PutImage(ctx, st, img))
 	storetest.WantOK(t, "an edit with the image", describe("![]("+world.UploadedImagePrefix+img.Hash+")"))
 	storetest.WantOK(t, "an edit without it", describe("plain"))
 

@@ -44,7 +44,7 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	triggers, objectives := catalogue.NewTriggers(worlds), catalogue.NewObjectives(worlds)
 	first, err := store.World(ctx, "alpha")
 	storetest.WantOK(t, "World", err)
@@ -92,7 +92,7 @@ func TestUndoKeepsTheLastTwentyStepsAndForgetsADeletedWorld(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	storetest.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Mine"}))
 	name := func() string {
 		w, err := store.World(ctx, "mine")
@@ -122,9 +122,9 @@ func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	img := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nhall"))
-	storetest.WantOK(t, "PutImage", store.PutImage(ctx, img))
+	storetest.WantOK(t, "PutImage", storetest.PutImage(ctx, store, img))
 	withImage := func(path string) world.WorldMeta {
 		return world.WorldMeta{Name: "Mine", Map: world.Map{Regions: []world.Region{{
 			ID: "house", Name: "House", Rooms: []world.Room{{ID: "hall", Name: "Hall", ImagePath: path}},
@@ -148,7 +148,7 @@ func TestUndoTakesBackTheEditsOfCharactersAndWorldPersonas(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	characters, personas := catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)
 	cards := func() ([]world.Character, []world.Persona) {
 		t.Helper()
@@ -181,7 +181,7 @@ func TestUndoBringsBackADeletedShippedCard(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	characters := catalogue.NewCharacters(worlds)
 	first, err := store.Characters(ctx, "alpha")
 	storetest.WantOK(t, "Characters", err)
@@ -199,7 +199,7 @@ func TestUndoIsRefusedForAPersonaInUse(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	worlds := catalogue.NewWorlds(store)
 	personas := catalogue.NewPersonas(worlds)
 
 	_, err := personas.Create(ctx, "beta", world.Persona{Key: "pilot", CardSheet: world.CardSheet{Name: "Pilot"}}, catalogue.PortraitUploads{})

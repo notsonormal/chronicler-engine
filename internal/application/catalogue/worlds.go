@@ -19,14 +19,12 @@ type WorldDetails struct {
 
 type Worlds struct {
 	store        ports.Store
-	clock        ports.Clock
 	codec        WorldFileCodec
 	staticImages StaticImageReader
 }
 
-// NewWorlds takes the clock that dates the edits, and so ends a sitting of them.
-func NewWorlds(store ports.Store, clock ports.Clock) *Worlds {
-	return &Worlds{store: store, clock: clock}
+func NewWorlds(store ports.Store) *Worlds {
+	return &Worlds{store: store}
 }
 
 func (s *Worlds) WithWorldFiles(codec WorldFileCodec, staticImages StaticImageReader) *Worlds {

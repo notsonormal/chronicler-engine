@@ -16,6 +16,9 @@ type Contents struct {
 	World      World
 	Characters map[ident.CharacterID]CardSheet
 	Personas   map[ident.PersonaKey]CardSheet
+	// NewImages are the uploaded images that an edit brings with it. They are no part of a state of
+	// the World: the store keeps those that the World or a card names, in the write of the edit.
+	NewImages []Image
 }
 
 // NewContents takes, from personas, the ones of the World.
@@ -38,6 +41,7 @@ func (c Contents) Clone() Contents {
 		World:      c.World.Clone(),
 		Characters: make(map[ident.CharacterID]CardSheet, len(c.Characters)),
 		Personas:   make(map[ident.PersonaKey]CardSheet, len(c.Personas)),
+		NewImages:  slices.Clone(c.NewImages),
 	}
 	for id, sheet := range c.Characters {
 		out.Characters[id] = sheet.Clone()

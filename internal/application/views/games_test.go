@@ -36,7 +36,7 @@ func TestGamesPanelPaginationAndActiveExclusion(t *testing.T) {
 		}
 		lastID = id
 	}
-	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), nil)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), nil)
 	panel, err := reader.GamesPanel(ctx, &lastID, 1, false)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestGameSettingsFormShowsMissingPresetAndStatus(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {SendHeld: true},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 	form, found, err := reader.GameSettingsForm(ctx, id)
 	if err != nil || !found {
 		t.Fatalf("found=%v err=%v", found, err)

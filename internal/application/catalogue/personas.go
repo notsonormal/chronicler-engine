@@ -128,21 +128,22 @@ func (s *Personas) Create(ctx context.Context, worldKey ident.WorldKey, card wor
 			return world.Persona{}, fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, key)
 		}
 	}
-	// The checks run before the uploads are stored, and again in the write of a World Persona.
+	// A card that is refused as it is says so before its uploads are read.
 	prepared, err := preparePersona(worldKey, worldName, existing, key, "", card)
 	if err != nil {
 		return world.Persona{}, err
 	}
-	inserted, err := verifyAndStorePortraits(ctx, s.store, &card.CardSheet, uploads)
+	images, err := uploads.AttachTo(&card.CardSheet)
 	if err != nil {
 		return world.Persona{}, err
 	}
 	if worldKey == "" {
 		if prepared, err = preparePersona("", "", existing, key, "", card); err == nil {
-			err = s.store.SavePersona(ctx, prepared)
+			err = s.store.SavePersona(ctx, prepared, images...)
 		}
 	} else {
 		err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+			c.NewImages = images
 			if _, ok := c.Personas[key]; ok {
 				return fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, key)
 			}
@@ -155,7 +156,6 @@ func (s *Personas) Create(ctx context.Context, worldKey ident.WorldKey, card wor
 		})
 	}
 	if err != nil {
-		gcImages(ctx, s.store, inserted)
 		if errors.Is(err, errtext.ErrKeyReserved) {
 			return world.Persona{}, fmt.Errorf("%w: Persona key '%s' was deleted and cannot be reused", errtext.ErrKeyReserved, key)
 		}
@@ -248,16 +248,17 @@ func (s *Personas) Update(ctx context.Context, worldKey ident.WorldKey, key iden
 	if err != nil {
 		return world.Persona{}, err
 	}
-	inserted, err := verifyAndStorePortraits(ctx, s.store, &card.CardSheet, uploads)
+	images, err := uploads.AttachTo(&card.CardSheet)
 	if err != nil {
 		return world.Persona{}, err
 	}
 	if worldKey == "" {
 		if prepared, err = preparePersona("", "", existing, key, key, card); err == nil {
-			err = s.store.SavePersona(ctx, prepared)
+			err = s.store.SavePersona(ctx, prepared, images...)
 		}
 	} else {
 		err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+			c.NewImages = images
 			var err error
 			if prepared, err = preparePersona(worldKey, c.World.Name, c.PersonaList(), key, key, card); err != nil {
 				return err
@@ -267,7 +268,6 @@ func (s *Personas) Update(ctx context.Context, worldKey ident.WorldKey, key iden
 		})
 	}
 	if err != nil {
-		gcImages(ctx, s.store, inserted)
 		return world.Persona{}, mapUnknownImageError(card.CardSheet, err)
 	}
 	return prepared, nil

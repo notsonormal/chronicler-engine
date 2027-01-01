@@ -174,24 +174,15 @@ func (c *catalogStore) Character(ctx context.Context, wk ident.WorldKey, id iden
 	})
 }
 
-// freeKey refuses the key of a deleted shipped card. A revert brings that card back, so it frees the
-// key instead.
-func freeKey(ctx context.Context, q queryer, revert bool, kind, scope, id string) (reserved bool, err error) {
-	if !revert {
-		return tombed(ctx, q, kind, scope, id)
-	}
-	_, err = q.ExecContext(ctx, "DELETE FROM tombstones WHERE kind=? AND scope=? AND id=?", kind, scope, id)
-	return false, err
+// A card that is saved takes its key: only a revert can save one whose key a deletion reserved.
+func freeKey(ctx context.Context, q queryer, kind, scope, id string) error {
+	_, err := q.ExecContext(ctx, "DELETE FROM tombstones WHERE kind=? AND scope=? AND id=?", kind, scope, id)
+	return err
 }
 
-func putCharacter(ctx context.Context, q queryer, ch world.Character, revert bool) error {
-	if ch.ID == "" {
-		return bad("character needs an id")
-	}
-	if t, err := freeKey(ctx, q, revert, "character", string(ch.WorldKey), string(ch.ID)); err != nil {
+func putCharacter(ctx context.Context, q queryer, ch world.Character) error {
+	if err := freeKey(ctx, q, "character", string(ch.WorldKey), string(ch.ID)); err != nil {
 		return err
-	} else if t {
-		return fmt.Errorf("%w: character %q in world %q", errtext.ErrKeyReserved, ch.ID, ch.WorldKey)
 	}
 	row, err := newCardRow(string(ch.WorldKey), string(ch.ID), ch.CardSheet)
 	if err != nil {
@@ -271,14 +262,9 @@ func putPersona(ctx context.Context, q queryer, p world.Persona) error {
 	return err
 }
 
-func (c *catalogStore) putWorldPersona(ctx context.Context, q queryer, p world.Persona, revert bool) error {
-	if p.Key == "" {
-		return bad("persona key is empty")
-	}
-	if t, err := freeKey(ctx, q, revert, "persona", "", string(p.Key)); err != nil {
+func (c *catalogStore) putWorldPersona(ctx context.Context, q queryer, p world.Persona) error {
+	if err := freeKey(ctx, q, "persona", "", string(p.Key)); err != nil {
 		return err
-	} else if t {
-		return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, p.Key)
 	}
 	old, err := c.personaQ(ctx, q, p.Key)
 	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
@@ -306,38 +292,36 @@ func (c *catalogStore) removePersona(ctx context.Context, q queryer, key ident.P
 	return nil
 }
 
-func (c *catalogStore) SavePersona(ctx context.Context, p world.Persona) error {
-	if p.Key == "" {
-		return bad("persona key is empty")
-	}
-	if !p.IsFree() {
-		return bad("a World Persona is written with its World")
-	}
+func (c *catalogStore) SavePersona(ctx context.Context, p world.Persona, images ...world.Image) error {
 	return c.db.writeStory(ctx, func(q queryer) error {
-		if t, err := tombed(ctx, q, "persona", "", string(p.Key)); err != nil {
-			return err
-		} else if t {
-			return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, p.Key)
-		}
-		var had []string
+		var had *world.Persona
 		visible, err := c.personaQ(ctx, q, p.Key)
 		if err != nil && !errors.Is(err, errtext.ErrNotFound) {
 			return err
 		}
 		if err == nil {
-			if !visible.IsFree() {
-				return fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, p.Key)
-			}
-			had = visible.UploadedImageRefs()
+			had = &visible
 		}
-		if err := checkImageRefs(ctx, q, world.MissingRefs(had, p.UploadedImageRefs())); err != nil {
+		w, err := world.NewPersonaWrite(had, p, images)
+		if err != nil {
+			return err
+		}
+		if t, err := tombed(ctx, q, "persona", "", string(p.Key)); err != nil {
+			return err
+		} else if t {
+			return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, p.Key)
+		}
+		if err := checkImageRefs(ctx, q, w.NeedImages, w.Images); err != nil {
 			return err
 		}
 		old, stored, err := storedPersona(ctx, q, p.Key)
 		if err != nil {
 			return err
 		}
-		if err := putPersona(ctx, q, p); err != nil {
+		if err := insertImages(ctx, q, w.Images); err != nil {
+			return err
+		}
+		if err := putPersona(ctx, q, w.Persona); err != nil {
 			return err
 		}
 		if stored {

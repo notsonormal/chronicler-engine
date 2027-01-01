@@ -252,17 +252,19 @@ func (h *History) Record(before, after Contents, at time.Time) {
 	h.Redo = nil
 }
 
-// Restore makes current the contents of a version, as a new version that Undo can take back. It is
-// false when there is no such version.
+// Restore makes current the contents of a version, as a new version that Undo can take back. A
+// version with the contents of current changes nothing. It is false when there is no such version.
 func (h *History) Restore(current *Contents, number int, at time.Time) bool {
 	restored, ok := h.Version(*current, number)
 	if !ok {
 		return false
 	}
-	h.keepVersion(*current, restored, at, true)
-	if back := Diff(restored, *current); !back.Empty() {
-		h.Undo = h.push(h.Undo, back, at)
+	back := Diff(restored, *current)
+	if back.Empty() {
+		return true
 	}
+	h.keepVersion(*current, restored, at, true)
+	h.Undo = h.push(h.Undo, back, at)
 	h.Redo = nil
 	*current = restored
 	return true
@@ -324,19 +326,11 @@ func (h *History) keepVersion(before, after Contents, at time.Time, fresh bool) 
 // stamp gives a time that reads back equal from a store.
 func stamp(at time.Time) time.Time { return at.UTC().Round(0) }
 
-// Bytes says about how much memory the History takes.
-func (h History) Bytes() int64 {
-	var n int64
-	for _, v := range h.Older {
-		n += v.Back.Bytes() + 48
-	}
-	for _, steps := range [][]Step{h.Undo, h.Redo} {
-		for _, s := range steps {
-			n += s.Back.Bytes() + 48
-		}
-	}
-	return n
-}
+// rowBytes is what a version or a step takes besides its Patch.
+const rowBytes = 48
+
+// RowBytes says about how much memory a version or a step with this Patch takes.
+func RowBytes(back Patch) int64 { return back.Bytes() + rowBytes }
 
 // UploadedImageRefs gives each uploaded image that a version or a step names.
 func (h History) UploadedImageRefs() []string {
@@ -353,48 +347,54 @@ func (h History) UploadedImageRefs() []string {
 }
 
 // DropOldest makes room: of all the histories it drops the oldest version, when there is no version
-// left the oldest Undo step, and then the oldest Redo step. It is false when nothing is left. It
-// changes the map and leaves the histories that the map held untouched.
-func DropOldest(histories map[ident.WorldKey]History) bool {
+// left the oldest Undo step, and then the oldest Redo step. It gives the Patch that went, and false
+// when nothing is left. It changes the map and leaves the histories that the map held untouched.
+func DropOldest(histories map[ident.WorldKey]History) (Patch, bool) {
 	drops := []struct {
-		at   func(History) (time.Time, bool)
-		drop func(*History)
+		first func(History) (time.Time, Patch, bool)
+		drop  func(*History)
 	}{
 		{
-			func(h History) (time.Time, bool) { return firstAt(h.Older, func(v Version) time.Time { return v.At }) },
+			func(h History) (time.Time, Patch, bool) {
+				if len(h.Older) == 0 {
+					return time.Time{}, Patch{}, false
+				}
+				return h.Older[0].At, h.Older[0].Back, true
+			},
 			func(h *History) { h.Older = h.Older[1:] },
 		},
 		{
-			func(h History) (time.Time, bool) { return firstAt(h.Undo, func(s Step) time.Time { return s.At }) },
+			func(h History) (time.Time, Patch, bool) { return firstStep(h.Undo) },
 			func(h *History) { h.Undo = h.Undo[1:] },
 		},
 		{
-			func(h History) (time.Time, bool) { return firstAt(h.Redo, func(s Step) time.Time { return s.At }) },
+			func(h History) (time.Time, Patch, bool) { return firstStep(h.Redo) },
 			func(h *History) { h.Redo = h.Redo[1:] },
 		},
 	}
 	for _, d := range drops {
 		var found ident.WorldKey
+		var back Patch
 		var oldest time.Time
 		ok := false
 		for _, key := range slices.Sorted(maps.Keys(histories)) {
-			if at, has := d.at(histories[key]); has && (!ok || at.Before(oldest)) {
-				found, oldest, ok = key, at, true
+			if at, patch, has := d.first(histories[key]); has && (!ok || at.Before(oldest)) {
+				found, back, oldest, ok = key, patch, at, true
 			}
 		}
 		if ok {
 			h := histories[found]
 			d.drop(&h)
 			histories[found] = h
-			return true
+			return back, true
 		}
 	}
-	return false
+	return Patch{}, false
 }
 
-func firstAt[T any](list []T, at func(T) time.Time) (time.Time, bool) {
-	if len(list) == 0 {
-		return time.Time{}, false
+func firstStep(steps []Step) (time.Time, Patch, bool) {
+	if len(steps) == 0 {
+		return time.Time{}, Patch{}, false
 	}
-	return at(list[0]), true
+	return steps[0].At, steps[0].Back, true
 }

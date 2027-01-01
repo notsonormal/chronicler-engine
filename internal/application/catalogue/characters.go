@@ -125,16 +125,17 @@ func (s *Characters) Create(ctx context.Context, worldKey ident.WorldKey, card w
 			return world.Character{}, fmt.Errorf("%w: A Character with key '%s' already exists", errtext.ErrDuplicateName, id)
 		}
 	}
-	// The checks run before the uploads are stored, and again in the write.
+	// A card that is refused as it is says so before its uploads are read.
 	if _, err := prepareCharacter(w, existing, id, "", card); err != nil {
 		return world.Character{}, err
 	}
-	inserted, err := verifyAndStorePortraits(ctx, s.store, &card.CardSheet, uploads)
+	images, err := uploads.AttachTo(&card.CardSheet)
 	if err != nil {
 		return world.Character{}, err
 	}
 	var prepared world.Character
 	err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+		c.NewImages = images
 		if _, ok := c.Characters[id]; ok {
 			return fmt.Errorf("%w: A Character with key '%s' already exists", errtext.ErrDuplicateName, id)
 		}
@@ -146,7 +147,6 @@ func (s *Characters) Create(ctx context.Context, worldKey ident.WorldKey, card w
 		return nil
 	})
 	if err != nil {
-		gcImages(ctx, s.store, inserted)
 		if errors.Is(err, errtext.ErrKeyReserved) {
 			return world.Character{}, fmt.Errorf("%w: Character key '%s' was deleted and cannot be reused", errtext.ErrKeyReserved, id)
 		}
@@ -223,12 +223,13 @@ func (s *Characters) Update(ctx context.Context, worldKey ident.WorldKey, key id
 	if _, err := prepareCharacter(w, existing, key, key, card); err != nil {
 		return world.Character{}, err
 	}
-	inserted, err := verifyAndStorePortraits(ctx, s.store, &card.CardSheet, uploads)
+	images, err := uploads.AttachTo(&card.CardSheet)
 	if err != nil {
 		return world.Character{}, err
 	}
 	var prepared world.Character
 	err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+		c.NewImages = images
 		var err error
 		if prepared, err = prepareCharacter(c.World, c.CharacterList(), key, key, card); err != nil {
 			return err
@@ -237,7 +238,6 @@ func (s *Characters) Update(ctx context.Context, worldKey ident.WorldKey, key id
 		return nil
 	})
 	if err != nil {
-		gcImages(ctx, s.store, inserted)
 		return world.Character{}, mapUnknownImageError(card.CardSheet, err)
 	}
 	return prepared, nil

@@ -37,7 +37,7 @@ func TestMigration23GivesAStoredWorldAnEmptyHistory(t *testing.T) {
 	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
 	storetest.WantOK(t, "OpenSQLite migrates v22", err)
 	t.Cleanup(func() { _ = st.Close() })
-	worlds := catalogue.NewWorlds(st, storetest.NewClock(storetest.BaseTime()))
+	worlds := catalogue.NewWorlds(st)
 
 	marks, err := worlds.Versions(ctx, "old_world")
 	storetest.WantOK(t, "Versions", err)

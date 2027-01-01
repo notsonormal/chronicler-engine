@@ -67,10 +67,9 @@ func testOnCommitCounts(t *testing.T, design storetest.Design) {
 		storetest.AssertCommits(t, "Purge 0 rows", env.Commits, 0)
 
 		img := storetest.MakeImage(world.ImagePNG, []byte("commit-img"))
-		storetest.WantOK(t, "PutImage new", env.Store.PutImage(ctx, img))
-		storetest.AssertCommits(t, "PutImage new", env.Commits, 1)
-		storetest.WantOK(t, "PutImage dup", env.Store.PutImage(ctx, img))
-		storetest.AssertCommits(t, "PutImage dup", env.Commits, 0)
+		free := world.Persona{Key: "commit-free", CardSheet: world.CardSheet{ProfileImage: world.UploadedImagePrefix + img.Hash}}
+		storetest.WantOK(t, "a Persona with its image", env.Store.SavePersona(ctx, free, img))
+		storetest.AssertCommits(t, "a card and its image", env.Commits, 1)
 
 		var readErr error
 		env.Commits.SetHook(func() {
@@ -443,7 +442,7 @@ func testRollbackAndMissingGame(t *testing.T, design storetest.Design) {
 	})
 }
 
-func dropTriggers(c *world.Contents, _ *world.History) error {
+func dropTriggers(c *world.Contents) error {
 	w := &c.World
 	w.Triggers = nil
 	return nil

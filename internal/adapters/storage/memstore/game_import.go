@@ -35,7 +35,6 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 		}
 	}
 	imgsCopy := make([]world.Image, 0, len(imp.World.Images))
-	newImgHashes := make(map[string]bool, len(imp.World.Images))
 	for _, img := range imp.World.Images {
 		cp := world.Image{
 			Hash:     img.Hash,
@@ -43,7 +42,6 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			Data:     slices.Clone(img.Data),
 		}
 		imgsCopy = append(imgsCopy, cp)
-		newImgHashes[cp.Hash] = true
 	}
 
 	var freePersonaCopy *world.Persona
@@ -79,16 +77,16 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 					return false, err
 				}
 			}
-			if err := s.checkImageRefsLocked(newImgHashes, world.UploadedImageRefs(wCopy)); err != nil {
+			if err := s.checkImageRefsLocked(imgsCopy, world.UploadedImageRefs(wCopy)); err != nil {
 				return false, err
 			}
 			for _, ch := range charsCopy {
-				if err := s.checkImageRefsLocked(newImgHashes, ch.UploadedImageRefs()); err != nil {
+				if err := s.checkImageRefsLocked(imgsCopy, ch.UploadedImageRefs()); err != nil {
 					return false, err
 				}
 			}
 			for _, p := range persCopy {
-				if err := s.checkImageRefsLocked(newImgHashes, p.UploadedImageRefs()); err != nil {
+				if err := s.checkImageRefsLocked(imgsCopy, p.UploadedImageRefs()); err != nil {
 					return false, err
 				}
 			}
@@ -100,7 +98,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			if err := s.checkPersonaFreeLocked(freePersonaCopy.Key); err != nil {
 				return false, err
 			}
-			if err := s.checkImageRefsLocked(newImgHashes, freePersonaCopy.UploadedImageRefs()); err != nil {
+			if err := s.checkImageRefsLocked(imgsCopy, freePersonaCopy.UploadedImageRefs()); err != nil {
 				return false, err
 			}
 		}
@@ -325,12 +323,18 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 		for _, pr := range presetsCopy {
 			addBytes += presetBytes(pr)
 		}
-		if err := s.checkLimitLocked(addBytes, importedRefs(imgsCopy)...); err != nil {
+		takeRoom := s.checkLimitLocked
+		if !imp.ReuseWorld {
+			takeRoom = func(delta int64, written ...string) error {
+				return s.forgetHistoryLocked(wCopy.Key, delta, written...)
+			}
+		}
+		if err := takeRoom(addBytes, importedRefs(imgsCopy)...); err != nil {
 			return false, err
 		}
 
 		s.games.Seqs = nextSeqs
-		s.putImportedImagesLocked(imgsCopy)
+		s.putImagesLocked(imgsCopy)
 		if !imp.ReuseWorld {
 			s.worlds[wCopy.Key] = wCopy
 			s.worldsBytes += wCopy.Bytes()

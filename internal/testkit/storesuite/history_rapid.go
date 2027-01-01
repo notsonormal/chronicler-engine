@@ -123,7 +123,7 @@ func undoRandomEdits(rt *rapid.T, design storetest.Design, shipped ports.Shipped
 	stores[1].want(rt, "after the edits", key, end)
 
 	for _, s := range stores {
-		worlds := func() *catalogue.Worlds { return catalogue.NewWorlds(s.store, s.clock) }
+		worlds := func() *catalogue.Worlds { return catalogue.NewWorlds(s.store) }
 		takeAll := func(move func(context.Context, ident.WorldKey) (world.World, world.World, error)) {
 			for {
 				if _, _, err := move(ctx, key); errors.Is(err, errtext.ErrInvalidInput) {
@@ -173,12 +173,12 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 	if err != nil {
 		return err
 	}
-	worlds := catalogue.NewWorlds(s.store, s.clock)
+	worlds := catalogue.NewWorlds(s.store)
 	characters, personas := catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)
 	sheet := world.CardSheet{Name: "Card " + e.text, Description: e.text}
 	if e.image > 0 {
 		img := storetest.MakeImage(world.ImagePNG, []byte(fmt.Sprintf("image-%d", e.image)))
-		if err := s.store.PutImage(ctx, img); err != nil {
+		if err := storetest.PutImage(ctx, s.store, img); err != nil {
 			return err
 		}
 		sheet.HeadshotImage = world.UploadedImagePrefix + img.Hash

@@ -36,7 +36,7 @@ func (p *playStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident
 			if !vis {
 				return &ports.ReadError{Record: failure.RecordWorld, Err: errtext.ErrNotFound}
 			}
-			if err := insertImportedImages(ctx, q, imp.World.Images); err != nil {
+			if err := insertImages(ctx, q, imp.World.Images); err != nil {
 				return err
 			}
 		}
@@ -46,7 +46,7 @@ func (p *playStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident
 			if err := p.cat.checkImportedPersonaFree(ctx, q, fp.Key); err != nil {
 				return err
 			}
-			if err := checkImages(ctx, q, fp.CardSheet); err != nil {
+			if err := checkImageRefs(ctx, q, fp.CardSheet.UploadedImageRefs(), nil); err != nil {
 				return err
 			}
 			row, err := newCardRow("", string(fp.Key), fp.CardSheet)

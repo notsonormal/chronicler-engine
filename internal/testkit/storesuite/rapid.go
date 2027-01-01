@@ -370,8 +370,8 @@ func (d *diffRunner) step(idx int) {
 		return
 	case 18:
 		img := d.imgs[rapid.IntRange(0, len(d.imgs)-1).Draw(d.rt, fmt.Sprintf("img-%d", idx))]
-		errS = d.sq.PutImage(d.ctx, img)
-		errM = d.mem.PutImage(d.ctx, img)
+		errS = storetest.PutImage(d.ctx, d.sq, img)
+		errM = storetest.PutImage(d.ctx, d.mem, img)
 	case 19:
 		gid := d.pickGame(idx)
 		if rapid.Bool().Draw(d.rt, fmt.Sprintf("reset-%d", idx)) {

@@ -20,7 +20,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type charRefKey struct {
@@ -354,10 +353,10 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 		}
 		defer func() { _ = store.Close() }()
 
-		worldsSvc := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+		worldsSvc := catalogue.NewWorlds(store)
 		charsSvc := catalogue.NewCharacters(worldsSvc)
 		personasSvc := catalogue.NewPersonas(worldsSvc)
-		triggersSvc := catalogue.NewTriggers(catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)))
+		triggersSvc := catalogue.NewTriggers(catalogue.NewWorlds(store))
 		m := newRapidModel(shipped)
 
 		steps := rapid.IntRange(20, 35).Draw(rt, "steps")

@@ -22,7 +22,7 @@ import (
 func newHistoryFixture(t *testing.T) fixture {
 	t.Helper()
 	f := newFixture(t)
-	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store, storetest.NewClock(storetest.Now)), f.engine)
+	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine)
 	return f
 }
 
@@ -46,7 +46,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	var msgAdded, msgDeletedRoom, msgQuantFail ident.MessageID
 	addedState := story.SwipeState{
@@ -315,7 +315,7 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 			})
 		},
 	}
-	hTrim, err := views.NewReader(appendStore, catalogue.NewWorlds(appendStore, storetest.NewClock(storetest.Now)), eng).StoryHistory(ctx, f.game, 2)
+	hTrim, err := views.NewReader(appendStore, catalogue.NewWorlds(appendStore), eng).StoryHistory(ctx, f.game, 2)
 	storetest.WantOK(t, "StoryHistory trim on append", err)
 	if hTrim.TotalMessages != 51 || hTrim.FirstIndex != 51 || hTrim.LastIndex != 51 || len(hTrim.Entries) != 1 {
 		t.Fatalf("trimmed page 2 = Total:%d First:%d Last:%d Entries:%d", hTrim.TotalMessages, hTrim.FirstIndex, hTrim.LastIndex, len(hTrim.Entries))
@@ -332,7 +332,7 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 			})
 		},
 	}
-	hEmpty, err := views.NewReader(deleteStore, catalogue.NewWorlds(deleteStore, storetest.NewClock(storetest.Now)), eng).StoryHistory(ctx, f.game, 2)
+	hEmpty, err := views.NewReader(deleteStore, catalogue.NewWorlds(deleteStore), eng).StoryHistory(ctx, f.game, 2)
 	storetest.WantOK(t, "StoryHistory empty page on delete", err)
 	if hEmpty.FirstIndex != 0 || hEmpty.LastIndex != 0 || len(hEmpty.Entries) != 0 {
 		t.Fatalf("deleted page 2 = First:%d Last:%d Entries:%d, want 0/0/0", hEmpty.FirstIndex, hEmpty.LastIndex, len(hEmpty.Entries))
