@@ -11,6 +11,7 @@
     try {
       if (!form.hasAttribute("data-try-fresh")) {
         sessionStorage.setItem(storageKey(form), way);
+        plainAddress(form);
         return;
       }
       form.removeAttribute("data-try-fresh");
@@ -28,6 +29,15 @@
     const form = evt.target.closest?.("form[data-try]");
     if (form && !evt.detail.isError) dropDraftsOf(form.id);
   });
+
+  // The address of a screen can name the start, as "Try it from here" does. Once the run is kept,
+  // the address names the screen alone, so that a later load takes up the run.
+  function plainAddress(form) {
+    const plain = "world/" + form.dataset.try + "/try";
+    if (!screenRoot.dataset.worldsAddress?.startsWith(plain + "/")) return;
+    adoptWorldsAddress(plain);
+    writeWorldsHash(plain);
+  }
 
   // A load of the screen morphs it in, and a step is a swap of htmx into the form, after which the
   // newest Narration comes into view.

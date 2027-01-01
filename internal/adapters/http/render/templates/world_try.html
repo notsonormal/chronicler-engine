@@ -14,7 +14,7 @@
 {{range .Starts}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
 </select></label>{{end}}
 {{if .Reason}}<p class="try-warn">{{.Reason}}</p>{{else}}
-<p class="form-field-hint">This runs the rules of your World without the AI. You say what the AI says in a Game: where the player goes, who is there and which end conditions are met. It cannot know what the words of the narrator load.</p>
+<p class="form-field-hint">This runs the rules of your World without the AI. You say what the AI says in a Game: where the player goes, who is there and which end conditions are met. One step is one Narration, a reply of the AI. It cannot know what the words of the narrator load.</p>
 {{if .Opening}}<p class="try-opening">{{.Opening}}</p>{{end}}
 {{range .Started}}<p class="try-beat">Objective started: <a href="{{.Href}}">{{.Name}}</a></p>{{end}}
 <ol class="try-turns">{{range .Turns}}<li>

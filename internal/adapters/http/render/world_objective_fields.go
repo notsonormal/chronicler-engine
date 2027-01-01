@@ -32,6 +32,10 @@ func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *world
 
 	objectiveEvents(f, key, objective, o, href)
 	f.blocks = append(f.blocks, block{Heading: "In the story"})
+	try := TryAddress(key, world.PartRef{Kind: world.PartObjective, Key: objective})
+	f.blocks = append(f.blocks, block{Events: &eventList{Items: []link{{
+		Href: "#" + try.String(), Name: "Try it from here", Note: "Play the rules from this Objective, without the AI",
+	}}}})
 	objectiveNeeds(f, o, href(world.PartObjective))
 	objectiveNeededBy(f, key, objective, o, href(world.PartObjective), "&screen=edit")
 

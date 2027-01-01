@@ -56,6 +56,17 @@ type tryWaiting struct {
 	Reasons []worldeditor.TryReason
 }
 
+// tryStart is the part that the address of a run names: its start, when one was asked.
+func tryStart(way worldeditor.TryWay) world.PartRef {
+	switch {
+	case way.Objective != "":
+		return world.PartRef{Kind: world.PartObjective, Key: string(way.Objective)}
+	case way.Scenario != "":
+		return world.PartRef{Kind: world.PartScenario, Key: string(way.Scenario)}
+	}
+	return world.PartRef{}
+}
+
 // tryBody is all of the screen below its head. A step of the run draws it anew.
 type tryBody struct {
 	Key, URL, Way string
@@ -79,7 +90,7 @@ type tryBody struct {
 // WorldTry draws the screen "Try it".
 func (r *Renderer) WorldTry(v worldeditor.TryPage) (string, error) {
 	return r.run("worlds", worldsData{Try: &worldTryData{
-		Address: TryAddress(v.Key, world.PartRef{}).String(),
+		Address: TryAddress(v.Key, tryStart(v.Way)).String(),
 		Head:    newFrameHead(v.Key, v.Name, ScreenTry, v.CanUndo, v.CanRedo, v.Tally),
 		Body:    screenTryBody(v),
 	}})

@@ -1674,7 +1674,7 @@ a.btn-cyan {
 .try-now ul,
 .try-turns {
     list-style: none;
-    margin: 4px 0;
+    margin-block: 4px;
     padding: 0;
 }
 
