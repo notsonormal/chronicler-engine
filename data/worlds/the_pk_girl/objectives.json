@@ -238,7 +238,7 @@
     {
         "key": "chadwick_beaten",
         "name": "Chadwick is beaten",
-        "direction": "Chadwick attacks {{user}} in the control room. His glare drives a blinding pain into the skull. Under that glare {{user}} can hardly stand. He is too weak to hit Chadwick or to get past him to the switch, but he can reach the fire extinguisher on the wall. The pain stops when something breaks Chadwick's glare, such as a blast of the extinguisher in his face. That gives {{user}} one free move, and Chadwick is no fighter: a good blow puts him down. If {{user}} wastes that move, the pain comes back, and Chadwick throws the extinguisher behind him, out of reach. If nothing breaks the glare, {{user}} ends up on the floor.",
+        "direction": "Chadwick attacks {{user}} in the control room. His glare drives a blinding pain into the skull. Under that glare {{user}} can hardly stand. He is too weak to hit Chadwick or to get past him to the switch, but he can still reach things and throw them, and a fire extinguisher hangs on the wall. He touches it only when the player says so. Chadwick's power needs his eyes: while he cannot see {{user}}, there is no pain. A blast of the extinguisher in his face blinds him, and so does anything that covers his eyes. He stays blind until {{user}} has made his next move, and he is no fighter: one good blow or shove puts him down for good. If {{user}} wastes that move, the pain comes back, and Chadwick throws whatever blinded him out of reach. If nothing blinds him, {{user}} ends up on the floor.",
         "done_when": "Chadwick is out of the fight: he is knocked out, overpowered, dead, or has given up. Or Laurie's forcefield is down.",
         "needs": [
             "chadwick_on_guard"
@@ -263,7 +263,7 @@
     {
         "key": "the_roof",
         "name": "The roof",
-        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. He never runs away. While his knives are in the air, nobody gets near him. {{user}} can beat him, with his fists too, once Octal is knocked down or out of knives. Laurie helps with what {{user}} tries.",
+        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. He never runs away. While his knives fly free, nobody gets near him. {{user}} can get past them only with help or cover. Laurie helps with what {{user}} asks of her: she cannot beat Octal, but she can hold all his knives still for as long as {{user}} needs for his next move. Then the way is clear. Hand to hand, Octal is no stronger than {{user}}, and once he is knocked down, the next blow or a knot ends the fight.",
         "done_when": "The fight with Octal is over: he is beaten and cannot fight on, or he is dead. Knocked down for a moment does not count.",
         "needs": [
             "the_switch"
