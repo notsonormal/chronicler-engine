@@ -228,8 +228,8 @@
     {
         "key": "chadwick_on_guard",
         "name": "Chadwick on guard",
-        "direction": "Chadwick, left in charge while his leader is away, guards the switchboard in the control room. He stays there, and he attacks {{user}} when {{user}} comes in.",
-        "done_when": "Chadwick has attacked {{user}}, or Laurie's forcefield is down.",
+        "direction": "Chadwick, left in charge while his leader is away, guards the switchboard in the control room. He stays there, and as soon as {{user}} comes in, he attacks him with a glare that drives a blinding pain into the skull. His power needs his eyes, and he is no fighter: while he cannot see, one good blow puts him down for good.",
+        "done_when": "Chadwick has attacked {{user}} or is knocked out, or Laurie's forcefield is down.",
         "needs": [
             "the_valley_road"
         ],
