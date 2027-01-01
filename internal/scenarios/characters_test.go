@@ -249,9 +249,8 @@ func TestAddingACharacterRefusesABlankOrTakenName(t *testing.T) {
 			t.Errorf("name %q: status = %d %q, want 400", name, rec.Code, rec.Body)
 		}
 	}
-	chars, err := a.Store.Characters(context.Background(), "test")
-	if err != nil || len(chars) != 1 {
-		t.Fatalf("Characters = %+v, %v; want only the first one", chars, err)
+	if n := strings.Count(getHTML(t, a, editURI("test")), `href="#world/test/edit/character/`); n != 1 {
+		t.Fatalf("the list has %d Characters, want only the first one", n)
 	}
 	if !reflect.DeepEqual(storedWorld(t, a, "test"), before) {
 		t.Fatal("a refused add changed the World")
@@ -284,7 +283,7 @@ func TestSavingOneFieldOfACharacterKeepsTheOthersHerKeyAndAMissingRelationship(t
 		len(got.Relationships) != 1 || got.Relationships[0].With != "ghost_char" || got.Relationships[0].Static != "Long vanished." {
 		t.Fatalf("unexpected updated character: %+v", got)
 	}
-	if _, err := a.Store.Character(context.Background(), "redmist_estate", "hijack"); err == nil {
+	if strings.Contains(getHTML(t, a, editURI("redmist_estate")), "edit/character/hijack") {
 		t.Fatal("hijack key should not exist")
 	}
 	postExpectEmpty200(t, a, page, formOf("partner", "character:ghost_char", "relationship", "Still remembered."))

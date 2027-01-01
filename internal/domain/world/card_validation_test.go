@@ -67,16 +67,6 @@ func TestCleanInventoryAndRelationshipsValidation(t *testing.T) {
 	if !reflect.DeepEqual(inv, []string{"lantern", "key"}) {
 		t.Fatalf("CleanInventory = %#v", inv)
 	}
-	if rels, err := world.ParseRelationshipsJSON("   "); err != nil || len(rels) != 0 {
-		t.Fatalf("blank rels = (%#v, %v)", rels, err)
-	}
-	if _, err := world.ParseRelationshipsJSON("{bad"); err == nil {
-		t.Fatal("expected error for malformed relationships JSON")
-	}
-	if _, err := world.ParseRelationshipsJSON("{}"); err == nil {
-		t.Fatal("expected error for non-array relationships JSON")
-	}
-
 	cleaned, err := world.ValidateAndCleanRelationships("aria", []world.Relationship{
 		{With: "   ", Static: "  "},
 		{With: " bram ", Static: " Old rival "},

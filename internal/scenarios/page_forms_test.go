@@ -1,17 +1,17 @@
 package scenarios_test
 
 import (
-	"context"
+	"archive/zip"
+	"io"
+	"maps"
 	"net/http"
 	"net/url"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
@@ -165,30 +165,39 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 	}
 }
 
-// storedParts is what the store holds of a World and its cards.
-func storedParts(t *testing.T, a *harness.App, key ident.WorldKey) (world.World, []world.Character, []world.Persona) {
+// exportedWorld gives the files of the World file of a World: all that the World and its cards store.
+func exportedWorld(t *testing.T, a *harness.App, key ident.WorldKey) map[string]string {
 	t.Helper()
-	characters, err := a.Store.Characters(context.Background(), key)
+	body := getHTML(t, a, "/worlds/"+url.PathEscape(string(key))+"/export")
+	archive, err := zip.NewReader(strings.NewReader(body), int64(len(body)))
 	if err != nil {
-		t.Fatalf("Characters(%q): %v", key, err)
+		t.Fatalf("World file of %s: %v", key, err)
 	}
-	personas, err := a.Store.Personas(context.Background())
-	if err != nil {
-		t.Fatalf("Personas: %v", err)
+	files := map[string]string{}
+	for _, f := range archive.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatalf("%s of %s: %v", f.Name, key, err)
+		}
+		content, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatalf("%s of %s: %v", f.Name, key, err)
+		}
+		files[f.Name] = string(content)
 	}
-	personas = slices.DeleteFunc(personas, func(p world.Persona) bool { return !p.BelongsToWorld(key) })
-	return storedWorld(t, a, key), characters, personas
+	return files
 }
 
 // [docs/specs/worlds.md] SCENARIO: 43
 func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 	t.Parallel()
 	shipped := shippeddata.LoadShipped(t, "../../data")
-	a := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) { *s = shipped }))
+	a := harness.New(t, harness.NoGame(), harness.WithDataDir("../../data"),
+		harness.WithSeed(func(s *ports.Shipped) { *s = shipped }))
 
 	checked := map[string]int{}
 	for _, w := range shipped.Worlds {
-		stored, characters, personas := storedParts(t, a, w.Key)
+		before := exportedWorld(t, a, w.Key)
 		check := func(kind, collection, part string) {
 			page := editURI(string(w.Key), kind+"/"+part)
 			base := "/worlds/" + url.PathEscape(string(w.Key)) + "/" + collection + "/" + url.PathEscape(part)
@@ -204,28 +213,33 @@ func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 			changeEveryField(t, a, page, base, forms)
 			checked[kind]++
 		}
-		for _, s := range stored.Scenarios {
+		for _, s := range w.Scenarios {
 			check("scenario", "scenarios", string(s.ID))
 		}
-		for _, c := range characters {
-			check("character", "characters", string(c.ID))
+		for _, c := range shipped.Characters {
+			if c.WorldKey == w.Key {
+				check("character", "characters", string(c.ID))
+			}
 		}
-		for _, p := range personas {
-			check("persona", "personas", string(p.Key))
+		for _, p := range shipped.Personas {
+			if p.BelongsToWorld(w.Key) {
+				check("persona", "personas", string(p.Key))
+			}
 		}
-		for _, e := range stored.Lorebook.Entries {
+		for _, e := range w.Lorebook.Entries {
 			check("lore", "lore", string(e.Key))
 		}
-		after, afterCharacters, afterPersonas := storedParts(t, a, w.Key)
-		if !reflect.DeepEqual(after, stored) {
-			t.Errorf("%s changed:\n%+v\nwant\n%+v", w.Key, after, stored)
+		after := exportedWorld(t, a, w.Key)
+		for name := range maps.Keys(before) {
+			if after[name] != before[name] {
+				t.Errorf("%s: %s changed:\n%s\nwant\n%s", w.Key, name, after[name], before[name])
+			}
 		}
-		if !reflect.DeepEqual(afterCharacters, characters) {
-			t.Errorf("%s: Characters changed:\n%+v\nwant\n%+v", w.Key, afterCharacters, characters)
-		}
-		if !reflect.DeepEqual(afterPersonas, personas) {
-			t.Errorf("%s: World Personas changed:\n%+v\nwant\n%+v", w.Key, afterPersonas, personas)
+		if len(after) != len(before) {
+			t.Errorf("%s: %d files after, %d before", w.Key, len(after), len(before))
 		}
 	}
-	t.Logf("checked %v", checked)
+	if checked["scenario"] == 0 || checked["character"] == 0 || checked["persona"] == 0 || checked["lore"] == 0 {
+		t.Errorf("a kind of part was not checked: %v", checked)
+	}
 }

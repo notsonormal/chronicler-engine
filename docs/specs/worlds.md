@@ -4,66 +4,57 @@ Endpoints:
 - `GET /screen?parts=worlds&world_address=<address>&spoilers=1`, each parameter optional
 - `POST /quick-setup`
 - `GET /fragment/worlds/import`
-- `GET /worlds/:key/edit`
+- `POST /worlds/:key/settings`
+- `POST /worlds/:key/settings/room-image`
+- `POST /worlds/:key/scenarios`, `/scenarios/:id` and `/scenarios/:id/delete`
+- `POST /worlds/:key/lore`, `/lore/:id` and `/lore/:id/delete`
+- `GET /fragment/worlds/:key/map` and `POST /worlds/:key/map`
+- `GET /fragment/worlds/:key/versions` and `POST /worlds/:key/versions/:number/restore`
 - `GET /worlds/:key/export`
 - `POST /worlds/import`
-- `POST /worlds/:key`
 - `POST /worlds/:key/delete`
 
 ## Scenarios
 
 ### World Narrator Mode, Perspective and Tense
 
-#### Scenario 1: A World save writes Narrator Mode, Perspective and Tense
-
+#### Scenario 1: The World settings save Narrator Mode, Perspective and Tense
 ```gherkin
 Given a seeded World in Interactive Fiction mode with perspective "second" and tense "past"
-When the client POST /worlds/{key} with the full form carrying narrator_mode="novel", narrative_perspective="third", and narrative_tense="present"
-Then the response is a 200 with an empty body
+When the client saves narrator_mode="novel", then narrative_perspective="third", then narrative_tense="present"
+Then each response is a 200 with an empty body
 And the stored World carries mode "novel", perspective "third", and tense "present"
 ```
 
-#### Scenario 2: A World save omitting or passing an unknown Narrator Mode, Perspective or Tense answers 400 and writes nothing
-
+#### Scenario 2: An unknown Narrator Mode, Perspective or Tense answers 400 and writes nothing
 ```gherkin
 Given a seeded World in Interactive Fiction mode with perspective "second" and tense "past"
-When the client POST /worlds/{key} with the name "Typed Name" and the form omitting narrative_tense
-Then the response is a 400
-And the first line of the body starts with `The World "Typed Name" was not saved:`
-When the client POST /worlds/{key} with the name "Typed Name" and the form carrying narrator_mode="warp_drive"
-Then the response is a 400
-And the first line of the body starts with `The World "Typed Name" was not saved:` and names "warp_drive"
+When the client saves the value "warp_drive" as each of the three
+Then each response is a 400
+And the first line of each body starts with `The World "IF World" was not saved:` and names "warp_drive"
 And the stored World still carries mode "interactive_fiction", perspective "second", and tense "past"
 ```
 
 ### Options toggle grammar
 
 #### Scenario 3: The options toggle obeys the checkbox grammar
-
 ```gherkin
 Given a seeded world with options_always_on disabled
-When the client POST /worlds/{key} with the form carrying options_always_on="true"
+When the client saves options_always_on as "false" and "true", as a ticked box posts it
 Then the stored world's options_always_on is true
-When the client POST /worlds/{key} again with the form omitting options_always_on
+When the client saves options_always_on as "false" alone
 Then the stored world's options_always_on is false
 ```
 
-### World edit form
+### The World settings
 
-#### Scenario 4: The world edit form renders the Narrator Mode, Perspective and Tense selects with the stored values
-
+#### Scenario 4: The World settings show the stored choices and the hints of the fields
 ```gherkin
 Given a seeded world with key "if_world" in Interactive Fiction mode (Second person, Past)
-When the client GET /worlds/if_world/edit
-Then the response status is "200 OK"
-And the body contains "Edit World" (the edit form, not the create form)
-And the form posts to /worlds/if_world and holds the narrator_mode, narrative_perspective, and narrative_tense selects
-And the narrator_mode select renders "interactive_fiction" selected
-And the narrative_perspective select renders "second" selected
-And the narrative_tense select renders "past" selected
-And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
-And the form holds no fieldset, no legend, no saved flag, and no Cancel scope note
-And the editor root is a dialog form (`data-dialog-form`) with the title `edit-dialog-title`, and carries no hx-target
+When the client asks for the editor of the World
+Then the fields post to /worlds/if_world/settings
+And the Narrator Mode, Perspective and Tense selects show the stored values
+And the page holds the hints of Description, Writing style, and of the three choices
 ```
 
 #### Scenario 5: The Quick setup screen holds the fields that it posts
@@ -75,29 +66,27 @@ Then the body is a form that posts to /quick-setup with one "Create World" butto
 And it holds an input named for each field that the route reads: name, description, room, room_description, character, character_description, persona, persona_description and opening
 ```
 
-### A World update
+### The default starting scenario
 
-#### Scenario 6: A World update keeps the default Scenario only while the form still holds it
-
+#### Scenario 6: Deleting the default starting scenario leaves the World without one
 ```gherkin
-Given a seeded World whose default Scenario is "test_intro", which its Scenarios hold
-When the client POST /worlds/{key} with the full form whose Scenarios still hold "test_intro"
-Then the response is a 200 with an empty body
-And the stored World names "test_intro" as its default Scenario
-When the client POST /worlds/{key} with the full form whose Scenarios no longer hold "test_intro"
-Then the response is a 200 with an empty body
-And the stored World names no default Scenario
+Given a seeded World whose default starting scenario is "test_intro"
+When the client saves the name of that starting scenario
+Then the World still names "test_intro" as its default
+When the client deletes it
+Then the response names the default starting scenario
+And the stored World names no default
 ```
 
-### A failed World update
+### A refused map
 
-#### Scenario 7: A World update whose map or Scenarios field is not JSON answers 400
-
+#### Scenario 7: A map that is not JSON answers 400
 ```gherkin
-Given a seeded World
-When the client POST /worlds/{key} with the name "Typed Name" and either a map field or a Scenarios field that is not JSON
-Then each response status is "400 Bad Request"
-And the first line of each body starts with `The World "Typed Name" was not saved: Invalid map JSON` or `The World "Typed Name" was not saved: Invalid scenarios JSON`
+Given a seeded World "Bad Update"
+When the client POST /worlds/{key}/map with a text that is not JSON
+Then the response status is "400 Bad Request"
+And the first line of the body starts with `The World "Bad Update" was not saved: Invalid map JSON`
+And the World is unchanged
 ```
 
 ### The list of Worlds and the editor
@@ -215,47 +204,32 @@ Then a following GET /screen?parts=worlds still does not list "seed_a" and lists
 And a following GET /fragment/games/new does not list the World Persona of "seed_a"
 ```
 
-### The room image of the World form
+### The Default Room Image
 
-#### Scenario 23: The default room image field saves a path and drops an empty value
-
+#### Scenario 23: The Default Room Image saves a picture and drops an empty value
 ```gherkin
 Given a seeded World with no default room image
-When the client POST /worlds/{key} with a default room image field of "/x.png"
+When the client POST /worlds/{key}/settings/room-image with the picture "/x.png"
 Then the response is a 200 with an empty body
 And the stored World holds the default room image "/x.png"
-When the client POST /worlds/{key} with an empty default room image field
-Then the response is a 200 with an empty body
-And the stored World holds no default room image
+When the client posts an empty picture
+Then the stored World holds no default room image
 ```
 
-#### Scenario 24: A World update preserves its stored Triggers and Lorebook
-
+#### Scenario 24: Saving a field keeps the Triggers, the Lorebook and the Objectives
 ```gherkin
-Given a seeded World whose Triggers and Lorebook hold entries
-When the client POST /worlds/{key} with the full World form
-Then the response is a 200 with an empty body
-And the stored World keeps its Triggers and its Lorebook
+Given a seeded World with Triggers, Lorebook entries, Objectives with `needs` and `material`, and a starting scenario that names an Objective
+When the client saves the name of the World and the name of the starting scenario
+Then the stored World holds both names
+And it keeps its Triggers, its Lorebook, its Objectives and the Objectives of the starting scenario
 ```
 
-#### Scenario 25: A World update keeps its Objectives (with `needs` and `material`) and each Scenario's `objectives` list
-
-```gherkin
-Given a seeded World with Objectives carrying `needs` and `material`, and a Scenario whose `objectives` list names starting Objectives
-When the client POST /worlds/{key} with the full World form
-Then the response is a 200 with an empty body
-And the stored World keeps its Objectives with their `needs` and `material`
-And its Scenario keeps its `objectives` list
-```
-
-#### Scenario 26: Story frame and Writing style save and show in the World edit form
-
+#### Scenario 26: Story frame and Writing style save and show in the World settings
 ```gherkin
 Given a seeded World
-When the client POST /worlds/{key} with story_frame and writing_style text
-Then the response is a 200 with an empty body
-And the stored World holds both texts
-And GET /worlds/{key}/edit displays both texts in their textareas
+When the client saves a story_frame and a writing_style
+Then the stored World holds both texts
+And the World settings show both texts in their boxes
 ```
 
 #### Scenario 27: A blank Story frame or Writing style leaves no trace in a prompt
@@ -271,14 +245,12 @@ Then the prompt holds no placeholder, no lead-in, no <StoryFrame> and no <WorldW
 And the empty line after each placeholder goes with it
 ```
 
-#### Scenario 28: A Scenario's Start premise saves and loads through the World form
-
+#### Scenario 28: A Start premise saves and shows on the page of its starting scenario
 ```gherkin
-Given a seeded World whose Scenario carries a Start premise in scenarios_json
-When the client POST /worlds/{key} with the full World form carrying that Scenario's start_premise
-Then the response is a 200 with an empty body
-And the stored World keeps that Scenario's start_premise
-And GET /worlds/{key}/edit renders that start_premise inside scenarios_json
+Given a seeded World with a starting scenario
+When the client saves its start_premise
+Then the stored starting scenario holds it
+And the page of the starting scenario shows it in its box
 ```
 
 ### World export and import
@@ -335,19 +307,19 @@ And no World, Character, Persona, or uploaded image is created or modified
 
 ### World key validation and active-Room guard
 
-#### Scenario 35: A World update removing a map Room where an existing Game stands answers 400 while kept and added Rooms pass
+#### Scenario 35: A map that removes a Room where an existing Game stands answers 400 while kept and added Rooms pass
 
 ```gherkin
 Given a seeded World with map Rooms "hall" ("Great Hall") and "cellar" ("Wine Cellar")
 And an existing Game "Courtyard Game" standing in "hall"
-When the client POST /worlds/{key} with a map that removes "hall"
+When the client POST /worlds/{key}/map with a map that removes "hall"
 Then the response status is "400 Bad Request"
-And the first line of the body starts with `The World "Typed Name" was not saved:` and names the removed Room and "Courtyard Game"
+And the first line of the body starts with `The World "Keep Map World" was not saved:` and names the removed Room and "Courtyard Game"
 And the stored World keeps its map unchanged
-When the client POST /worlds/{key} with a map that keeps "hall" and removes "cellar"
+When the client POST /worlds/{key}/map with a map that keeps "hall" and removes "cellar"
 Then the response is a 200 with an empty body
 And the stored World holds the updated map
-When a Game of that World stands in an added Room outside the map and the client POST /worlds/{key} with a map that removes "hall"
+When a Game of that World stands in an added Room outside the map and the client POST /worlds/{key}/map with a map that removes "hall"
 Then the response is a 200 with an empty body
 And the stored World holds the updated map
 ```

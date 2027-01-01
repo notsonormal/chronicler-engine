@@ -1,7 +1,6 @@
 package world
 
 import (
-	"encoding/json"
 	"sort"
 	"strings"
 
@@ -119,17 +118,6 @@ func CleanInventory(raw string) []string {
 		}
 	}
 	return out
-}
-
-func ParseRelationshipsJSON(raw string) ([]Relationship, error) {
-	if strings.TrimSpace(raw) == "" {
-		return []Relationship{}, nil
-	}
-	var rels []Relationship
-	if err := json.Unmarshal([]byte(raw), &rels); err != nil || rels == nil {
-		return nil, errtext.New("Relationships field is malformed")
-	}
-	return rels, nil
 }
 
 func ValidateAndCleanRelationships(selfKey ident.CharacterID, relationships []Relationship) ([]Relationship, error) {

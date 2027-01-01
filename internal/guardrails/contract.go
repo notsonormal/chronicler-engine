@@ -76,16 +76,6 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "updateObjective", OptionalHandlerFields: others}},
 		}
 	}
-	// So it is with the World settings.
-	settingsField := func(form string, posts ...string) FormContract {
-		others := slices.DeleteFunc([]string{"name", "description", "story_frame", "writing_style", "narrator_mode", "narrative_perspective", "narrative_tense", "options_always_on"},
-			func(field string) bool { return slices.Contains(posts, field) })
-		return FormContract{
-			File:     tmpl + "world_editor.html",
-			Marker:   `id="world-` + form + `-{{.Key}}"`,
-			Handlers: []HandlerContract{{Func: "saveWorldSettings", OptionalHandlerFields: others}},
-		}
-	}
 	return []FormContract{
 		{
 			File:     "assets/index.html",
@@ -164,13 +154,7 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "saveGameSettings"}},
 		},
 		{
-			File:           tmpl + "character_form.html",
-			Marker:         `data-card-editor-form`,
-			Handlers:       []HandlerContract{{Func: "createCharacter"}, {Func: "updateCharacter"}},
-			TemplateFields: cardFields("BuildCharacterForm"),
-		},
-		{
-			File:     tmpl + "character_form.html",
+			File:     tmpl + "card_editor_shared.html",
 			Marker:   `hx-post="{{.DeleteAction}}"`,
 			Handlers: []HandlerContract{{Func: "deleteCharacter"}},
 		},
@@ -178,9 +162,7 @@ func DefaultFormContracts() []FormContract {
 			File:   tmpl + "persona_form.html",
 			Marker: `data-card-editor-form`,
 			Handlers: []HandlerContract{
-				{Func: "createWorldPersona"},
 				{Func: "createFreePersona"},
-				{Func: "updateWorldPersona"},
 				{Func: "updateFreePersona"},
 			},
 			TemplateFields: cardFields("BuildPersonaForm"),
@@ -205,10 +187,22 @@ func DefaultFormContracts() []FormContract {
 			},
 		},
 		{
-			File:   tmpl + "world_form.html",
-			Marker: `hx-post="/worlds/{{.Key}}"`,
-			// The key is readonly and still submitted; updateWorld reads it from the URL path.
-			Handlers: []HandlerContract{{Func: "updateWorld", IgnoredFormFields: []string{"key"}}},
+			File:   tmpl + "world_editor.html",
+			Marker: `class="frame-rel-new"`,
+			Handlers: []HandlerContract{{Func: "saveCharacter", OptionalHandlerFields: []string{
+				"name", "description", "personality", "scenario", "example_dialogue", "secrets",
+				"add_item", "remove_item", "mode", "add_key", "remove_key", "remove_partner",
+			}}},
+		},
+		{
+			File:     tmpl + "world_editor.html",
+			Marker:   `data-new-part`,
+			Handlers: []HandlerContract{{Func: "addScenario"}},
+		},
+		{
+			File:     tmpl + "world_editor.html",
+			Marker:   `data-map`,
+			Handlers: []HandlerContract{{Func: "saveMap"}},
 		},
 		{
 			File:     tmpl + "world_editor.html",
@@ -232,23 +226,6 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{
 				{Func: "createTrigger"},
 				{Func: "updateTrigger", IgnoredFormFields: []string{"key"}},
-			},
-		},
-		settingsField("name", "name"),
-		settingsField("description", "description"),
-		settingsField("story-frame", "story_frame"),
-		settingsField("writing-style", "writing_style"),
-		settingsField("mode", "narrator_mode"),
-		settingsField("perspective", "narrative_perspective"),
-		settingsField("tense", "narrative_tense"),
-		settingsField("options", "options_always_on"),
-		{
-			File:     tmpl + "world_editor.html",
-			Marker:   `id="world-image-{{.Key}}"`,
-			Handlers: []HandlerContract{{Func: "saveRoomImage"}},
-			TemplateFields: map[string]TemplateFieldSource{
-				"FieldName":       {ViewFunc: "RoomImageSlot", Struct: "CardPortraitSlot", Field: "FieldName"},
-				"UploadFieldName": {ViewFunc: "RoomImageSlot", Struct: "CardPortraitSlot", Field: "UploadFieldName"},
 			},
 		},
 		objectiveField("name", "name"),

@@ -51,7 +51,7 @@
 {{define "part-new"}}
 <div class="editor-form-container world-form-container" data-dialog-form>
 <h2 id="edit-dialog-title">{{.Title}}</h2>
-<form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded">
+<form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded" data-new-part>
 <label>Name
 <input type="text" name="name" autocomplete="off" required />
 </label>
@@ -69,7 +69,7 @@
 {{define "map-form"}}
 <div class="world-form-container" data-dialog-form>
 <h2 id="edit-dialog-title">Edit Map JSON of {{.Name}}</h2>
-<form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded">
+<form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded" data-map>
 <label>Map JSON:
 <textarea name="map_json" class="json-editor">
 {{.JSON}}</textarea>
@@ -279,11 +279,11 @@
 <p class="frame-label" id="{{.Input}}-label">{{.Label}}</p>
 {{template "world-hint" .Hint}}
 {{$id := .ID}}{{if .Items}}<ul class="frame-chips">{{range $i, $c := .Items}}<li class="frame-chip">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}<button type="button" class="frame-chip-remove" id="{{$id}}-remove-{{$i}}" aria-label="Remove {{.Name}}" title="Remove" hx-post="{{$url}}" hx-vals="{{.Remove}}" hx-swap="none" data-saved-flag="world-saved"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li>{{end}}</ul>{{end}}
-{{if .Text}}<form class="frame-add" {{template "world-saves" .}} hx-trigger="change, submit" data-adds>
+{{if .Text}}<form class="frame-add" {{template "world-saves" .}} hx-trigger="change, submit" data-keeps-typing data-adds>
 <input type="text" id="{{.Input}}" name="{{.AddName}}" placeholder="{{.Prompt}}" aria-label="{{.Prompt}}" autocomplete="off" />
 <button type="submit" class="btn-cyan">Add</button>
 {{template "world-slot" .}}
-</form>{{else if .Options}}<form class="frame-add" {{template "world-saves" .}} hx-trigger="change" data-adds>
+</form>{{else if .Options}}<form class="frame-add" {{template "world-saves" .}} hx-trigger="change" data-keeps-typing data-adds>
 <select id="{{.Input}}" name="{{.AddName}}" aria-label="{{.Prompt}}"><option value="" selected disabled>{{.Prompt}}</option>{{template "world-options" .Options}}</select>
 {{template "world-slot" .}}
 </form>{{else if not .Items}}<p class="frame-empty">None.</p>{{end}}
@@ -305,7 +305,7 @@
 </form>
 <button type="button" class="btn-danger" id="{{.ID}}-remove" aria-label="Remove the relationship with {{.With}}" hx-post="{{.SaveURL}}" hx-vals="{{.Remove}}" hx-swap="none" data-saved-flag="world-saved">Remove</button>
 </div>{{end}}
-{{with .NewRel}}<form class="frame-rel-new" {{template "world-saves" .}} hx-trigger="submit" data-adds>
+{{with .NewRel}}<form class="frame-rel-new" id="{{.ID}}" hx-post="{{.SaveURL}}" hx-swap="none" data-saved-flag="world-saved" hx-trigger="submit" data-keeps-typing data-adds>
 <label for="{{.Input}}">New relationship with</label>
 <select id="{{.Input}}" name="partner" required><option value="">Choose…</option>{{template "world-options" .Options}}</select>
 <textarea name="relationship" rows="2" required aria-label="How they treat or know this one" placeholder="How they treat or know this one"></textarea>
