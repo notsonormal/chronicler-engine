@@ -372,6 +372,14 @@
         }
     },
     {
+        "key": "katryn_ends_it",
+        "nudge": "Chadwick's attack moves on a step. Take the first of these that has not happened yet:\n1. The pain brings {{user}} to the floor. Chadwick walks up to him and looks down. \"So you're the intruder? Some intruder.\"\n2. Katryn has come in behind Chadwick with the fire extinguisher. One heavy clang on the head, and he crumples, out cold. The pain is gone at once. \"Chadwick, you won't be the complex administrator when I'm done with this place,\" she says. She points {{user}} to the switch that frees Laurie, if it is not thrown yet.\nOnly one step now. If Chadwick has not attacked yet, is beaten or has given up, or {{user}} is already winning in his own way, leave this out.",
+        "repeat": false,
+        "room_id": "control_room",
+        "after": 0,
+        "every": 2
+    },
+    {
         "key": "flip_the_switch",
         "nudge": "Laurie or Katryn points toward the control room, next door to the detainment room. One switch on its board drops the forcefield. If a fight is going on, or {{user}} is already going for the switch, leave this out.",
         "repeat": false,
