@@ -21,8 +21,8 @@ type QuickSetup struct {
 }
 
 // NewContents makes the World of the form: one Region with one Room, one Character, one World
-// Persona, and one starting scenario in that Room with the Character in it. The Region and the scenario have the name of the
-// World. newTag gives a new tag for each key.
+// Persona, and one starting scenario in that Room with the Character in it. The Region and the
+// scenario have the name of the World. newTag gives a new tag for each key.
 func (q QuickSetup) NewContents(newTag func() string) (Contents, error) {
 	name, key, err := newNamed(q.Name, "World", newTag())
 	if err != nil {

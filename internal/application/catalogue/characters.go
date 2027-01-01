@@ -32,8 +32,9 @@ type CharacterDeleteImpact struct {
 	ScenarioNames []string
 	// TriggerNames are the Triggers that stay and wait for her, so they never come.
 	TriggerNames []string
+	// LoadRule says that her loading mode or key words leave the Lorebook.
+	LoadRule bool
 	// UnloadedNames are the Triggers that stay and no longer bring her in.
-	LoadRule      bool
 	UnloadedNames []string
 	// DeletedNames are the Triggers that go, because they did nothing but bring her in.
 	DeletedNames       []string
