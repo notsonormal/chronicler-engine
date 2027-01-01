@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lets scripts/gate.py skip a slow step that already passed with the same inputs.
 
-The steps are `browser`, `rapid` and `traces`: they have no cache of their own.
+The steps are `browser`, `race`, `rapid` and `traces`: they have no cache of their own.
 
     key=$(python3 scripts/gate_reuse.py check <step> <command...>)   # exit 0: a pass is stored, skip the step
     python3 scripts/gate_reuse.py store <step> "$key" <start> <command...>   # it passed; start: date +%s.%N
@@ -31,7 +31,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAX_AGE_SECS = 7 * 24 * 3600
 
-SHARED_NOT_READ = r"[.]agents/skills/|docs/|[^/]+\.md$|scripts/hooks/|scripts/gate_tree_pass\.py$"
+NON_DOCS_NOT_READ = r"[.]agents/skills/|[^/]+\.md$|scripts/hooks/|scripts/gate_tree_pass\.py$"
+SHARED_NOT_READ = NON_DOCS_NOT_READ + r"|docs/"
 GO_TEST_STEPS_DO_NOT_READ = SHARED_NOT_READ + r"|tests/browser/"
 # Excluded even though scripts/gate.py runs the browser step, because the browser key hashes the command.
 OTHER_STEPS_ONLY = (
@@ -42,8 +43,12 @@ OTHER_STEPS_ONLY = (
 # internal/testkit/ is not in the engine that the browser tests start: the guardrail
 # TestTheImportsFollowTheLayers refuses it outside test files ("only a test file imports testkit"),
 # and it runs in every gate.
+# internal/guardrails runs uncached in scripts/gate.py so it always checks root *.md,
+# .agents/skills/, scripts/hooks/, and tests/browser/. Non-guardrail packages (render, server)
+# still read docs/, so docs/ stays in the race key.
 NOT_READ = {
     "browser": SHARED_NOT_READ + r"|models/|internal/guardrails/|internal/testkit/|.*_test\.go$|" + OTHER_STEPS_ONLY,
+    "race": NON_DOCS_NOT_READ + r"|tests/browser/",
     "rapid": GO_TEST_STEPS_DO_NOT_READ,
     "traces": GO_TEST_STEPS_DO_NOT_READ,
 }
