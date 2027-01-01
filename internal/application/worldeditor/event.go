@@ -2,6 +2,7 @@ package worldeditor
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -157,6 +158,9 @@ func timing(w world.World, characters []world.Character, t world.Trigger, from s
 		first = TriggerWhen(w, characters, t) + "."
 	}
 	out := []string{first}
+	if !after && t.Place() == "" && t.Requirement == nil && strings.HasPrefix(first, "At once") {
+		out = append(out, "Add a condition below to make it wait.")
+	}
 	switch {
 	case t.Nudge != "" && !every:
 		out = append(out, "It is given once.")

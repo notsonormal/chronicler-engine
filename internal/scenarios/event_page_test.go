@@ -34,7 +34,7 @@ func TestEventPageSavesEachConditionAndSaysWhenItComes(t *testing.T) {
 		return world.Trigger{}
 	}
 
-	contains(t, page("bell"), "Comes: At once, with the first Narration of the Game.", "Place condition</summary>", "Meeting condition</summary>")
+	contains(t, page("bell"), "Comes: At once, with the first Narration of the Game.", "Add a condition below to make it wait.", "Place condition</summary>", "Meeting condition</summary>")
 	contains(t, page("quiet_hum"), `value="" placeholder="Quiet hum"`)
 
 	save("bell", "place", "hall")
