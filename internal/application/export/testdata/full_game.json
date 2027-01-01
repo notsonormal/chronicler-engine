@@ -36,6 +36,7 @@
     "name": "World.WorldMeta.Name",
     "story_frame": "World.WorldMeta.StoryFrame",
     "writing_style": "World.WorldMeta.WritingStyle",
+    "system_preset": "World.WorldMeta.SystemPreset",
     "options_always_on": true,
     "scenarios": [
       {

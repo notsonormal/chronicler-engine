@@ -76,3 +76,18 @@ When the client activates Import World, chooses a non-zip file, and submits
 Then the edit dialog stays open and shows an inline error message
 And the Worlds tree stays unchanged
 ```
+
+#### Scenario 7: The World form System preset select saves a choice and hides presets the chosen Mode does not allow
+
+```gherkin
+Given a World in Interactive Fiction mode with system_preset "system_if_plain"
+When the client opens the World edit form
+Then the System preset select shows "system_if_plain" and "Mode default" with value ""
+And the Novel-only preset is hidden while the Interactive Fiction presets are visible
+When the client chooses Novel in the Narrator Mode select
+Then "Mode default" and the Novel-only System preset are visible and the Interactive Fiction-only presets are hidden
+When the client chooses "Mode default" then the Novel-only System preset and saves the World
+Then the edit dialog closes
+When the page reloads and the client opens the World edit form again
+Then the Narrator Mode select shows "novel" and the System preset select shows the Novel-only System preset
+```

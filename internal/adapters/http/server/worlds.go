@@ -22,8 +22,8 @@ const (
 	worldSelectionHeader = "X-Chronicler-World-Selection"
 )
 
-func (s *server) newWorldForm(w http.ResponseWriter, _ *http.Request) {
-	form, err := views.BuildWorldForm(nil)
+func (s *server) newWorldForm(w http.ResponseWriter, r *http.Request) {
+	form, err := s.Reader.WorldForm(r.Context(), nil)
 	if err != nil {
 		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
 		return
@@ -39,7 +39,7 @@ func (s *server) editWorldForm(w http.ResponseWriter, r *http.Request) {
 		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
-	form, err := views.BuildWorldForm(&existing)
+	form, err := s.Reader.WorldForm(r.Context(), &existing)
 	if err != nil {
 		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
 		return
@@ -239,6 +239,7 @@ func parseWorldMetaForm(form url.Values, key ident.WorldKey) (world.WorldMeta, e
 		Description:      form.Get("description"),
 		StoryFrame:       form.Get("story_frame"),
 		WritingStyle:     form.Get("writing_style"),
+		SystemPreset:     ident.PresetID(strings.TrimSpace(form.Get("system_preset"))),
 		DefaultRoomImage: roomImage,
 		Scenarios:        scenarios,
 		NarratorMode:     mode,

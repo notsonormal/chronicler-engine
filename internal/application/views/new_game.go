@@ -171,7 +171,7 @@ func choices[T ~string](values []T, selected T, label func(T) string, descriptio
 // than the Game's own.
 func presetOptions(all []preset.Preset, kind preset.Type, mode world.NarratorMode, selected string) []PresetOption {
 	var out []PresetOption
-	found := false
+	found := selected == ""
 	for _, p := range all {
 		if p.Type != kind {
 			continue

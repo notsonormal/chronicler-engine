@@ -201,7 +201,7 @@ Which of two stances the narrator takes in a Game: Novel or Interactive Fiction.
 _Avoid_: Style, tone, personality, narrator persona
 
 **Mode default**:
-The preset of each kind that a Game takes when it starts in a Narrator Mode or switches to it.
+The preset of each kind that a Game takes when it starts in a Narrator Mode or switches to it. A World can name its own System Prompt Preset instead of the Mode default of the World's Narrator Mode.
 _Avoid_: Active preset
 
 **Response Length**:

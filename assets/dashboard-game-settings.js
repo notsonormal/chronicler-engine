@@ -21,15 +21,31 @@ function chooseValue(select, value) {
 function showPresetsOf(form, mode) {
   for (const field of modeTaggedSelects(form)) {
     for (const option of field.options) {
-      const modes = (option.dataset.modes || "").split(" ");
+      if (!option.hasAttribute("data-modes")) {
+        option.hidden = false;
+        continue;
+      }
+      const modes = option.dataset.modes.split(" ");
       option.hidden = !option.selected && !modes.includes(mode);
     }
   }
 }
 
-function switchMode(form, select) {
+// In the World's own Narrator Mode, its System preset wins over the Mode default, as when it fills the form.
+function modeDefaultsFor(form, mode) {
   const defaults = JSON.parse(form.dataset.modeDefaults);
-  const to = defaults[select.value] || {};
+  const to = { ...(defaults[mode] || {}) };
+  const worldSelect = form.elements.world_key;
+  const option = worldSelect && worldSelect.selectedOptions[0];
+  if (option) {
+    const world = JSON.parse(option.dataset.settings || "{}");
+    if (world.narrator_mode === mode) to.system_preset_id = world.system_preset_id;
+  }
+  return to;
+}
+
+function switchMode(form, select) {
+  const to = modeDefaultsFor(form, select.value);
   for (const field of modeTaggedSelects(form)) chooseValue(field, to[field.name]);
   chooseValue(form.elements.narrative_perspective, to.narrative_perspective);
   showPresetsOf(form, select.value);
@@ -99,10 +115,16 @@ document.addEventListener("change", function (evt) {
   const target = evt.target;
   if (!(target instanceof HTMLSelectElement)) return;
   const form = gameSettingsForm(target);
-  if (!form) return;
-  if (target.name === "narrator_mode") switchMode(form, target);
-  if (target.name === "world_key") fillWorldDefaults(form, target);
-  showDescription(target);
+  if (form) {
+    if (target.name === "narrator_mode") switchMode(form, target);
+    if (target.name === "world_key") fillWorldDefaults(form, target);
+    showDescription(target);
+    return;
+  }
+  const worldForm = target.closest("#world-form-container form");
+  if (worldForm && (target.name === "narrator_mode" || target.name === "system_preset")) {
+    showPresetsOf(worldForm, worldForm.elements.narrator_mode.value);
+  }
 });
 
 // The dialog sits outside every part, so it reads lock changes from the Games panel's

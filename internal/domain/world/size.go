@@ -10,7 +10,7 @@ func stringsBytes[T ~string](in []T) int64 {
 
 func metaBytes(m WorldMeta) int64 {
 	n := int64(len(m.Key)+len(m.Name)+len(m.Description)+len(m.StoryFrame)+len(m.WritingStyle)+
-		len(m.DefaultRoomImage)+len(m.DefaultScenarioID)+len(m.NarratorMode)+len(m.Perspective)+len(m.Tense)) +
+		len(m.SystemPreset)+len(m.DefaultRoomImage)+len(m.DefaultScenarioID)+len(m.NarratorMode)+len(m.Perspective)+len(m.Tense)) +
 		int64(len(m.Map.ID)+len(m.Map.Name)) + 128
 	for _, sc := range m.Scenarios {
 		n += int64(len(sc.ID)+len(sc.Name)+len(sc.Description)+len(sc.StartingRoomID)+len(sc.Text)+len(sc.StartPremise)) +

@@ -17,17 +17,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const worldCols = "world_key,name,description,default_room_image,default_scenario_id,narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style"
+const worldCols = "world_key,name,description,default_room_image,default_scenario_id,narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style,system_preset"
 
 type worldRow struct {
 	key, name, desc, roomImg, defScn, mode, persp, tense    string
 	optAlways                                               bool
 	mapJSON, scn, trig, lore, obj, storyFrame, writingStyle string
+	systemPreset                                            string
 }
 
 func (r *worldRow) dests() []any {
 	return []any{&r.key, &r.name, &r.desc, &r.roomImg, &r.defScn, &r.mode, &r.persp, &r.tense,
-		&r.optAlways, &r.mapJSON, &r.scn, &r.trig, &r.lore, &r.obj, &r.storyFrame, &r.writingStyle}
+		&r.optAlways, &r.mapJSON, &r.scn, &r.trig, &r.lore, &r.obj, &r.storyFrame, &r.writingStyle, &r.systemPreset}
 }
 
 func (r worldRow) world() (world.World, error) {
@@ -37,6 +38,7 @@ func (r worldRow) world() (world.World, error) {
 	w.Description = r.desc
 	w.StoryFrame = r.storyFrame
 	w.WritingStyle = r.writingStyle
+	w.SystemPreset = ident.PresetID(r.systemPreset)
 	w.DefaultRoomImage = r.roomImg
 	w.DefaultScenarioID = ident.ScenarioID(r.defScn)
 	w.NarratorMode = world.NarratorMode(r.mode)
@@ -202,15 +204,15 @@ func putWorld(ctx context.Context, q queryer, w world.World) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+	_, err = q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 ON CONFLICT(world_key) DO UPDATE SET name=excluded.name, description=excluded.description,
 default_room_image=excluded.default_room_image, default_scenario_id=excluded.default_scenario_id, narrator_mode=excluded.narrator_mode,
 perspective=excluded.perspective, tense=excluded.tense, options_always_on=excluded.options_always_on, map_json=excluded.map_json, scenarios=excluded.scenarios,
 triggers=excluded.triggers, lorebook=excluded.lorebook, objectives=excluded.objectives,
-story_frame=excluded.story_frame, writing_style=excluded.writing_style`,
+story_frame=excluded.story_frame, writing_style=excluded.writing_style, system_preset=excluded.system_preset`,
 		w.Key, w.Name, w.Description, w.DefaultRoomImage, w.DefaultScenarioID,
 		w.NarratorMode, w.Perspective, w.Tense, boolInt(w.OptionsAlwaysOn), mapJSON, scenarios, triggers, lorebook, objectives,
-		w.StoryFrame, w.WritingStyle)
+		w.StoryFrame, w.WritingStyle, w.SystemPreset)
 	return err
 }
 

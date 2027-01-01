@@ -307,3 +307,67 @@ test("importing an invalid World file shows an inline error and leaves the tree 
   await expect(form.locator('[data-error-slot="world-import-form"]')).toContainText("not a valid zip");
   await expect(page.locator(".world-tree-world")).toHaveCount(initialWorldCount);
 });
+
+// [docs/specs/browser_worlds.md] SCENARIO: 7
+test("the World form System preset select saves a choice and hides presets the chosen Mode does not allow", async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  const seed = await page.request.post(`${engine.url}/worlds`, {
+    form: {
+      key: "test",
+      name: "Test World",
+      description: "Browser test world.",
+      system_preset: "system_if_plain",
+      default_room_image: "",
+      narrator_mode: "interactive_fiction",
+      narrative_perspective: "second",
+      narrative_tense: "present",
+      map_json: '{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}',
+      scenarios_json: "[]",
+    },
+  });
+  expect(seed.ok()).toBe(true);
+
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+  await page.locator('[data-worlds-sel="world:test"]').click();
+  const editButton = page.locator("#world-edit-open-test");
+  await editButton.click();
+
+  const dialog = page.locator("#edit-dialog");
+  const form = dialog.locator("#world-form-container form");
+  const systemPreset = form.locator('select[name="system_preset"]');
+  const visibleSystemPresets = () =>
+    page.evaluate(() => {
+      const select = document.querySelector(
+        '#edit-dialog #world-form-container form select[name="system_preset"]',
+      ) as HTMLSelectElement;
+      return Array.from(select.options)
+        .filter((option) => !option.hidden)
+        .map((option) => option.value);
+    });
+
+  await expect(systemPreset).toHaveValue("system_if_plain");
+  expect(await visibleSystemPresets()).toEqual(["", "system_if_default", "system_if_plain"]);
+
+  await form.locator('select[name="narrator_mode"]').selectOption("novel");
+  await expect(systemPreset.locator('option[value="system_if_default"]')).toHaveAttribute("hidden", "");
+  await expect(systemPreset.locator('option[value="system_default"]')).not.toHaveAttribute("hidden", "");
+  await expect(systemPreset.locator('option[value=""]')).not.toHaveAttribute("hidden", "");
+
+  await systemPreset.selectOption("");
+  expect(await visibleSystemPresets()).toEqual(["", "system_default"]);
+  await systemPreset.selectOption("system_default");
+  await form.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+
+  await page.reload();
+  await waitForScreen(page);
+  await editButton.click();
+  await expect(form).toBeVisible();
+  await expect(form.locator('select[name="narrator_mode"]')).toHaveValue("novel");
+  await expect(systemPreset).toHaveValue("system_default");
+});

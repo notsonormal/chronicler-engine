@@ -48,6 +48,36 @@ func TestLoadsTheShippedData(t *testing.T) {
 	}
 }
 
+func TestEveryShippedWorldSystemPresetExistsIsSystemAndAllowsItsMode(t *testing.T) {
+	t.Parallel()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := make(map[ident.PresetID]preset.Preset, len(shipped.Presets))
+	for _, p := range shipped.Presets {
+		byID[p.ID] = p
+	}
+	named := 0
+	for _, w := range shipped.Worlds {
+		if w.SystemPreset == "" {
+			continue
+		}
+		named++
+		p, ok := byID[w.SystemPreset]
+		if !ok {
+			t.Errorf("World %s names System preset %q, which shipped data does not hold", w.Key, w.SystemPreset)
+			continue
+		}
+		if err := p.CheckSlot(preset.System, w.NarratorMode); err != nil {
+			t.Errorf("World %s System preset %q: %v", w.Key, w.SystemPreset, err)
+		}
+	}
+	if named == 0 {
+		t.Fatal("no shipped World names a System preset")
+	}
+}
+
 func TestEveryShippedTriggerPassesTheChecksOfASave(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))

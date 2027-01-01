@@ -84,7 +84,7 @@ Given a fresh app state
 When the client GET /fragment/worlds/new
 Then the response status is "200 OK"
 And the body is a form that posts to /worlds
-And the form holds an input named for each field that the create route reads: key, name, description, story_frame, writing_style, default_room_image, map_json, scenarios_json and options_always_on
+And the form holds an input named for each field that the create route reads: key, name, description, story_frame, writing_style, system_preset, default_room_image, map_json, scenarios_json and options_always_on
 And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
 And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
 And the form holds no fieldset and no legend
@@ -447,4 +447,51 @@ Then the response is 200 and the imported World names "/images/<hash>"
 And GET /images/<hash> answers the cleaned, shrunk PNG without the text chunk or trailing bytes
 When the client exports that imported World and imports the file again
 Then the second import names the same "/images/<hash>" and GET answers the same bytes
+```
+
+### World System preset
+
+#### Scenario 37: A World System preset saves, shows in the edit form, and refuses invalid presets
+
+```gherkin
+Given a seeded World in Novel mode and a System preset "World System" that allows only Novel
+And an Interactive Fiction-only System preset "IF Only System" and a Quantifier preset "Quantifier X"
+When the client POST /worlds/{key} with system_preset="system_world"
+Then the response is a 200 with an empty body
+And the stored World carries system_preset "system_world"
+And GET /worlds/{key}/edit lists "Mode default" first and "World System" selected, and lists no Quantifier preset
+When the client POST /worlds/{key} with system_preset="system_missing"
+Then the response is a 400 and the first line of the body starts with `The World "Typed Name" was not saved:` and says "Preset not found: system_missing"
+When the client POST /worlds/{key} with system_preset="quantifier_x"
+Then the response is a 400 and the first line names "Quantifier X"
+When the client POST /worlds/{key} with system_preset="system_if_only"
+Then the response is a 400 and the first line names "IF Only System" and says the preset is not allowed for Novel mode
+And the stored World still carries system_preset "system_world"
+When the client POST /worlds with a new World key and system_preset="system_world"
+Then the response is a 200 with an empty body and the created World carries system_preset "system_world"
+When the client POST /worlds/{key} with system_preset=""
+Then the stored World carries no system_preset
+```
+
+#### Scenario 38: A new Game takes its World's System preset and the Mode defaults for the other presets
+
+```gherkin
+Given a seeded World in Interactive Fiction mode with system_preset "World System", a System preset that allows Interactive Fiction and carries "World preset instructions."
+And a Game of that World whose settings come from the World
+When the client GET /fragment/games/new
+Then the System preset select has "World System" selected
+And the Quantifier, Objective check, Impersonate and Options selects have the Interactive Fiction Mode defaults selected
+When a Game of that World is created without choosing presets
+Then the Game's System preset is "World System"
+```
+
+#### Scenario 39: A World with an absent System preset shows it as missing and starting refuses it
+
+```gherkin
+Given a seeded World in Interactive Fiction mode with system_preset "gone_world_system", which no stored preset has
+When the client GET /fragment/games/new
+Then the System preset select has "(missing) gone_world_system" selected
+When the client POST /games for that World with the form fields that the New Game form sent
+Then the response is a 400 naming "gone_world_system" and saying it was not found
+And no Game of that World is created
 ```

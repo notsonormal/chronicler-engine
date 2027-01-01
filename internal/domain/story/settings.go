@@ -76,6 +76,9 @@ func oneOf[T ~string](known []T, value T, what string) (T, error) {
 }
 
 func SettingsOf(w world.World, bundle settings.ModePresetBundle) GameSettings {
+	if w.SystemPreset != "" {
+		bundle.System = w.SystemPreset
+	}
 	return GameSettings{
 		NarratorMode:    w.NarratorMode,
 		Perspective:     w.Perspective,

@@ -140,6 +140,9 @@ func (c *catalogStore) ensurePresetModesInUseAllowed(ctx context.Context, q quer
 	if err := checkModes("SELECT mode FROM mode_defaults WHERE ? IN (system_preset,quantifier_preset,objective_check_preset,impersonate_preset,options_preset)"); err != nil {
 		return err
 	}
+	if err := checkModes("SELECT narrator_mode FROM worlds WHERE system_preset=?"); err != nil {
+		return err
+	}
 	return checkModes("SELECT DISTINCT narrator_mode FROM games WHERE ? IN (preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options)")
 }
 
@@ -240,6 +243,13 @@ func (c *catalogStore) DeletePreset(ctx context.Context, id ident.PresetID) erro
 		}
 		if inMode {
 			return &ports.PresetInUseError{ModeDefault: true}
+		}
+		var worldCount int
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM worlds WHERE system_preset=?", id).Scan(&worldCount); err != nil {
+			return err
+		}
+		if worldCount > 0 {
+			return &ports.PresetInUseError{WorldCount: worldCount}
 		}
 		var gameCount int
 		if err := q.QueryRowContext(ctx,

@@ -121,6 +121,7 @@ func TestWorldExportImportCoversEveryDomainField(t *testing.T) {
 			Description:      "World description ![Scene](data/images/field_world/scene.png)",
 			StoryFrame:       "Story frame text",
 			WritingStyle:     "Writing style text",
+			SystemPreset:     "system_default",
 			DefaultRoomImage: "data/images/field_world/default.jpg",
 			Scenarios: []world.Scenario{{
 				ID:             "s1",
@@ -599,6 +600,7 @@ func TestWorldExportImportRapidRoundTrip(t *testing.T) {
 				Description:      rapid.StringMatching(`^[A-Za-z0-9 .,]{1,30}$`).Draw(rt, "wdesc") + bannerSuffix,
 				StoryFrame:       rapid.StringMatching(`^[A-Za-z0-9 .,]{0,30}$`).Draw(rt, "wframe"),
 				WritingStyle:     rapid.StringMatching(`^[A-Za-z0-9 .,]{0,30}$`).Draw(rt, "wstyle"),
+				SystemPreset:     ident.PresetID(rapid.SampledFrom([]string{"", "system_if_plain", "custom_preset"}).Draw(rt, "wsys")),
 				DefaultRoomImage: pickImgRef("default_room_img", true),
 				Scenarios: []world.Scenario{{
 					ID:             "start_scn",

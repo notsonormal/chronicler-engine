@@ -43,6 +43,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 			Description:      "World description",
 			StoryFrame:       "Story frame text",
 			WritingStyle:     "Writing style text",
+			SystemPreset:     "system_default",
 			DefaultRoomImage: imgRef,
 			Scenarios: []world.Scenario{{
 				ID:             "s1",

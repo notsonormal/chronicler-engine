@@ -558,6 +558,13 @@ func (s *memStore) ensurePresetModesInUseAllowedLocked(p preset.Preset) error {
 			}
 		}
 	}
+	for _, w := range s.worlds {
+		if w.SystemPreset == p.ID {
+			if err := p.CheckUsedInMode(w.NarratorMode); err != nil {
+				return err
+			}
+		}
+	}
 	for _, g := range s.games.Games {
 		if g.Game.Settings.Presets.UsesPreset(p.ID) {
 			if err := p.CheckUsedInMode(g.Game.Settings.NarratorMode); err != nil {
@@ -610,6 +617,15 @@ func (s *memStore) DeletePreset(_ context.Context, id ident.PresetID) error {
 		}
 		if s.settings.UsesPreset(id) {
 			return false, &ports.PresetInUseError{ModeDefault: true}
+		}
+		worldCount := 0
+		for _, w := range s.worlds {
+			if w.SystemPreset == id {
+				worldCount++
+			}
+		}
+		if worldCount > 0 {
+			return false, &ports.PresetInUseError{WorldCount: worldCount}
 		}
 		if count := s.games.CountGamesUsingPreset(id); count > 0 {
 			return false, &ports.PresetInUseError{GameCount: count}

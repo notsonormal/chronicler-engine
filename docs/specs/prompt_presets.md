@@ -565,3 +565,14 @@ When the client POST /prompt-presets/{id} for "Kept" with name="Kept", preset_ty
 Then the response is a 400 with `<div class="error-message">The preset &quot;Kept&quot; was not saved: Choose at least one mode.</div>`
 And "Kept" still allows Novel
 ```
+
+### Deleting a preset named by a World
+
+#### Scenario 45: Deleting a preset that a World names is refused as a World use
+
+```gherkin
+Given a World whose system_preset names a System preset "Named", and a Game of that World
+When the client POST /prompt-presets/{id}/delete for "Named"
+Then the response is a 400 with `<div class="error-message">The preset &quot;Named&quot; was not deleted: Cannot delete preset used by 1 World.</div>`
+And "Named" is still stored
+```

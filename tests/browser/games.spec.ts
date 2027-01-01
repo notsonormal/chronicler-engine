@@ -134,6 +134,7 @@ function writeTestWorld(
     narrative_perspective: string;
     narrative_tense: string;
     options_always_on: boolean;
+    system_preset?: string;
   },
 ): void {
   const dir = join(dataDir, "worlds", key);
@@ -148,6 +149,7 @@ function writeTestWorld(
       narrative_perspective: opts.narrative_perspective,
       narrative_tense: opts.narrative_tense,
       options_always_on: opts.options_always_on,
+      ...(opts.system_preset ? { system_preset: opts.system_preset } : {}),
       scenarios: [
         {
           id: "start",
@@ -1326,4 +1328,54 @@ test("Nudges and Events settings in the Game settings dialog persist across relo
   await openGameDialog(page, settingsButton());
   await expect(form.locator('select[name="nudges"]')).toHaveValue("instant");
   await expect(form.locator('select[name="events"]')).toHaveValue("instant");
+});
+
+// [docs/specs/browser_games.md] SCENARIO: 23
+test("A World's System preset fills a new Game and returns after a Narrator Mode switch away and back", async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch(undefined, {
+    prepareData(dataDir) {
+      prepareDistinctModePresets(dataDir);
+      writePreset(dataDir, "system", "world_system", "World System", "System", ["interactive_fiction"]);
+      writeTestWorld(dataDir, "pk_like", {
+        name: "PK Like",
+        description: "An Interactive Fiction World with its own System preset.",
+        narrator_mode: "interactive_fiction",
+        narrative_perspective: "second",
+        narrative_tense: "present",
+        options_always_on: false,
+        system_preset: "world_system",
+      });
+      writeTestPersona(dataDir, null, "free_player", "Free Player", "Free across worlds.");
+    },
+  });
+  await openDashboard(page, engine);
+  await openGamesTab(page);
+  await openGameDialog(page, page.locator("#game-new-open"));
+
+  const form = page.locator("#edit-dialog .game-settings-form form");
+  await form.locator('select[name="persona_key"]').selectOption("free_player");
+  await form.locator('select[name="world_key"]').selectOption("pk_like");
+  await expect(form.locator('select[name="narrator_mode"]')).toHaveValue("interactive_fiction");
+  await expect(form.locator('select[name="system_preset_id"]')).toHaveValue("world_system");
+  await expect(form.locator('select[name="quantifier_preset_id"]')).toHaveValue("quantifier_if_default");
+  expect(await visibleSelectOptions(page, "system_preset_id")).toEqual([
+    "system_if_default",
+    "system_if_plain",
+    "world_system",
+  ]);
+
+  await form.locator('select[name="narrator_mode"]').selectOption("novel");
+  await expect(form.locator('select[name="system_preset_id"]')).toHaveValue("system_default");
+  expect(await visibleSelectOptions(page, "system_preset_id")).toEqual(["system_default"]);
+
+  await form.locator('select[name="narrator_mode"]').selectOption("interactive_fiction");
+  await expect(form.locator('select[name="system_preset_id"]')).toHaveValue("world_system");
+  expect(await visibleSelectOptions(page, "system_preset_id")).toEqual([
+    "system_if_default",
+    "system_if_plain",
+    "world_system",
+  ]);
 });
