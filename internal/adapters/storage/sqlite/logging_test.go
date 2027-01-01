@@ -18,7 +18,12 @@ func TestOpenSQLiteLogsMigrationAndOpen(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "logged.db")
-	latest := len(sqlite.Migrations())
+	latest := 0
+	for _, m := range sqlite.Migrations() {
+		if m.Version > latest {
+			latest = m.Version
+		}
+	}
 
 	var buf bytes.Buffer
 	debugLog := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))

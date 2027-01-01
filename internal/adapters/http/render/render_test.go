@@ -979,23 +979,6 @@ func TestContextSentMarkup(t *testing.T) {
 		}
 	}
 
-	older, err := r.ContextSent(views.ContextSentView{
-		GameID:          1,
-		GameDisplayName: "Tower Game (1)",
-		Mode:            views.SentModeOlderRecord,
-		Notice:          "Older record notice.",
-		Provider:        "Mock",
-		Model:           "m1",
-		At:              at,
-		RawMessages:     []views.ContextSentRawMessage{{RoleLabel: "System", Text: "Old sys prompt."}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(older, `id="context-sent-raw-section"`) || !strings.Contains(older, "Old sys prompt.") || strings.Contains(older, `id="context-window-bar"`) {
-		t.Fatalf("unexpected older record markup:\n%s", older)
-	}
-
 	unavail, err := r.ContextSent(views.ContextSentView{
 		GameID:            1,
 		GameDisplayName:   "Tower Game (1)",

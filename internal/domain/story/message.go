@@ -18,18 +18,6 @@ const (
 	MessageEventNarration   MessageKind = "event_narration"
 )
 
-func CountsAsNarration(kind MessageKind, authored bool) bool {
-	switch kind {
-	case MessageNarration:
-		return true
-	case MessageOpeningNarration:
-		return !authored
-	case MessageEventNarration, MessageImpersonateInput, MessageTypedInput:
-		return false
-	}
-	return false
-}
-
 func ValidMessageKind(k MessageKind) bool {
 	switch k {
 	case MessageOpeningNarration, MessageTypedInput, MessageImpersonateInput, MessageNarration, MessageEventNarration:
