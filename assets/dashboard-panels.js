@@ -85,14 +85,23 @@ document.addEventListener(
   true,
 );
 
-// The group of the part that is shown opens once, even if the person had folded it, and the list
-// scrolls to the part. The part is kept over a reload, so that a group that the person closes
-// after that stays closed.
-const WORLDS_REVEALED_KEY = "chronicle.worldsRevealed";
+// The list scrolls to the part that is shown, and its group opens once, even if the person had
+// folded it. The part of that opening is kept over a reload, so that a group that the person closes
+// after it stays closed.
+const WORLDS_OPENED_KEY = "chronicle.worldsRevealed";
 let revealedWorldPart = "";
-try {
-  revealedWorldPart = sessionStorage.getItem(WORLDS_REVEALED_KEY) || "";
-} catch (e) {
+
+function openGroupOnce(selected, saved) {
+  try {
+    if (sessionStorage.getItem(WORLDS_OPENED_KEY) === selected.id) return;
+    sessionStorage.setItem(WORLDS_OPENED_KEY, selected.id);
+  } catch (e) {
+  }
+  const group = selected.closest("details[data-tree-node]");
+  if (!group) return;
+  group.open = true;
+  saved[group.dataset.treeNode] = true;
+  writeWorldsOpenNodes(saved);
 }
 
 function revealWorldPart(panel, saved) {
@@ -100,17 +109,8 @@ function revealWorldPart(panel, saved) {
   const id = selected ? selected.id : "";
   if (id === revealedWorldPart) return;
   revealedWorldPart = id;
-  try {
-    sessionStorage.setItem(WORLDS_REVEALED_KEY, id);
-  } catch (e) {
-  }
   if (!selected) return;
-  const group = selected.closest("details[data-tree-node]");
-  if (group) {
-    group.open = true;
-    saved[group.dataset.treeNode] = true;
-    writeWorldsOpenNodes(saved);
-  }
+  openGroupOnce(selected, saved);
   selected.scrollIntoView({ block: "nearest" });
 }
 
