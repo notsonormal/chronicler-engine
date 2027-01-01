@@ -479,3 +479,20 @@ When the client saves narrator_mode="interactive_fiction"
 Then the response is a 400 saying "Preset not found: gone_world_system"
 And the stored World still carries system_preset "gone_world_system"
 ```
+
+#### Scenario 49: The page of a World with spoilers shows every written text
+
+```gherkin
+Given the shipped Worlds
+When the client requests the page of each with spoilers=1
+Then it holds every text that an author wrote in the World, its Characters and its World Personas
+```
+
+#### Scenario 50: The list of Versions names what each version changed
+
+```gherkin
+Given a World made by Quick setup, whose description was saved once
+When the client GET /fragment/worlds/{world_key}/versions
+Then the newest version names "World settings"
+And version 1 says that it is the World before its first edit
+```

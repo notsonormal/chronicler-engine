@@ -1671,3 +1671,8 @@ a.btn-cyan {
 .world-version p {
     margin: 0;
 }
+
+.world-version-changed {
+    margin: 0;
+    overflow-wrap: anywhere;
+}

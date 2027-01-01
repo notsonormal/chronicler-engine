@@ -5,6 +5,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/storylines"
@@ -41,9 +42,9 @@ type Card struct {
 	Key         string
 	Name        string
 	Description string
-	Personality string
-	Secrets     string
 	Image       string
+	// Texts are the other written fields, each with its name.
+	Texts []PartText
 }
 
 // Passage is a named text.
@@ -51,12 +52,20 @@ type Passage struct {
 	Key  string
 	Name string
 	Text string
+	// Texts are the other written fields, each with its name.
+	Texts []PartText
+}
+
+// written gives the fields that have a text.
+func written(fields ...PartText) []PartText {
+	return slices.DeleteFunc(fields, func(f PartText) bool { return f.Text == "" })
 }
 
 type Spoilers struct {
 	// LaterCharacters are the Characters that only the story brings in.
 	LaterCharacters []Card
 	StoryFrame      string
+	WritingStyle    string
 	Objectives      []PageObjective
 	// Events are the Events and Nudges of no Objective.
 	Events  []PageEvent
@@ -68,7 +77,9 @@ type PageObjective struct {
 	Key       string
 	Name      string
 	Direction string
-	Events    []PageEvent
+	// DoneWhen is empty while an Event ends the Objective.
+	DoneWhen string
+	Events   []PageEvent
 }
 
 type PageEvent struct {
@@ -85,12 +96,13 @@ type PageRegion struct {
 }
 
 type Hidden struct {
-	Characters int
-	Scenarios  int
-	StoryFrame bool
-	Objectives bool
-	Events     bool
-	Lore       bool
+	Characters   int
+	Scenarios    int
+	StoryFrame   bool
+	WritingStyle bool
+	Objectives   bool
+	Events       bool
+	Lore         bool
 }
 
 // Page reads the page of a World. found is false when there is no such World.
@@ -124,16 +136,19 @@ func buildPage(whole world.Contents, spoilers bool) Page {
 	if spoilers {
 		shown = whole
 	}
-	page.Characters = cards(shown.Characters, func(id ident.CharacterID) bool { _, ok := safe.Characters[id]; return ok })
-	page.Personas = cards(shown.Personas, func(ident.PersonaKey) bool { return true })
+	page.Characters = pageCards(shown, shown.Characters, func(id ident.CharacterID) bool { _, ok := safe.Characters[id]; return ok })
+	page.Personas = pageCards(shown, shown.Personas, func(ident.PersonaKey) bool { return true })
 	for _, scenario := range shown.World.Scenarios {
-		page.Scenarios = append(page.Scenarios, Passage{Key: string(scenario.ID), Name: scenario.Name, Text: scenario.Text})
+		page.Scenarios = append(page.Scenarios, Passage{
+			Key: string(scenario.ID), Name: scenario.Name, Text: scenario.Text,
+			Texts: written(PartText{"Description", scenario.Description}, PartText{"Start premise", scenario.StartPremise}),
+		})
 	}
 	if !spoilers {
 		page.Hidden = Hidden{
 			Characters: len(whole.Characters) - len(safe.Characters),
 			Scenarios:  len(w.Scenarios) - len(safe.World.Scenarios),
-			StoryFrame: w.StoryFrame != "", Objectives: len(w.Objectives) > 0,
+			StoryFrame: w.StoryFrame != "", WritingStyle: w.WritingStyle != "", Objectives: len(w.Objectives) > 0,
 			Events: len(w.Triggers) > 0, Lore: len(w.Lorebook.Entries) > 0,
 		}
 		return page
@@ -146,8 +161,9 @@ func spoilersOf(whole, safe world.Contents) *Spoilers {
 	w := whole.World
 	characters := whole.CharacterList()
 	out := &Spoilers{
-		LaterCharacters: cards(whole.Characters, func(id ident.CharacterID) bool { _, ok := safe.Characters[id]; return !ok }),
+		LaterCharacters: pageCards(whole, whole.Characters, func(id ident.CharacterID) bool { _, ok := safe.Characters[id]; return !ok }),
 		StoryFrame:      w.StoryFrame,
+		WritingStyle:    w.WritingStyle,
 	}
 	events := func(objective ident.ObjectiveKey) []PageEvent {
 		var list []PageEvent
@@ -164,15 +180,24 @@ func spoilersOf(whole, safe world.Contents) *Spoilers {
 	}
 	for _, box := range inStoryOrder(w.Objectives) {
 		objective, _ := w.Objective(box)
-		out.Objectives = append(out.Objectives, PageObjective{
+		shown := PageObjective{
 			Key: string(objective.Key), Name: objective.DisplayName(), Direction: objective.Direction, Events: events(objective.Key),
-		})
+		}
+		if objective.DoneBy == "" {
+			shown.DoneWhen = objective.DoneWhen
+		}
+		out.Objectives = append(out.Objectives, shown)
 	}
 	out.Events = events("")
 	for _, region := range w.Map.Regions {
 		shown := PageRegion{Name: region.Name}
 		for _, room := range region.Rooms {
-			shown.Rooms = append(shown.Rooms, Passage{Key: string(room.ID), Name: room.Name, Text: room.Description})
+			shown.Rooms = append(shown.Rooms, Passage{
+				Key: string(room.ID), Name: room.Name, Text: room.Description,
+				Texts: written(
+					PartText{"Navigation", room.NavigationDescription}, PartText{"Items", strings.Join(room.Items, ", ")},
+				),
+			})
 		}
 		out.Regions = append(out.Regions, shown)
 	}
@@ -194,6 +219,23 @@ func inStoryOrder(objectives []world.Objective) []ident.ObjectiveKey {
 	return keys
 }
 
+// pageCards are cards with every field that an author writes on them.
+func pageCards[K ~string](c world.Contents, sheets map[K]world.CardSheet, include func(K) bool) []Card {
+	out := cards(sheets, include)
+	for i := range out {
+		sheet := sheets[K(out[i].Key)]
+		texts := []PartText{
+			{"Personality", sheet.Personality}, {"Scenario", sheet.Scenario}, {"Example dialogue", sheet.ExampleDialogue},
+			{"Secrets", sheet.Secrets},
+		}
+		for _, r := range sheet.Relationships {
+			texts = append(texts, PartText{"Relationship with " + partnerName(c, r), r.Static})
+		}
+		out[i].Texts = written(append(texts, PartText{"Inventory", strings.Join(sheet.Inventory, ", ")})...)
+	}
+	return out
+}
+
 // cards gives, by name, the cards whose key include accepts.
 func cards[K ~string](sheets map[K]world.CardSheet, include func(K) bool) []Card {
 	keys := slices.Sorted(maps.Keys(sheets))
@@ -208,8 +250,5 @@ func cards[K ~string](sheets map[K]world.CardSheet, include func(K) bool) []Card
 }
 
 func cardOf(key string, sheet world.CardSheet) Card {
-	return Card{
-		Key: key, Name: sheet.Name, Description: sheet.Description, Personality: sheet.Personality, Secrets: sheet.Secrets,
-		Image: sheet.PreferredImage(),
-	}
+	return Card{Key: key, Name: sheet.Name, Description: sheet.Description, Image: sheet.PreferredImage()}
 }

@@ -64,6 +64,8 @@ type frameData struct {
 	SettingsID string
 	Part       *partData
 	Links      []linkGroup
+	// BringIn is set for a Character that nothing is connected to, with the starting scenarios.
+	BringIn []link
 }
 
 type navGroup struct {
@@ -168,6 +170,16 @@ func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage)
 			group.Links = append(group.Links, link{Href: href(l.Ref), Name: l.Name, Note: l.Note})
 		}
 		data.Links = append(data.Links, group)
+	}
+	if v.Part != nil && v.Part.Ref.Kind == world.PartCharacter && len(v.Links) == 0 {
+		for _, g := range v.Groups {
+			if g.Kind != world.PartScenario {
+				continue
+			}
+			for _, item := range g.Items {
+				data.BringIn = append(data.BringIn, link{Href: href(item.Ref), Name: item.Name})
+			}
+		}
 	}
 	if v.Settings != nil {
 		data.Settings = settingsBlocks(v.Key, *v.Settings, images)

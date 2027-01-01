@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -13,17 +14,46 @@ import (
 // VersionList is the versions of a World, the newest first. The newest is the World as it is now.
 type VersionList struct {
 	Key      ident.WorldKey
-	Versions []world.VersionMark
+	Versions []VersionEntry
 }
 
-// Versions reads the list of the versions of a World.
+// VersionEntry is one version. Changed says in one line which parts its edits changed, and is empty
+// when they left the World as the version before it holds it. Oldest is set for the oldest version,
+// which has none before it.
+type VersionEntry struct {
+	world.VersionMark
+	Changed string
+	Oldest  bool
+}
+
+// Versions lists the versions of a World, newest first, each with what it changed.
 func (r *Reader) Versions(ctx context.Context, key ident.WorldKey) (VersionList, error) {
-	marks, err := r.worlds.Versions(ctx, key)
+	list := VersionList{Key: key}
+	err := r.worlds.EachVersion(ctx, key, func(mark world.VersionMark, before, after world.Contents) {
+		list.Versions = append(list.Versions, VersionEntry{VersionMark: mark, Changed: changedNames(before, after)})
+	})
 	if err != nil {
 		return VersionList{}, err
 	}
-	slices.Reverse(marks)
-	return VersionList{Key: key, Versions: marks}, nil
+	if n := len(list.Versions); n > 0 {
+		list.Versions[n-1].Oldest = true
+	}
+	return list, nil
+}
+
+// changedNames names the parts that differ, up to mostNamed, and counts the rest.
+func changedNames(before, after world.Contents) string {
+	var names []string
+	for _, c := range world.ChangedParts(before, after) {
+		if c.Kind == world.PartSettings {
+			c.Name = "World settings"
+		}
+		names = append(names, c.Name)
+	}
+	if n := len(names) - mostNamed; n > 0 {
+		names = append(names[:mostNamed], strconv.Itoa(n)+" more")
+	}
+	return AndList(names)
 }
 
 // VersionPage reads the page of a World as an earlier version holds it. found is false when there

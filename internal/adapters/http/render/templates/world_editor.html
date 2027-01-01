@@ -51,6 +51,7 @@
 {{define "part-new"}}
 <div class="editor-form-container world-form-container" data-dialog-form>
 <h2 id="edit-dialog-title">{{.Title}}</h2>
+{{template "world-hint" .Hint}}
 <form hx-post="{{.Action}}" hx-swap="none" enctype="application/x-www-form-urlencoded" data-new-part>
 <label>Name
 <input type="text" name="name" autocomplete="off" required />
@@ -89,7 +90,7 @@
 <div class="editor-form-container world-form-container" data-dialog-form>
 <h2 id="edit-dialog-title">Versions</h2>
 {{if .}}<ul class="world-versions">
-{{range .}}<li>{{if .Href}}<a href="{{.Href}}" data-close-dialog>Version {{.Number}}</a>{{else}}<span>Version {{.Number}}, the current World</span>{{end}} <span class="world-row-note">{{template "world-time" .At}}</span></li>{{end}}
+{{range .}}<li>{{if .Href}}<a href="{{.Href}}" data-close-dialog>Version {{.Number}}</a>{{else}}<span>Version {{.Number}}, the current World</span>{{end}} <span class="world-row-note">{{template "world-time" .At}}</span>{{if .Changed}}<p class="world-row-note world-version-changed">{{.Changed}}</p>{{end}}</li>{{end}}
 </ul>
 {{else}}<p class="muted">This World has not been edited yet, so it has no earlier versions.</p>{{end}}
 <div class="form-actions"><button type="button" class="btn-cyan" data-close-dialog>Close</button></div>
@@ -102,13 +103,14 @@
 <div class="world-person-main">
 <h4>{{.Name}}</h4>
 {{if .Description}}<p class="world-text">{{.Description}}</p>{{end}}
-{{if .Personality}}<h5>Personality</h5><p class="world-text">{{.Personality}}</p>{{end}}
-{{if .Secrets}}<h5>Secrets</h5><p class="world-text">{{.Secrets}}</p>{{end}}
+{{template "world-written" .Texts}}
 </div>
 </article>{{end}}
+{{define "world-written"}}{{range .}}<h5>{{.Label}}</h5><p class="world-text">{{.Text}}</p>{{end}}{{end}}
 {{define "world-fold"}}<details class="world-fold" id="{{.ID}}" data-keep="open">
 <summary><span class="world-fold-name">{{.Name}}</span>{{if .Note}} <span class="world-row-note">{{.Note}}</span>{{end}}</summary>
-{{if .Text}}<p class="world-text">{{.Text}}</p>{{else if not .Events}}<p class="world-meta">Nothing written yet.</p>{{end}}
+{{if .Text}}<p class="world-text">{{.Text}}</p>{{else if not (or .Events .Texts)}}<p class="world-meta">Nothing written yet.</p>{{end}}
+{{template "world-written" .Texts}}
 {{range .Events}}{{template "world-fold" .}}{{end}}
 </details>{{end}}
 {{define "world-page"}}
@@ -145,6 +147,7 @@
 {{with .Spoilers}}
 {{if .LaterCharacters}}<section class="world-section"><h3>Characters from later in the story</h3>{{range .LaterCharacters}}{{template "world-person" .}}{{end}}</section>{{end}}
 {{if .StoryFrame}}<section class="world-section"><h3>Story frame</h3><p class="world-text">{{.StoryFrame}}</p></section>{{end}}
+{{if .WritingStyle}}<section class="world-section"><h3>Writing style</h3><p class="world-text">{{.WritingStyle}}</p></section>{{end}}
 {{if .Objectives}}<section class="world-section"><h3>Objectives</h3>{{range .Objectives}}{{template "world-fold" .}}{{end}}</section>{{end}}
 {{if .Events}}<section class="world-section"><h3>{{.EventsTitle}}</h3>{{range .Events}}{{template "world-fold" .}}{{end}}</section>{{end}}
 {{if .Regions}}<section class="world-section"><h3>Rooms</h3>{{range .Regions}}{{if .Name}}<h4>{{.Name}}</h4>{{end}}{{range .Rooms}}{{template "world-fold" .}}{{end}}{{end}}</section>{{end}}
@@ -176,6 +179,7 @@
 </label>
 </fieldset>
 <fieldset><legend>First Character</legend>
+<p class="form-field-hint">Personality and secrets are written on the Character's own page.</p>
 <label class="world-field">Name
 <input type="text" name="character" autocomplete="off" required />
 </label>
@@ -249,7 +253,7 @@
 </div>
 {{else}}{{with .Part}}{{template "world-part" .}}{{end}}{{end}}
 </section>
-{{if .Part}}<aside class="frame-links" aria-label="Connected to this"><h3>Connected to this</h3>{{range .Links}}<section><h4>{{.Title}}</h4><ul>{{range .Links}}<li><a href="{{.Href}}">{{.Name}}</a>{{if .Note}}<span>{{.Note}}</span>{{end}}</li>{{end}}</ul></section>{{else}}<p class="frame-empty">Nothing is connected to this yet.</p>{{end}}</aside>{{end}}
+{{if .Part}}<aside class="frame-links" aria-label="Connected to this"><h3>Connected to this</h3>{{range .Links}}<section><h4>{{.Title}}</h4><ul>{{range .Links}}<li><a href="{{.Href}}">{{.Name}}</a>{{if .Note}}<span>{{.Note}}</span>{{end}}</li>{{end}}</ul></section>{{else}}<p class="frame-empty">Nothing is connected to this yet.</p>{{if .BringIn}}<p class="frame-empty">To bring this Character into the story, add them to the Characters present of a starting scenario, or add them under “Brings in” on the page of an Event.</p><ul>{{range .BringIn}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul>{{end}}{{end}}</aside>{{end}}
 </div>
 </div>
 {{end}}

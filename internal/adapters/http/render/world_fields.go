@@ -199,7 +199,8 @@ func settingsBlocks(key ident.WorldKey, s worldeditor.Settings, images []views.P
 	f.text("description", "Description",
 		"The player sees it on the World page and when they start a new Game. The narrator reads it too.", s.Description, 4)
 	f.text("story_frame", "Story frame",
-		"The kind of story, where its conflict comes from, and what the narrator must not add.", s.StoryFrame, 8)
+		"The narrator is told to follow it: the kind of story, where its conflict comes from, and what does not belong. "+
+			"For example: “A mystery in one country house. The conflict comes from the family. No magic and no monsters.”", s.StoryFrame, 8)
 	f.text("writing_style", "Writing style",
 		"Added to the Writing style of the Prompt Preset. Leave empty to add nothing.", s.WritingStyle, 4)
 	f.blocks = append(f.blocks, block{
@@ -274,13 +275,15 @@ func cardBlocks(f *fieldSet, page worldeditor.PartPage, images []views.PickableI
 	f.text("scenario", "Scenario", "", c.Scenario, 3)
 	f.text("example_dialogue", "Example dialogue", "", c.ExampleDialogue, 4)
 	f.text("secrets", "Secrets", "The narrator hides these from the player until the story shows them.", c.Secrets, 3)
-	f.blocks = append(f.blocks, block{Images: pictures}, block{Hint: tab.Hint})
-	f.keys("add_item", "remove_item", "Inventory", "", "Add an item", c.Inventory)
-	ch := c.Character
-	if ch == nil {
-		return
+	if ch := c.Character; ch != nil {
+		f.relationships(ch)
+		f.loading(page.Noun, ch.Loading)
 	}
-	f.loading(page.Noun, ch.Loading)
+	f.keys("add_item", "remove_item", "Inventory", "", "Add an item", c.Inventory)
+	f.blocks = append(f.blocks, block{Images: pictures}, block{Hint: tab.Hint})
+}
+
+func (f *fieldSet) relationships(ch *worldeditor.CharacterFields) {
 	f.blocks = append(f.blocks, block{Heading: "Relationships"})
 	for _, r := range ch.Relationships {
 		form := f.form("relationship")

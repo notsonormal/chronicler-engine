@@ -143,6 +143,17 @@ func cardFields(sheet world.CardSheet) *CardFields {
 	}
 }
 
+// partnerName is the name of whom a Relationship is with: a name that stands for nobody is shown as it is.
+func partnerName(c world.Contents, r world.Relationship) string {
+	if r.WithPersona {
+		return "Persona"
+	}
+	if other, ok := c.Characters[r.With]; ok {
+		return other.Name
+	}
+	return string(r.With)
+}
+
 func characterFields(c world.Contents, id ident.CharacterID, sheet world.CardSheet) *CharacterFields {
 	fields := &CharacterFields{Loading: Loading{Mode: world.LoadAlwaysOn}}
 	for _, rule := range c.World.Lorebook.CharacterModes {
@@ -152,11 +163,11 @@ func characterFields(c world.Contents, id ident.CharacterID, sheet world.CardShe
 	}
 	taken := map[string]bool{}
 	for _, rel := range sheet.Relationships {
-		r := Relationship{Partner: CharacterPartner + string(rel.With), With: string(rel.With), Text: rel.Static, Missing: true}
+		r := Relationship{Partner: CharacterPartner + string(rel.With), With: partnerName(c, rel), Text: rel.Static}
 		if rel.WithPersona {
-			r.Partner, r.With, r.Missing = PersonaPartner, "Persona", false
-		} else if other, ok := c.Characters[rel.With]; ok {
-			r.With, r.Missing = other.Name, false
+			r.Partner = PersonaPartner
+		} else if _, ok := c.Characters[rel.With]; !ok {
+			r.Missing = true
 		}
 		taken[r.Partner] = true
 		fields.Relationships = append(fields.Relationships, r)

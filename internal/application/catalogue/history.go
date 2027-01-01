@@ -87,6 +87,19 @@ func (s *Worlds) Versions(ctx context.Context, key ident.WorldKey) ([]world.Vers
 	return history.Versions(), err
 }
 
+// EachVersion calls see for every version of the World, newest first, with the World before and
+// after its edits. The first version has no earlier state, so before is the version itself.
+func (s *Worlds) EachVersion(
+	ctx context.Context, key ident.WorldKey, see func(mark world.VersionMark, before, after world.Contents),
+) error {
+	current, history, err := s.history(ctx, key)
+	if err != nil {
+		return err
+	}
+	history.Each(current, see)
+	return nil
+}
+
 // Version reads the World with its cards as the version holds it.
 func (s *Worlds) Version(ctx context.Context, key ident.WorldKey, number int) (world.Contents, error) {
 	current, history, err := s.history(ctx, key)

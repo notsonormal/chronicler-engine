@@ -16,6 +16,8 @@ type newPartData struct {
 	Rooms         []views.ChoiceOption
 	// TextLabel names the second field of a part that cannot be without a text.
 	TextLabel string
+	// Hint says what a part of the kind is for, where two kinds are easy to mix up.
+	Hint string
 }
 
 // NewPart draws the dialog that asks for the name of a new part. rooms are offered to a starting
@@ -26,7 +28,13 @@ func (r *Renderer) NewPart(key ident.WorldKey, kind world.PartKind, rooms []worl
 		Action:    "/worlds/" + url.PathEscape(string(key)) + "/" + partPaths[kind],
 		WantsRoom: kind == world.PartScenario,
 		Rooms:     optionList(rooms, ""),
+		Hint:      newPartHints[kind],
 	})
+}
+
+var newPartHints = map[world.PartKind]string{
+	world.PartCharacter: "For a person in the World whom the player can meet and does not play.",
+	world.PartLoreEntry: "For background such as places, history and customs. A person whom the player can meet is a Character.",
 }
 
 // NewTrigger draws the dialog of a new Event or Nudge.
@@ -46,9 +54,10 @@ func (r *Renderer) MapForm(key ident.WorldKey, name, mapJSON string) (string, er
 }
 
 type versionRow struct {
-	Number int
-	At     versionStamp
-	Href   string
+	Number  int
+	At      versionStamp
+	Href    string
+	Changed string
 }
 
 // versionStamp is the time of a version. The browser shows Text in the time zone of the person.
@@ -58,7 +67,16 @@ type versionStamp struct{ Machine, Text string }
 func (r *Renderer) Versions(v worldeditor.VersionList) (string, error) {
 	rows := make([]versionRow, len(v.Versions))
 	for i, mark := range v.Versions {
-		rows[i] = versionRow{Number: mark.Number, At: versionTime(mark.At)}
+		changed := mark.Changed
+		switch {
+		case mark.Oldest && mark.Number == 1:
+			changed = "The World before its first edit"
+		case mark.Oldest:
+			changed = ""
+		case changed == "":
+			changed = "The same as the version before"
+		}
+		rows[i] = versionRow{Number: mark.Number, At: versionTime(mark.At), Changed: changed}
 		if i > 0 {
 			rows[i].Href = "#" + VersionAddress(v.Key, mark.Number).String()
 		}

@@ -1,6 +1,7 @@
 package scenarios_test
 
 import (
+	"html"
 	"net/http"
 	"net/url"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
@@ -95,4 +97,71 @@ func TestQuickSetupMakesAWorldThatAGameCanStartIn(t *testing.T) {
 		t.Fatalf("made World = %+v", made)
 	}
 	contains(t, getHTML(t, a, "/fragment/games/new?world="+key), "Ilan")
+}
+
+// [docs/specs/worlds.md] SCENARIO: 49
+func TestTheWorldPageWithSpoilersShowsEveryWrittenText(t *testing.T) {
+	t.Parallel()
+	shipped := shippeddata.LoadShipped(t, "../../data")
+	a := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) { *s = shipped }))
+
+	for _, w := range shipped.Worlds {
+		page := html.UnescapeString(getHTML(t, a, worldPageURI(w.Key, "&spoilers=1")))
+		texts := []string{w.Description, w.StoryFrame, w.WritingStyle}
+		for _, s := range w.Scenarios {
+			texts = append(texts, s.Description, s.Text, s.StartPremise)
+		}
+		for _, o := range w.Objectives {
+			texts = append(texts, o.Direction)
+		}
+		for _, trigger := range w.Triggers {
+			texts = append(texts, trigger.Text())
+		}
+		for _, room := range w.Map.Rooms() {
+			texts = append(texts, room.Description, room.NavigationDescription)
+		}
+		for _, e := range w.Lorebook.Entries {
+			texts = append(texts, e.Text)
+		}
+		var sheets []world.CardSheet
+		for _, c := range shipped.Characters {
+			if c.WorldKey == w.Key {
+				sheets = append(sheets, c.CardSheet)
+			}
+		}
+		for _, p := range shipped.Personas {
+			if p.WorldKey == w.Key {
+				sheets = append(sheets, p.CardSheet)
+			}
+		}
+		for _, s := range sheets {
+			texts = append(texts, s.Description, s.Personality, s.Scenario, s.ExampleDialogue, s.Secrets)
+			for _, r := range s.Relationships {
+				texts = append(texts, r.Static)
+			}
+		}
+		for _, text := range texts {
+			if !strings.Contains(page, text) {
+				t.Errorf("the page of %s does not show %q", w.Key, text)
+			}
+		}
+	}
+}
+
+// [docs/specs/worlds.md] SCENARIO: 50
+func TestTheListOfVersionsNamesWhatEachVersionChanged(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	made := a.Post("/quick-setup", quickSetupForm())
+	if made.Code != http.StatusOK {
+		t.Fatalf("Quick setup = %d %s", made.Code, made.Body)
+	}
+	key := strings.TrimSuffix(strings.TrimPrefix(made.Header().Get("X-Chronicler-World-Address"), "world/"), "/edit")
+	if rec := a.Post("/worlds/"+key+"/settings", url.Values{"description": {"A busy town."}}); rec.Code != http.StatusOK {
+		t.Fatalf("save = %d %s", rec.Code, rec.Body)
+	}
+
+	list := getHTML(t, a, "/fragment/worlds/"+key+"/versions")
+
+	contains(t, list, "Version 2, the current World", "World settings", "The World before its first edit")
 }

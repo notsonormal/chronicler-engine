@@ -106,12 +106,14 @@ type versionData struct {
 // fold is a named text that opens on a click.
 type fold struct {
 	ID, Name, Note, Text string
+	Texts                []worldeditor.PartText
 	Events               []fold
 }
 
 type spoilerData struct {
 	LaterCharacters []person
 	StoryFrame      string
+	WritingStyle    string
 	Objectives      []fold
 	EventsTitle     string
 	Events          []fold
@@ -153,11 +155,12 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 		data.SpoilerNote, data.SpoilerButton, data.SpoilerValue = hiddenNote(v.Hidden), "Show spoilers", "1"
 		return r.run("worlds", worldsData{Page: &data})
 	}
-	data.SpoilerNote, data.SpoilerButton = "Everything in this World is shown, with secrets and the whole story.", "Hide spoilers"
+	data.SpoilerNote, data.SpoilerButton = "All the story text of this World is shown, with the secrets.", "Hide spoilers"
 	s := v.Spoilers
 	shown := &spoilerData{
 		LaterCharacters: people(s.LaterCharacters),
 		StoryFrame:      s.StoryFrame,
+		WritingStyle:    s.WritingStyle,
 		EventsTitle:     "Events and Nudges",
 		Events:          eventFolds(s.Events),
 		Lore:            folds("world-lore-", s.Lore),
@@ -166,9 +169,11 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 		shown.EventsTitle = "Other Events and Nudges"
 	}
 	for _, o := range s.Objectives {
-		shown.Objectives = append(shown.Objectives, fold{
-			ID: "world-objective-" + o.Key, Name: o.Name, Text: o.Direction, Events: eventFolds(o.Events),
-		})
+		one := fold{ID: "world-objective-" + o.Key, Name: o.Name, Text: o.Direction, Events: eventFolds(o.Events)}
+		if o.DoneWhen != "" {
+			one.Texts = []worldeditor.PartText{{Label: "What has happened by then", Text: o.DoneWhen}}
+		}
+		shown.Objectives = append(shown.Objectives, one)
 	}
 	for _, region := range s.Regions {
 		one := regionData{Rooms: folds("world-room-", region.Rooms)}
@@ -201,11 +206,11 @@ func hiddenNote(h worldeditor.Hidden) string {
 	if h.Scenarios > 0 {
 		parts = append(parts, counted(h.Scenarios, "starting scenario", "starting scenarios")+" from later in the story")
 	}
-	parts = append(parts, "personalities and secrets")
+	parts = append(parts, "all of a Character and a World Persona but the description")
 	for _, part := range []struct {
 		has  bool
 		name string
-	}{{h.StoryFrame, "Story frame"}, {h.Objectives, "Objectives"}, {h.Events, "Events and Nudges"}, {h.Lore, "Lore entries"}} {
+	}{{h.StoryFrame, "Story frame"}, {h.WritingStyle, "Writing style"}, {h.Objectives, "Objectives"}, {h.Events, "Events and Nudges"}, {h.Lore, "Lore entries"}} {
 		if part.has {
 			parts = append(parts, part.name)
 		}
@@ -236,7 +241,7 @@ func people(cards []worldeditor.Card) []person {
 func folds(idPrefix string, passages []worldeditor.Passage) []fold {
 	out := make([]fold, len(passages))
 	for i, p := range passages {
-		out[i] = fold{ID: idPrefix + p.Key, Name: p.Name, Text: p.Text}
+		out[i] = fold{ID: idPrefix + p.Key, Name: p.Name, Text: p.Text, Texts: p.Texts}
 	}
 	return out
 }

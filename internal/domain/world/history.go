@@ -240,6 +240,22 @@ func (h History) Version(current Contents, number int) (Contents, bool) {
 	return Contents{}, false
 }
 
+// Each calls see for every version, newest first, with the World of the version before it and its
+// own. The oldest kept version has nothing before it and is given twice. see must not change them.
+func (h History) Each(current Contents, see func(mark VersionMark, before, after Contents)) {
+	marks := h.Versions()
+	after := current.Clone()
+	for i := len(h.Older) - 1; i >= 0; i-- {
+		before := after.Clone()
+		h.Older[i].Back.ApplyTo(&before)
+		see(marks[i+1], before, after)
+		after = before
+	}
+	if len(marks) > 0 {
+		see(marks[0], after, after)
+	}
+}
+
 // Record takes an edit into the history: it belongs to the version of this sitting, Undo can take it
 // back, and Redo has nothing left. An edit that changed nothing is none.
 func (h *History) Record(before, after Contents, at time.Time) {

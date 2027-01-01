@@ -157,7 +157,7 @@ func groups(c world.Contents) []Group {
 	for _, e := range w.Lorebook.Entries {
 		lore.Items = append(lore.Items, Item{Ref: ref(world.PartLoreEntry, e.Key), Name: e.DisplayName()})
 	}
-	return []Group{scenarios, objectives, loose, rooms, characters, personas, lore}
+	return []Group{scenarios, objectives, loose, characters, personas, lore, rooms}
 }
 
 // ownerOf is the Objective that a Trigger belongs to, or "" when it has none that exists.
