@@ -26,3 +26,15 @@ func TestTheDeleteQuestionNamesTheScenarioThatLosesAnEventOfTheObjective(t *test
 		t.Errorf("question %q names the Event twice", got)
 	}
 }
+
+func TestTheNoteOfASwitchSaysThatTheRepeatIsGone(t *testing.T) {
+	t.Parallel()
+	before := world.Trigger{Key: "bell", Repeat: true, Narration: &world.TriggerNarration{Name: "Bell"}}
+
+	got := EditedNote(world.World{}, world.AlsoChanged{Switched: &before})
+
+	want := "“Bell” is now a Nudge: a hint that the narrator may use. Read its text again, because it was written as a scene. It no longer repeats."
+	if got != want {
+		t.Errorf("note = %q, want %q", got, want)
+	}
+}

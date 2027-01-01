@@ -60,7 +60,8 @@ func TestEveryFieldOfEveryShippedTriggerSentBackUnchangedLeavesTheWorldAsItWas(t
 				storetest.WantOK(t, string(tr.Key), triggers.Edit(ctx, listed.Key, tr.Key, edit))
 				sent++
 			}
-			storetest.WantOK(t, string(tr.Key), triggers.Switch(ctx, listed.Key, tr.Key, tr.Kind()))
+			_, err = triggers.Switch(ctx, listed.Key, tr.Key, tr.Kind())
+			storetest.WantOK(t, string(tr.Key), err)
 		}
 		after, err := store.World(ctx, listed.Key)
 		storetest.WantOK(t, "World", err)

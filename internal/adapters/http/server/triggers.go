@@ -86,7 +86,7 @@ func (s *server) addTrigger(ctx context.Context, key ident.WorldKey, kind world.
 func (s *server) saveTrigger(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
 	trigger := ident.TriggerKey(part)
 	if form.Has("kind") {
-		return world.AlsoChanged{}, s.Triggers.Switch(ctx, key, trigger, render.TriggerKindOf(form.Get("kind")))
+		return s.Triggers.Switch(ctx, key, trigger, render.TriggerKindOf(form.Get("kind")))
 	}
 	if form.Has("ends") {
 		return s.Triggers.SetEnds(ctx, key, trigger, formBool(form.Get("ends")))

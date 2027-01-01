@@ -23,6 +23,8 @@ type AlsoChanged struct {
 	SystemPreset bool
 	// Triggers are the deleted ones.
 	Triggers []Trigger
+	// Switched is an Event or a Nudge as it was before it became the other.
+	Switched *Trigger
 	// Loads are the Triggers that stay and load less.
 	Loads []ident.TriggerKey
 	// Stranded are the Triggers that stay and never come, because their place is gone.

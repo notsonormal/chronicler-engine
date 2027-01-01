@@ -42,8 +42,11 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 	if len(timing) > 0 {
 		timing[0] = "Comes: " + timing[0]
 	}
-	f.blocks = append(f.blocks, block{Sentences: timing})
-	f.number("after", "After Narrations", "Counted from the start of "+e.CountedFrom+". Leave empty for no count.",
+	f.blocks = append(f.blocks, block{Sentences: append(timing,
+		"The engine cannot see what the player did. To wait for that, let it end an Objective, and let this come after.")})
+	f.number("after", "After Narrations", "Counted from the start of "+e.CountedFrom+". Leave empty for no count. "+
+		"One Narration is one reply of the narrator, usually one for each thing the player does; "+
+		"a written opening and the scene of an Event do not count.",
 		"Narrations", e.After)
 	f.place(e)
 	f.meeting(e)

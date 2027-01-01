@@ -61,7 +61,8 @@ func TestEventPageSavesEachConditionAndSaysWhenItComes(t *testing.T) {
 		t.Fatalf("stored = %+v", got)
 	}
 
-	save("crowd", "kind", "nudge")
+	note := a.Post("/worlds/keep/events/crowd", url.Values{"kind": {"nudge"}}).Body.String()
+	contains(t, note, "is now a Nudge", "It no longer repeats.")
 	save("crowd", "every", "2")
 	contains(t, page("crowd"), "then every 2 Narrations", "Only you see it.")
 	if rec := a.Post("/worlds/keep/events/crowd", url.Values{"after": {"soon"}}); rec.Code != 400 {

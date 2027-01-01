@@ -22,7 +22,24 @@ func EditedNote(w world.World, changes world.AlsoChanged) string {
 	if changes.SystemPreset {
 		gone += " System preset is now Mode default, because the chosen preset does not allow this Narrator Mode."
 	}
-	return strings.TrimSpace(gone + NeedsNote(w, changes) + StartsNote(w, changes))
+	return strings.TrimSpace(switchedNote(changes.Switched) + gone + NeedsNote(w, changes) + StartsNote(w, changes))
+}
+
+// switchedNote says what an Event or a Nudge became, and what the author should now look at.
+func switchedNote(before *world.Trigger) string {
+	if before == nil {
+		return ""
+	}
+	note := "“" + before.DisplayName() + "” is now "
+	if before.Kind() == world.TriggerEvent {
+		note += "a Nudge: a hint that the narrator may use. Read its text again, because it was written as a scene."
+	} else {
+		note += "an Event: a scene of its own. Read its text again, because it was written as a hint."
+	}
+	if before.Repeat || before.Every != nil {
+		note += " It no longer repeats."
+	}
+	return note
 }
 
 // NeedsNote says what the Objectives that wait for something else now wait for.

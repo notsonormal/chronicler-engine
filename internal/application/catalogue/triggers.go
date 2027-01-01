@@ -51,8 +51,18 @@ func (s *Triggers) Edit(ctx context.Context, worldKey ident.WorldKey, triggerKey
 }
 
 // Switch makes the Trigger an Event or a Nudge.
-func (s *Triggers) Switch(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, to world.TriggerKind) error {
-	return s.worlds.edit(ctx, worldKey, func(w *world.World) error { return refused(w.SwitchTrigger(triggerKey, to)) })
+func (s *Triggers) Switch(
+	ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, to world.TriggerKind,
+) (world.AlsoChanged, error) {
+	return s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (world.AlsoChanged, error) {
+		var changes world.AlsoChanged
+		for _, tr := range w.Triggers {
+			if tr.Key == triggerKey && tr.Kind() != to {
+				changes.Switched = new(tr)
+			}
+		}
+		return changes, refused(w.SwitchTrigger(triggerKey, to))
+	})
 }
 
 func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) (world.AlsoChanged, error) {

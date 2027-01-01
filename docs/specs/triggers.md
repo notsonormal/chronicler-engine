@@ -294,5 +294,6 @@ And the empty name box of the Nudge shows the name made from its key
 And the stored condition that the page cannot make is shown and kept
 When the author switches an Event to a Nudge and gives it a count of Narrations between two showings
 Then the page says that only the author sees its name
+And the switch asks to read the text again, and says that the repeat is gone
 And a count that is no number is refused
 ```
