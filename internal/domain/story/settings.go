@@ -37,6 +37,29 @@ func (s GameSettings) WithDefaults() GameSettings {
 	return s
 }
 
+func (s GameSettings) Validate() error {
+	if _, err := ParseNarratorMode(string(s.NarratorMode)); err != nil {
+		return err
+	}
+	if _, err := ParsePerspective(string(s.Perspective)); err != nil {
+		return err
+	}
+	if _, err := ParseTense(string(s.Tense)); err != nil {
+		return err
+	}
+	if s.Nudges != "" {
+		if _, err := ParseNudgesMode(string(s.Nudges)); err != nil {
+			return err
+		}
+	}
+	if s.Events != "" {
+		if _, err := ParseEventsMode(string(s.Events)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s GameSettings) NormalizeAndCheck() (GameSettings, error) {
 	out := s.WithDefaults()
 	if _, err := ParseNudgesMode(string(out.Nudges)); err != nil {
@@ -75,8 +98,6 @@ func oneOf[T ~string](known []T, value T, what string) (T, error) {
 	return value, nil
 }
 
-// PresetsForWorldMode is the single home of the rule that a World's System preset replaces
-// the Mode default in the World's own Narrator Mode only.
 func PresetsForWorldMode(w world.World, mode world.NarratorMode, bundle settings.ModePresetBundle) settings.ModePresetBundle {
 	if mode == w.NarratorMode && w.SystemPreset != "" {
 		bundle.System = w.SystemPreset

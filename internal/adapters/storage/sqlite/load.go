@@ -15,17 +15,70 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-const gameCols = "id,world_key,persona_key,name,display_name,created_at,updated_at,narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,nudges,events,authors_note,failure_line,failure_raw"
+const (
+	gameSettingsCols = "narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,nudges,events,authors_note"
+	gameCols         = "id,world_key,persona_key,name,display_name,created_at,updated_at," + gameSettingsCols + ",failure_line,failure_raw"
+)
+
+var (
+	gameSettingsColList      = strings.Split(gameSettingsCols, ",")
+	gameSettingsPlaceholders = strings.TrimSuffix(strings.Repeat("?,", len(gameSettingsColList)), ",")
+	gameSettingsUpdateSet    = buildSetClause(gameSettingsColList)
+)
+
+func buildSetClause(cols []string) string {
+	parts := make([]string, len(cols))
+	for i, col := range cols {
+		parts[i] = col + "=?"
+	}
+	return strings.Join(parts, ", ")
+}
+
+func gameSettingsDests(s *story.GameSettings) []any {
+	return []any{
+		&s.NarratorMode,
+		&s.Perspective,
+		&s.Tense,
+		&s.Presets.System,
+		&s.Presets.Quantifier,
+		&s.Presets.ObjectiveCheck,
+		&s.Presets.Impersonate,
+		&s.Presets.Options,
+		&s.OptionsAlwaysOn,
+		&s.AllowRoomChange,
+		&s.Nudges,
+		&s.Events,
+		&s.AuthorsNote,
+	}
+}
+
+func gameSettingsArgs(s story.GameSettings) []any {
+	return []any{
+		s.NarratorMode,
+		s.Perspective,
+		s.Tense,
+		s.Presets.System,
+		s.Presets.Quantifier,
+		s.Presets.ObjectiveCheck,
+		s.Presets.Impersonate,
+		s.Presets.Options,
+		boolInt(s.OptionsAlwaysOn),
+		boolInt(s.AllowRoomChange),
+		s.Nudges.OrDefault(),
+		s.Events.OrDefault(),
+		s.AuthorsNote,
+	}
+}
 
 func scanGame(sc rowScanner) (story.Game, error) {
 	var g story.Game
 	var created, updated string
 	var fl, fr sql.NullString
-	if err := sc.Scan(&g.ID, &g.WorldKey, &g.PersonaKey, &g.Name, &g.DisplayName, &created, &updated,
-		&g.Settings.NarratorMode, &g.Settings.Perspective, &g.Settings.Tense,
-		&g.Settings.Presets.System, &g.Settings.Presets.Quantifier, &g.Settings.Presets.ObjectiveCheck,
-		&g.Settings.Presets.Impersonate, &g.Settings.Presets.Options,
-		&g.Settings.OptionsAlwaysOn, &g.Settings.AllowRoomChange, &g.Settings.Nudges, &g.Settings.Events, &g.Settings.AuthorsNote, &fl, &fr); err != nil {
+	dests := make([]any, 0, 7+len(gameSettingsColList)+2)
+	dests = append(dests, &g.ID, &g.WorldKey, &g.PersonaKey, &g.Name, &g.DisplayName, &created, &updated)
+	dests = append(dests, gameSettingsDests(&g.Settings)...)
+	dests = append(dests, &fl, &fr)
+	if err := sc.Scan(dests...); err != nil {
 		return g, err
 	}
 	g.Settings = g.Settings.WithDefaults()
