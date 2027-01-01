@@ -758,3 +758,54 @@ func TestPromptPresetsBothModesClearedAnswers400(t *testing.T) {
 		t.Fatalf("Kept AllowedModes mutated to %v, want [novel]", stored.AllowedModes)
 	}
 }
+
+// [docs/specs/prompt_presets.md] SCENARIO: 45
+func TestPromptPresetsDeleteNamedByAWorldIsRefusedAsAWorldUse(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("world", "World", world.ModeNovel, world.PerspectiveThird)
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{harness.NewPersona("p", "Pat", "world")}
+	})
+	named := createCustomPreset(t, a, presets.CreateInput{
+		Name: "Named", Type: "system", AllowedModes: []world.NarratorMode{world.ModeNovel},
+	})
+	postExpectEmpty200(t, a, "/worlds/world", worldFormValues("world", "World", "system_preset", string(named.ID)))
+	a.StartGame("world", "p", nil)
+	body := postExpect400(t, a, "/prompt-presets/"+string(named.ID)+"/delete", nil)
+	want := `<div class="error-message">The preset "Named" was not deleted: Cannot delete preset used by 1 World.</div>`
+	if body != want {
+		t.Fatalf("delete preset named by a World = %q, want %q", body, want)
+	}
+	if _, err := a.Presets.Get(context.Background(), named.ID); err != nil {
+		t.Fatalf("refused delete removed preset: %v", err)
+	}
+}
+
+// [docs/specs/prompt_presets.md] SCENARIO: 46
+func TestPromptPresetsSavingAWorldNamedPresetWithoutTheWorldsModeIsRefused(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("world", "World", world.ModeNovel, world.PerspectiveThird)
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{harness.NewPersona("p", "Pat", "world")}
+	})
+	named := createCustomPreset(t, a, presets.CreateInput{
+		Name: "Named", Type: "system", AllowedModes: []world.NarratorMode{world.ModeNovel}, Instructions: "Original.",
+	})
+	postExpectEmpty200(t, a, "/worlds/world", worldFormValues("world", "World", "system_preset", string(named.ID)))
+	body := postExpect400(t, a, "/prompt-presets/"+string(named.ID), url.Values{
+		"name":                  {"Named"},
+		"instructions":          {"Changed."},
+		"allowed_modes_present": {"true"},
+		"allowed_mode_if":       {"true"},
+	})
+	if !strings.Contains(body, `The preset "Named" was not saved:`) || !strings.Contains(body, "is in use for novel mode") {
+		t.Fatalf("saving the World-named preset without Novel = %q, want in-use refusal for novel mode", body)
+	}
+	stored, err := a.Presets.Get(context.Background(), named.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Instructions != "Original." || !slices.Equal(stored.AllowedModes, []world.NarratorMode{world.ModeNovel}) {
+		t.Fatalf("refused save changed preset: %+v", stored)
+	}
+}

@@ -23,7 +23,12 @@
 {{range .Tenses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
 </select>
 </label>
-<p class="form-field-hint" id="world-mode-perspective-tense-hint">New Games in this World start with this Narrator Mode, Perspective and Tense.</p>
+<label>System preset:
+<select name="system_preset" data-mode-tagged aria-describedby="world-mode-perspective-tense-hint">
+{{template "preset-options" .SystemPresets}}
+</select>
+</label>
+<p class="form-field-hint" id="world-mode-perspective-tense-hint">New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset.</p>
 <div class="form-group">
 <label class="checkbox-label"><input type="checkbox" name="options_always_on" value="true"{{if .OptionsAlwaysOn}} checked{{end}} /> Generate options after each narration</label>
 </div>

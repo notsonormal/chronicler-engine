@@ -121,12 +121,12 @@ func TestWorldsPanelSortingFlagsAndFallbacks(t *testing.T) {
 
 func TestWorldFormAndHelpers(t *testing.T) {
 	t.Parallel()
-	newForm, err := views.BuildWorldForm(nil)
+	newForm, err := views.BuildWorldForm(nil, nil)
 	if err != nil || newForm.IsEdit || newForm.FormAction != "/worlds" || newForm.SubmitText != "Create World" {
 		t.Fatalf("newForm = (%+v, %v)", newForm, err)
 	}
 	w := world.World{WorldMeta: world.WorldMeta{Key: "k", Name: "N", NarratorMode: world.ModeInteractiveFiction, Perspective: world.PerspectiveSecond, Tense: world.TensePast}}
-	editForm, err := views.BuildWorldForm(&w)
+	editForm, err := views.BuildWorldForm(&w, nil)
 	if err != nil || !editForm.IsEdit || !editForm.IsReadonly || editForm.FormAction != "/worlds/k" {
 		t.Fatalf("editForm = (%+v, %v)", editForm, err)
 	}

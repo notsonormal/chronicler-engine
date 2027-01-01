@@ -23,7 +23,7 @@ Structured answers fix the shape of an answer and not its truth, and a Connectio
 
 The Narrator writes all story prose: Narration, event Narration, Impersonate Input, and Rewrite Drafts. The model writes prose only, and the engine changes the state of the Game through pure rules (`rules.Apply`) after the text is saved.
 
-Each Game owns its Game settings (`story.GameSettings`), the Narrator Mode and the preset choices included. The World and the engine settings give their values only when the Game is created, and Reset carries them to the new Game.
+Each Game owns its Game settings (`story.GameSettings`), the Narrator Mode and the preset choices included. A new Game takes its starting values from the World and the engine settings, and Reset carries the Game's own values to the new Game.
 
 ## Objectives across generation kinds
 

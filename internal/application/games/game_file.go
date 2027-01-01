@@ -601,22 +601,24 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 	presetTaken := map[string]bool{}
 
 	for {
-		worldPlan, err := s.resolveImportWorld(ctx, prep, idx, worldReserved, personaReserved)
+		presetsToInsert, presetIDMap := resolveImportPresets(prep.presets, idx, presetTaken)
+		attempt := prep
+		attempt.worldImp.World.SystemPreset = remapPresetID(attempt.worldImp.World.SystemPreset, presetIDMap)
+		worldPlan, err := s.resolveImportWorld(ctx, attempt, idx, worldReserved, personaReserved)
 		if err != nil {
 			return 0, err
 		}
-		freePersonaToInsert, finalPersonaKey, err := s.resolveImportFreePersona(prep, idx, worldPlan, personaReserved)
+		freePersonaToInsert, finalPersonaKey, err := s.resolveImportFreePersona(attempt, idx, worldPlan, personaReserved)
 		if err != nil {
 			return 0, err
 		}
 		worldImp := worldPlan.worldImp
 		if worldPlan.reuseWorld {
 			// Static World images would be stored as orphans if passed when reusing a World.
-			worldImp = ports.WorldImport{Images: filterImagesForPersona(prep.worldImp.Images, freePersonaToInsert)}
+			worldImp = ports.WorldImport{Images: filterImagesForPersona(attempt.worldImp.Images, freePersonaToInsert)}
 		}
-		presetsToInsert, presetIDMap := resolveImportPresets(prep.presets, idx, presetTaken)
 
-		game := prep.game
+		game := attempt.game
 		game.WorldKey = worldPlan.finalWorldKey
 		game.PersonaKey = finalPersonaKey
 		game.Settings.Presets = remapPresetBundle(game.Settings.Presets, presetIDMap)
@@ -692,18 +694,19 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 	}
 }
 
-func remapPresetBundle(b settings.ModePresetBundle, m map[ident.PresetID]ident.PresetID) settings.ModePresetBundle {
-	remap := func(id ident.PresetID) ident.PresetID {
-		if next, ok := m[id]; ok {
-			return next
-		}
-		return id
+func remapPresetID(id ident.PresetID, m map[ident.PresetID]ident.PresetID) ident.PresetID {
+	if next, ok := m[id]; ok {
+		return next
 	}
-	b.System = remap(b.System)
-	b.Quantifier = remap(b.Quantifier)
-	b.ObjectiveCheck = remap(b.ObjectiveCheck)
-	b.Impersonate = remap(b.Impersonate)
-	b.Options = remap(b.Options)
+	return id
+}
+
+func remapPresetBundle(b settings.ModePresetBundle, m map[ident.PresetID]ident.PresetID) settings.ModePresetBundle {
+	b.System = remapPresetID(b.System, m)
+	b.Quantifier = remapPresetID(b.Quantifier, m)
+	b.ObjectiveCheck = remapPresetID(b.ObjectiveCheck, m)
+	b.Impersonate = remapPresetID(b.Impersonate, m)
+	b.Options = remapPresetID(b.Options, m)
 	return b
 }
 

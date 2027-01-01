@@ -26,6 +26,11 @@
       "default": "",
       "description": "Optional prose voice for this World. Empty text adds nothing. An edited preset copy keeps its old lines, so this field adds to them."
     },
+    "system_preset": {
+      "type": "string",
+      "default": "",
+      "description": "Optional id of a System Prompt Preset for new Games in this World's Narrator Mode. Empty uses the Mode default."
+    },
     "map_file": {
       "type": "string",
       "default": "map.json"

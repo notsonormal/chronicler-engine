@@ -1,7 +1,7 @@
 {{define "game-settings-form"}}
 <div class="game-settings-form" data-dialog-form>
 <h2 id="edit-dialog-title">Game settings</h2>
-<form hx-post="/games/{{.GameID}}/settings" hx-swap="none" data-game-id="{{.GameID}}" data-saved-flag="game-row-saved-{{.GameID}}" data-mode-defaults="{{.ModeDefaultsJSON}}">
+<form hx-post="/games/{{.GameID}}/settings" hx-swap="none" data-game-settings data-game-id="{{.GameID}}" data-saved-flag="game-row-saved-{{.GameID}}" data-mode-defaults="{{.ModeDefaultsJSON}}">
 <div class="form-group">
 <label for="game-settings-name">Display name</label>
 <input type="text" id="game-settings-name" name="display_name" value="{{.DisplayName}}" maxlength="120" required>
@@ -17,7 +17,7 @@
 {{range .Mode}}<option value="{{.Value}}" data-description="{{.Description}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
 {{end}}</select>
 <p class="game-settings-description" id="game-settings-mode-description">{{.ModeDescription}}</p>
-<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>
+<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults. In the World's own Mode, the World's System preset is used if it has one.</p>
 </div>
 <div class="game-settings-pair">
 <div class="form-group">

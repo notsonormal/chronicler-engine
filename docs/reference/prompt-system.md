@@ -31,6 +31,10 @@ Every character of an assembled prompt belongs to one `prompt.Part`, headings an
 
 Every card list is in Character id order. An event Narration call has `<Event>`, with the Trigger direction, in place of layers 8 and 9. If the Trigger names a keyed Character who is not yet prompted, the call includes that Character card after history. A Draft call has `<Rewrite>`, with the current text and the chat, in place of layers 8 and 9. An Options call has an optional `<Direction>` and a closing line in place of them. An Objective check call ends with its `<ObjectiveCheck>` question. Narration, event Narration, Impersonate, Draft and Options calls carry one fixed sentence on dramatic irony near the end.
 
+## Presets and Narrator Modes
+
+Each Narrator Mode has a Mode default for each of the five preset kinds: System, Quantifier, Objective check, Impersonate and Options. A World can name a System preset in `system_preset`. In the World's own Narrator Mode, that preset replaces the Mode default's System preset, for a new Game and after a switch back. A preset must allow the Mode that uses it.
+
 ## Prompt Blocks by Call
 
 | Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Start premise | Author's Note | Story frame and Writing style | Card & Player changes | History |
