@@ -29,7 +29,7 @@ func TestAlwaysOnToggleGeneratesOptionsAfterNarration(t *testing.T) {
 	}
 	id, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
-		t.Fatal("no active game after create")
+		t.Fatal("no Initial Game after create")
 	}
 	a.Game = id
 
@@ -150,7 +150,7 @@ func TestFailedAlwaysOnOptionsRunEmptiesSetAndReportsInDockAndBannerOnly(t *test
 	)
 	a.Run("look")
 	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
-		t.Fatalf("first turn offered = %v (err=%v)", dockView.Options, err)
+		t.Fatalf("first narration offered = %v (err=%v)", dockView.Options, err)
 	}
 
 	a.Run("look")

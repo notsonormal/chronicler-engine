@@ -35,7 +35,7 @@ type GameCardFieldView struct {
 	PartnerName         string
 	IsNewRelationship   bool
 	EffectiveText       string
-	DraftText           string
+	UnsavedText         string
 	StartingText        string
 	WorldText           string
 	LastEditor          story.CardFieldEditor
@@ -59,7 +59,7 @@ type GameCardPartnerOption struct {
 	Name string
 }
 
-type GameRelationshipDraftItem struct {
+type GameRelationshipUnsavedItem struct {
 	PartnerKind       story.CardTargetKind `json:"partner_kind"`
 	PartnerID         ident.CharacterID    `json:"partner_id"`
 	StartingText      string               `json:"starting_text"`
@@ -236,7 +236,7 @@ func buildCardFieldView(st story.CardFieldState) GameCardFieldView {
 		PartnerID:           st.PartnerID,
 		PartnerName:         st.PartnerName,
 		EffectiveText:       st.EffectiveText,
-		DraftText:           st.EffectiveText,
+		UnsavedText:         st.EffectiveText,
 		StartingText:        st.EffectiveText,
 		WorldText:           st.WorldText,
 		LastEditor:          st.LastEditor,
@@ -309,11 +309,11 @@ func BuildGameCharacterCard(ctx GameCharacterCardContext) GameCharacterCard {
 	}
 }
 
-func (c *GameCharacterCard) ApplyConflictAndDraft(
+func (c *GameCharacterCard) ApplyConflictAndUnsaved(
 	errorBanner string,
 	conflicts []jobspec.CardFieldConflict,
-	scalarDrafts map[story.CardField]string,
-	relDrafts []GameRelationshipDraftItem,
+	scalarUnsaved map[story.CardField]string,
+	relUnsaved []GameRelationshipUnsavedItem,
 ) {
 	c.ErrorBanner = errorBanner
 	bySlot := make(map[string]jobspec.CardFieldConflict, len(conflicts))
@@ -328,8 +328,8 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 	}
 	for i := range c.Fields {
 		f := &c.Fields[i]
-		if draft, ok := scalarDrafts[f.Field]; ok {
-			f.DraftText = draft
+		if unsaved, ok := scalarUnsaved[f.Field]; ok {
+			f.UnsavedText = unsaved
 		}
 		if cf, ok := bySlot[slotKey(f.Field, "", "")]; ok {
 			f.HasConflict = true
@@ -354,10 +354,10 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 			partnerNameMap[pk] = opt.Name
 		}
 	}
-	for _, d := range relDrafts {
+	for _, d := range relUnsaved {
 		k := slotKey(story.FieldRelationship, d.PartnerKind, d.PartnerID)
 		if idx, ok := relByKey[k]; ok {
-			c.Relationships[idx].DraftText = d.NewText
+			c.Relationships[idx].UnsavedText = d.NewText
 		} else if d.PartnerKind != "" {
 			pk := partnerKey{kind: d.PartnerKind, id: d.PartnerID}
 			if d.PartnerKind == story.CardPersona {
@@ -373,7 +373,7 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 				PartnerID:         d.PartnerID,
 				PartnerName:       name,
 				IsNewRelationship: true,
-				DraftText:         d.NewText,
+				UnsavedText:       d.NewText,
 				LastEditor:        story.EditorWorld,
 			})
 			relByKey[k] = len(c.Relationships) - 1

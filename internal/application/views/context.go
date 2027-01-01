@@ -691,9 +691,9 @@ func buildCardContextItem(
 			cf.CardChange = true
 			src := st.AppliedStoryChanges[len(st.AppliedStoryChanges)-1].SourceMessageID
 			if src != 0 {
-				cf.CardChangeNote = fmt.Sprintf("Engine Card change (from Message #%d)", formatMessageOrdinal(msgOrdinal, src))
+				cf.CardChangeNote = fmt.Sprintf("Card change (from Message #%d)", formatMessageOrdinal(msgOrdinal, src))
 			} else {
-				cf.CardChangeNote = "Engine Card change"
+				cf.CardChangeNote = "Card change"
 			}
 		}
 		if st.PlayerChange != nil && !st.PlayerChange.UseWorld {
@@ -737,7 +737,7 @@ func buildCardContextItem(
 		notes = append(notes, modeLabel)
 	}
 	if hasCardChange {
-		notes = append(notes, "Engine Card change")
+		notes = append(notes, "Card change")
 	}
 	if hasPlayerChange {
 		notes = append(notes, "Edited")

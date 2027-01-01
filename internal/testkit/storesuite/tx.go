@@ -39,8 +39,8 @@ func testOnCommitCounts(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "Presets", err)
 		_, err = env.Store.Settings(ctx)
 		storetest.WantOK(t, "Settings", err)
-		_, _, err = env.Store.ActiveGame(ctx)
-		storetest.WantOK(t, "ActiveGame", err)
+		_, _, err = env.Store.InitialGame(ctx)
+		storetest.WantOK(t, "InitialGame", err)
 		_, err = env.Store.ListAllGameIDs(ctx)
 		storetest.WantOK(t, "ListAllGameIDs", err)
 		_, err = env.Store.ListAllLLMMessages(ctx)
@@ -137,7 +137,7 @@ func testOnCommitCounts(t *testing.T, design storetest.Design) {
 			name  string
 			write func() error
 		}{
-			{"SetActiveGame", func() error { return env.Store.SetActiveGame(ctx, gid) }},
+			{"SetInitialGame", func() error { return env.Store.SetInitialGame(ctx, gid) }},
 			{"ResetGame", func() (err error) { gid, err = env.Store.ResetGame(ctx, gid, "g-tx-2"); return err }},
 			{"SetModeDefault", func() error { return env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default") }},
 			{"UpdateWorld of a shipped World", func() error { return env.Store.UpdateWorld(ctx, "alpha", dropTriggers) }},
@@ -174,8 +174,8 @@ func testOnStoryCommitContract(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "CreateGame", err)
 		assertBoth("CreateGame", 1, 1)
 
-		storetest.WantOK(t, "SetActiveGame", env.Store.SetActiveGame(ctx, gid))
-		assertBoth("SetActiveGame", 1, 0)
+		storetest.WantOK(t, "SetInitialGame", env.Store.SetInitialGame(ctx, gid))
+		assertBoth("SetInitialGame", 1, 0)
 
 		_, err = env.Store.RecordCall(ctx, story.LLMMessage{
 			GameID: &gid, Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m", ParsedText: "ok", At: time.Unix(1, 0).UTC(),

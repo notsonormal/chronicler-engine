@@ -115,7 +115,7 @@ func TestHoldGameCreateSerializesAndResetReportsReplacement(t *testing.T) {
 			close(entered)
 			<-release
 			created := store.AddGame("Second", false)
-			return created, store.SetActive(ctx, created)
+			return created, store.SetInitial(ctx, created)
 		})
 		if err != nil {
 			t.Errorf("HoldGameCreate: %v", err)

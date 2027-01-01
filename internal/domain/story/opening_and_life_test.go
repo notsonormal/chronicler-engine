@@ -86,28 +86,6 @@ func TestGamePagePagerHelpers(t *testing.T) {
 	}
 }
 
-func TestCountsAsNarrationFollowsMessageKindAndAuthoredOpening(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		kind     story.MessageKind
-		authored bool
-		want     bool
-	}{
-		{story.MessageNarration, false, true},
-		{story.MessageNarration, true, true},
-		{story.MessageOpeningNarration, true, false},
-		{story.MessageOpeningNarration, false, true},
-		{story.MessageEventNarration, false, false},
-		{story.MessageImpersonateInput, false, false},
-		{story.MessageTypedInput, false, false},
-	}
-	for _, tc := range cases {
-		if got := story.CountsAsNarration(tc.kind, tc.authored); got != tc.want {
-			t.Errorf("CountsAsNarration(%q, %v) = %v, want %v", tc.kind, tc.authored, got, tc.want)
-		}
-	}
-}
-
 func TestNewOpeningRendersAndScansStartPremise(t *testing.T) {
 	t.Parallel()
 	w := world.World{

@@ -13,15 +13,15 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-func (s *memStore) ActiveGame(context.Context) (ident.GameID, bool, error) {
+func (s *memStore) InitialGame(context.Context) (ident.GameID, bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.games.ActiveGame()
+	return s.games.InitialGame()
 }
 
-func (s *memStore) SetActiveGame(_ context.Context, id ident.GameID) error {
+func (s *memStore) SetInitialGame(_ context.Context, id ident.GameID) error {
 	return s.write(func() (bool, error) {
-		if err := s.games.SetActiveGame(id); err != nil {
+		if err := s.games.SetInitialGame(id); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -116,8 +116,8 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 		}
 		w.Characters = s.charactersLocked(old.Game.WorldKey)
 		oldBytes := old.bytes
-		wasActive := s.games.HasActive && s.games.ActiveID == id
-		hasAnyActive := s.games.HasActive
+		wasInitial := s.games.HasInitial && s.games.InitialGameID == id
+		hasAnyInitial := s.games.HasInitial
 		copied := make([]story.PlayerChange, 0, len(old.PlayerChanges))
 		for _, p := range old.PlayerChanges {
 			copied = append(copied, clonePlayerChange(p))
@@ -129,9 +129,9 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 		if err != nil {
 			return false, err
 		}
-		if wasActive || !hasAnyActive {
-			s.games.ActiveID = nid
-			s.games.HasActive = true
+		if wasInitial || !hasAnyInitial {
+			s.games.InitialGameID = nid
+			s.games.HasInitial = true
 		}
 		newRec := s.games.Games[nid]
 		for i := range copied {

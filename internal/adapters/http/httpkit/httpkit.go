@@ -43,9 +43,9 @@ func RequestLogFor(w http.ResponseWriter) *RequestLog {
 	return nil
 }
 
-type Words struct{ Noun, Predicate string }
+type Words struct{ Subject, Predicate string }
 
-func (w Words) what() string { return "the " + w.Noun + " " + w.Predicate }
+func (w Words) what() string { return w.Subject + " " + w.Predicate }
 
 func (w Words) Sentence() string { return capitalised(w.what()) + "." }
 

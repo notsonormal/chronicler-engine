@@ -292,13 +292,13 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	html, err = r.GameCharacterCard(views.GameCharacterCard{
 		GameID: 1, GameDisplayName: "Tower", WorldName: "W", TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann",
 		Fields: []views.GameCardFieldView{{
-			Field: story.FieldScenario, DraftText: "Draft", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
+			Field: story.FieldScenario, UnsavedText: "Unsaved", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
 			PriorText: "World", ShowPrior: true, WorldChanged: true, CanResetToWorld: true,
 			HasConflict: true, ConflictCurrentText: "Current", ConflictLastEditor: story.EditorWorld,
 		}},
 		Relationships: []views.GameCardFieldView{{
 			Field: story.FieldRelationship, PartnerKind: story.CardPersona,
-			PartnerName: "Amy", DraftText: "Friends", StartingText: "Friends",
+			PartnerName: "Amy", UnsavedText: "Friends", StartingText: "Friends",
 		}},
 	})
 	add("game-character-form populated", html, err)
@@ -416,7 +416,7 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 		`<div class="rewrite-body" data-message="5" data-swipe="2" data-busy="false">`,
 		`<h2 class="rewrite-title" id="rewrite-title">Rewrite · Swipe 2 of 3</h2>`,
 		`<button type="button" class="rewrite-clear" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Clear the requests and Drafts of this Swipe">Clear chat</button>`,
-		`<li class="rewrite-turn" id="rewrite-turn-2">`,
+		`<li class="rewrite-entry" id="rewrite-entry-2">`,
 		`<div class="rewrite-request">Make it longer</div>`,
 		`<button type="button" class="rewrite-remove" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Remove this request and everything after it" aria-label="Remove this request and everything after it">`,
 		`<div class="rewrite-current">Old &lt;text&gt;.</div>`,
@@ -804,12 +804,12 @@ func TestContextMarkup(t *testing.T) {
 			{
 				Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Tokens: 400, Count: 1,
 				Items: []views.ContextItem{{
-					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on · Engine Card change · Edited",
+					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on · Card change · Edited",
 					EditTargetKind: story.CardCharacter, EditTargetID: "ann",
 					HasCardChange: true, HasPlayerChange: true, Tokens: 400,
 					Fields: []views.ContextField{{
 						Label: "Scenario / Background", Value: "Ann guards the gate.",
-						CardChange: true, CardChangeNote: "Engine Card change (from Message #1)",
+						CardChange: true, CardChangeNote: "Card change (from Message #1)",
 						PlayerChange: true,
 					}},
 				}},
@@ -853,7 +853,7 @@ func TestContextMarkup(t *testing.T) {
 		`World &amp; State`,
 		`Recent Messages sent verbatim`,
 		`Summaries of older Messages`,
-		`Engine Card change (from Message #1)`,
+		`Card change (from Message #1)`,
 		`Too large`,
 		`Key word did not match`,
 		`id="context-edit-character-ann"`,
@@ -979,23 +979,6 @@ func TestContextSentMarkup(t *testing.T) {
 		if !strings.Contains(sliced, want) {
 			t.Errorf("missing %s in sent markup:\n%s", want, sliced)
 		}
-	}
-
-	older, err := r.ContextSent(views.ContextSentView{
-		GameID:          1,
-		GameDisplayName: "Tower Game (1)",
-		Mode:            views.SentModeOlderRecord,
-		Notice:          "Older record notice.",
-		Provider:        "Mock",
-		Model:           "m1",
-		At:              at,
-		RawMessages:     []views.ContextSentRawMessage{{RoleLabel: "System", Text: "Old sys prompt."}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(older, `id="context-sent-raw-section"`) || !strings.Contains(older, "Old sys prompt.") || strings.Contains(older, `id="context-window-bar"`) {
-		t.Fatalf("unexpected older record markup:\n%s", older)
 	}
 
 	unavail, err := r.ContextSent(views.ContextSentView{
@@ -1280,7 +1263,7 @@ func TestGameCharacterCardBuildsHTMLAndHxVals(t *testing.T) {
 		Name:            "Ann",
 		Fields: []views.GameCardFieldView{{
 			Field:              story.FieldExampleDialogue,
-			DraftText:          "Hello",
+			UnsavedText:        "Hello",
 			StartingText:       "Hello",
 			WorldText:          "Hi",
 			LastEditor:         story.EditorStory,

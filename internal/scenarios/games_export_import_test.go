@@ -380,9 +380,9 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	if xGame == "" {
 		t.Fatal("missing X-Game header on POST /games/import")
 	}
-	dstGID := activeGame(t, dst)
+	dstGID := initialGame(t, dst)
 	if fmt.Sprint(dstGID) != xGame {
-		t.Fatalf("active game = %d, want X-Game %s", dstGID, xGame)
+		t.Fatalf("Initial Game = %d, want X-Game %s", dstGID, xGame)
 	}
 	dst.Game = dstGID
 
@@ -579,7 +579,7 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 	if impSame.Code != http.StatusOK {
 		t.Fatalf("import same = %d: %s", impSame.Code, impSame.Body)
 	}
-	sameID := activeGame(t, a)
+	sameID := initialGame(t, a)
 	sameGF := exportGameFile(t, a, sameID)
 	if sameGF.Game.WorldKey != "dedup_world" || sameGF.Game.PersonaKey != "wp_dedup" || sameGF.Game.Settings.Presets.System != "custom_dedup" {
 		t.Fatalf("identical records were not reused: %+v", sameGF.Game)
@@ -613,7 +613,7 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 	if impDiff.Code != http.StatusOK {
 		t.Fatalf("import diff = %d: %s", impDiff.Code, impDiff.Body)
 	}
-	diffID := activeGame(t, a)
+	diffID := initialGame(t, a)
 	diffGF := exportGameFile(t, a, diffID)
 	if diffGF.Game.WorldKey == "dedup_world" || diffGF.Game.PersonaKey == "wp_dedup" || diffGF.Game.Settings.Presets.System == "custom_dedup" {
 		t.Fatalf("differing records were overwritten/reused instead of copied: %+v", diffGF.Game)

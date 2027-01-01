@@ -341,15 +341,15 @@ func (s faultyStore) SetModeDefault(ctx context.Context, mode world.NarratorMode
 	return errOrFault(ctx, s.f, fault{name: "SetModeDefault"}, func() error { return s.Store.SetModeDefault(ctx, mode, presetID) })
 }
 
-func (s faultyStore) ActiveGame(ctx context.Context) (ident.GameID, bool, error) {
-	if err := s.f.check(ctx, fault{name: "ActiveGame", record: failure.RecordGame}); err != nil {
+func (s faultyStore) InitialGame(ctx context.Context) (ident.GameID, bool, error) {
+	if err := s.f.check(ctx, fault{name: "InitialGame", record: failure.RecordGame}); err != nil {
 		return 0, false, err
 	}
-	return s.Store.ActiveGame(ctx)
+	return s.Store.InitialGame(ctx)
 }
 
-func (s faultyStore) SetActiveGame(ctx context.Context, id ident.GameID) error {
-	return errOrFault(ctx, s.f, fault{name: "SetActiveGame"}, func() error { return s.Store.SetActiveGame(ctx, id) })
+func (s faultyStore) SetInitialGame(ctx context.Context, id ident.GameID) error {
+	return errOrFault(ctx, s.f, fault{name: "SetInitialGame"}, func() error { return s.Store.SetInitialGame(ctx, id) })
 }
 
 func (s faultyStore) Game(ctx context.Context, id ident.GameID) (story.Game, error) {

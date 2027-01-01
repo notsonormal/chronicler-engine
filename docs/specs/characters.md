@@ -63,17 +63,17 @@ Then it holds her texts, the missing relationship, and the pictures of "images/"
 #### Scenario 6: Delete confirmation states Games going on, named Triggers stopping, and named Characters keeping a missing name
 
 ```gherkin
-Given a World with two active Games, Character "gabriella" referenced by Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and by Character "carla"'s relationship, and an unreferenced Character "louise"
+Given a World with two Games, Character "gabriella" referenced by Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and by Character "carla"'s relationship, and an unreferenced Character "louise"
 When the client GET /fragment/worlds/redmist_estate/characters/gabriella/delete
 Then the response is 200 and states 2 Games keep playing, "Gabriella Introduction" and "gabriella_silent_flag" will no longer fire, and "Carla" keeps a missing Character name
 When the client GET /fragment/worlds/redmist_estate/characters/louise/delete
 Then the response is 200 and states 2 Games keep playing and "Nothing else names this Character."
 ```
 
-#### Scenario 7: Deleting a Character works with active Games, leaves a Trigger with a condition on her and relationships intact, and blocks key reuse
+#### Scenario 7: Deleting a Character works with Games, leaves a Trigger with a condition on her and relationships intact, and blocks key reuse
 
 ```gherkin
-Given a World with an active Game in which Character "gabriella" is present, and "gabriella" is named by a Trigger and by another Character's relationship
+Given a World with an Initial Game in which Character "gabriella" is present, and "gabriella" is named by a Trigger and by another Character's relationship
 When the client POST /worlds/redmist_estate/characters/gabriella/delete with name="Gabriella"
 Then the response is 200 with an empty body
 And "gabriella" is removed while the Game, Trigger, and other Character's relationship stay intact
@@ -94,7 +94,7 @@ Then every response is 404 naming the missing World
 #### Scenario 9: Editing a Character reaches the Action prompt and a subsequent edit reaches the Retry prompt of a running Game
 
 ```gherkin
-Given an active Game in World "test" with Character "character_1" present in the starting room
+Given an Initial Game in World "test" with Character "character_1" present in the starting room
 When the client updates "character_1" via POST /worlds/test/characters/character_1 with initial edited card markers and sends an action
 Then the Action narrator LLM request carries the updated name, description, personality, scenario, example_dialogue, and secrets
 When after the action settles the client updates "character_1" via POST /worlds/test/characters/character_1 with distinct description, personality, and relationship text and sends POST /swipe/new
@@ -104,7 +104,7 @@ Then the Retry narrator LLM request carries the newly edited description, person
 #### Scenario 10: Uploading a portrait into a slot stores the image, names it on the Character, serves it at /images/<hash>, and shows it in the portrait strip of a Game
 
 ```gherkin
-Given a World "test" with Character "character_1" in the starting room of an active Game, and image files that have nothing to remove
+Given a World "test" with Character "character_1" in the starting room of an Initial Game, and image files that have nothing to remove
 When the client adds the Character "uploader" and posts a PNG file in headshot_upload and a WebP file in profile_upload to her images
 Then the response is 200 with an empty body
 And the page of "uploader" names "/images/<hash>" in both image fields, where each hash is a hash of the file's bytes

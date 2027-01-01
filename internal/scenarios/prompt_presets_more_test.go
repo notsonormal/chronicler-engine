@@ -291,6 +291,7 @@ func TestPromptPresetsEachSectionShowsPresetsOfOwnType(t *testing.T) {
 	}{
 		{"Sys Unique", "system", "System Prompts"},
 		{"Quant Unique", "quantifier", "Quantifier Prompts"},
+		{"Obj Unique", "objective_check", "Objective Check Prompts"},
 		{"Imp Unique", "impersonate", "Impersonate Prompts"},
 		{"Opt Unique", "options", "Options Prompts"},
 	} {
@@ -303,6 +304,7 @@ func TestPromptPresetsEachSectionShowsPresetsOfOwnType(t *testing.T) {
 	}{
 		{"Sys Unique", "System Prompts"},
 		{"Quant Unique", "Quantifier Prompts"},
+		{"Obj Unique", "Objective Check Prompts"},
 		{"Imp Unique", "Impersonate Prompts"},
 		{"Opt Unique", "Options Prompts"},
 	}

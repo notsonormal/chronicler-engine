@@ -385,44 +385,6 @@ func TestRetrySwitchSwipeAndUseDraftLinkEachSwipeToItsOwnCall(t *testing.T) {
 	}
 }
 
-// [docs/specs/context_sent.md] SCENARIO: 4
-func TestContextSentOlderRecordShowsRawMessagesUndividedWithReason(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	gid := a.Game
-	oldID, err := a.Store.RecordCall(t.Context(), story.LLMMessage{
-		GameID:     &gid,
-		Role:       failure.Narrator,
-		Kind:       story.CallNarration,
-		Provider:   "Mock",
-		Model:      "m1",
-		RawRequest: []byte(`{"messages":[{"role":"system","content":"Old sys."},{"role":"user","content":"Old user."}]}`),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.Store.Update(t.Context(), gid, func(tx ports.GameTx) error {
-		_, e := tx.SaveText(story.NewMessage{
-			Kind:  story.MessageNarration,
-			Swipe: story.NewSwipe{Text: "Legacy reply.", LLMMessageID: &oldID},
-		})
-		return e
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	v, err := a.Reader.ContextSent(t.Context(), gid, false)
-	if err != nil {
-		t.Fatalf("ContextSent: %v", err)
-	}
-	if v.Mode != views.SentModeOlderRecord || v.Unavailable {
-		t.Fatalf("Mode=%q Unavailable=%v, want older_record", v.Mode, v.Unavailable)
-	}
-	if v.Notice == "" || len(v.RawMessages) != 2 || v.RawMessages[0].Text != "Old sys." || v.RawMessages[1].Text != "Old user." {
-		t.Fatalf("unexpected older record view: %+v", v)
-	}
-}
-
 // [docs/specs/context_sent.md] SCENARIO: 5
 func TestContextSentPromptStoringOffShowsNamesAndSizesWithoutPromptText(t *testing.T) {
 	t.Parallel()
@@ -564,16 +526,16 @@ func TestContextSentSingleUserMessageShowsRawBesidePartsList(t *testing.T) {
 }
 
 // [docs/specs/context_sent.md] SCENARIO: 7
-func TestContextSentReportsPrunedAndUnlinkedOrImportedReplies(t *testing.T) {
+func TestContextSentReportsPrunedImportedAndAuthoredOpeningReplies(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 
-	unlinked, err := a.Reader.ContextSent(t.Context(), a.Game, false)
+	authored, err := a.Reader.ContextSent(t.Context(), a.Game, false)
 	if err != nil {
-		t.Fatalf("ContextSent unlinked: %v", err)
+		t.Fatalf("ContextSent authored opening: %v", err)
 	}
-	if !unlinked.Unavailable || unlinked.Mode != views.SentModeUnavailable || unlinked.UnavailableReason == "" {
-		t.Fatalf("unlinked view = %+v, want Unavailable with reason", unlinked)
+	if !authored.Unavailable || authored.Mode != views.SentModeUnavailable || !strings.Contains(strings.ToLower(authored.UnavailableReason), "authored") {
+		t.Fatalf("authored opening view = %+v, want Unavailable mentioning authored", authored)
 	}
 
 	a.Model.Queue("narration", mock.Reply{Text: "Soon pruned."})
@@ -756,7 +718,7 @@ func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
 		}
 	})
 
-	t.Run("prompt_storing_off_single_user_message_and_older_record", func(t *testing.T) {
+	t.Run("prompt_storing_off_and_single_user_message", func(t *testing.T) {
 		t.Parallel()
 
 		off := harness.New(t, harness.WithStorePrompts(false))
@@ -784,37 +746,6 @@ func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
 		singleBody := singleRec.Body.String()
 		if !strings.Contains(singleBody, `id="context-sent-notice"`) || !strings.Contains(singleBody, `id="context-sent-raw-section"`) || !strings.Contains(singleBody, `data-context-slice="characters"`) {
 			t.Fatalf("unexpected SingleUserMessage HTML:\n%s", singleBody)
-		}
-
-		older := harness.New(t)
-		ogid := older.Game
-		oldID, err := older.Store.RecordCall(t.Context(), story.LLMMessage{
-			GameID:     &ogid,
-			Role:       failure.Narrator,
-			Kind:       story.CallNarration,
-			Provider:   "Mock",
-			Model:      "m1",
-			RawRequest: []byte(`{"messages":[{"role":"system","content":"Legacy sys."},{"role":"user","content":"Legacy user."}]}`),
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := older.Store.Update(t.Context(), ogid, func(tx ports.GameTx) error {
-			_, e := tx.SaveText(story.NewMessage{
-				Kind:  story.MessageNarration,
-				Swipe: story.NewSwipe{Text: "Legacy text.", LLMMessageID: &oldID},
-			})
-			return e
-		}); err != nil {
-			t.Fatal(err)
-		}
-		olderRec := older.Get("/screen?parts=context&context_mode=sent")
-		if olderRec.Code != 200 {
-			t.Fatalf("older code = %d", olderRec.Code)
-		}
-		olderBody := olderRec.Body.String()
-		if !strings.Contains(olderBody, `id="context-sent-notice"`) || !strings.Contains(olderBody, `id="context-sent-raw-section"`) || !strings.Contains(olderBody, "Legacy sys.") {
-			t.Fatalf("unexpected older record HTML:\n%s", olderBody)
 		}
 	})
 }

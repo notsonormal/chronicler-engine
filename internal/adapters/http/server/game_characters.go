@@ -106,7 +106,7 @@ func (s *server) saveGameCharacterChanges(w http.ResponseWriter, r *http.Request
 	targetID := ident.CharacterID(strings.TrimSpace(r.PostForm.Get("target_id")))
 
 	var fields []jobspec.PlayerFieldEdit
-	scalarDrafts := make(map[story.CardField]string, 5)
+	scalarUnsaved := make(map[story.CardField]string, 5)
 	for _, read := range []func() (jobspec.PlayerFieldEdit, string, bool){
 		func() (jobspec.PlayerFieldEdit, string, bool) {
 			return readScalarField(r.PostForm, story.FieldDescription, "description", "starting_description", "starting_world_description")
@@ -124,20 +124,20 @@ func (s *server) saveGameCharacterChanges(w http.ResponseWriter, r *http.Request
 			return readScalarField(r.PostForm, story.FieldSecrets, "secrets", "starting_secrets", "starting_world_secrets")
 		},
 	} {
-		if edit, draft, ok := read(); ok {
+		if edit, unsaved, ok := read(); ok {
 			fields = append(fields, edit)
-			scalarDrafts[edit.Field] = draft
+			scalarUnsaved[edit.Field] = unsaved
 		}
 	}
 
-	var relDrafts []views.GameRelationshipDraftItem
+	var relUnsaved []views.GameRelationshipUnsavedItem
 	if rawRels := strings.TrimSpace(r.PostForm.Get("relationships_json")); rawRels != "" {
-		if err := json.Unmarshal([]byte(rawRels), &relDrafts); err != nil {
+		if err := json.Unmarshal([]byte(rawRels), &relUnsaved); err != nil {
 			s.Ledger.WriteRejected(http.StatusBadRequest)
 			httpkit.Fragment(w, http.StatusBadRequest, savePlayerChangesWords.Sentence(), "Invalid relationships data.")
 			return
 		}
-		for _, item := range relDrafts {
+		for _, item := range relUnsaved {
 			if item.PartnerKind == "" && item.PartnerID == "" && strings.TrimSpace(item.NewText) == "" {
 				continue
 			}
@@ -159,7 +159,7 @@ func (s *server) saveGameCharacterChanges(w http.ResponseWriter, r *http.Request
 		Fields:     fields,
 	})
 	if rep.Refusal != nil && rep.Refusal.Reason == jobspec.ReasonConflict {
-		s.writeCardConflict(w, r, game, ref, savePlayerChangesWords, rep, targetKind, targetID, scalarDrafts, relDrafts)
+		s.writeCardConflict(w, r, game, ref, savePlayerChangesWords, rep, targetKind, targetID, scalarUnsaved, relUnsaved)
 		return
 	}
 	s.writeReply(w, ref, savePlayerChangesWords, rep)
@@ -239,8 +239,8 @@ func (s *server) writeCardConflict(
 	rep jobspec.Reply,
 	targetKind story.CardTargetKind,
 	targetID ident.CharacterID,
-	scalarDrafts map[story.CardField]string,
-	relDrafts []views.GameRelationshipDraftItem,
+	scalarUnsaved map[story.CardField]string,
+	relUnsaved []views.GameRelationshipUnsavedItem,
 ) {
 	card, err := s.Reader.GameCharacterCard(r.Context(), game, targetKind, targetID)
 	if err != nil {
@@ -251,7 +251,7 @@ func (s *server) writeCardConflict(
 	if len(rep.Refusal.Lines) > 0 {
 		banner = rep.Refusal.Lines[0]
 	}
-	card.ApplyConflictAndDraft(banner, rep.Refusal.CardConflicts, scalarDrafts, relDrafts)
+	card.ApplyConflictAndUnsaved(banner, rep.Refusal.CardConflicts, scalarUnsaved, relUnsaved)
 	html, err := s.Renderer.GameCharacterCard(card)
 	if err != nil {
 		s.writeReply(w, ref, words, rep)

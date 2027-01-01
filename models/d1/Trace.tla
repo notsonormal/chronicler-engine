@@ -61,7 +61,7 @@ TRefused(f) ==
     /\ IF f.request \in {"Action", "SaveGameSettings"} THEN SendHeld(Slot(f.game)) ELSE Busy(Slot(f.game))
     /\ Quiet /\ Same
 
-\* The page loads the active Game; a load of the Game that it shows changes nothing.
+\* The page loads the stored initial Game; a load of the Game that it shows changes nothing.
 TPageLoad == (PageLoad \/ (page = active /\ Quiet)) /\ Same
 
 \* The budget of the run of its own Game spends: the model's Budget is only an upper bound.
@@ -80,7 +80,7 @@ TUse(g, f) ==
        THEN next' = next /\ ids' = ids /\ UNCHANGED <<name, bud>>
        ELSE Has(f, "job") /\ jb'[next].wa = f.writeAhead /\ Enter(f)
 
-\* The state of a run that starts at a `Start` line: the Games, their toggles, the active Game.
+\* The state of a run that starts at a `Start` line: the Games, their toggles, the stored initial Game.
 \* A log holds many runs one after the other, each with its own `Start`. The model starts again.
 BootG(f)      == [g \in Games |-> FreshGame(IF g = S1 THEN f.toggles[1] ELSE f.toggles[2])]
 BootName(f)   == [g \in Games |-> IF g = S1 THEN f.games[1] ELSE f.games[2]]

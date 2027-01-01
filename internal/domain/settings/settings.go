@@ -221,8 +221,8 @@ func (b *ModePresetBundle) SetPreset(kind preset.Type, id ident.PresetID) error 
 	return nil
 }
 
-// Empty slots are skipped so partially populated bundles (such as legacy Games or
-// an incomplete ModeDefaults map) still validate their populated slots.
+// Empty slots are skipped so a partially populated bundle (such as an incomplete
+// ModeDefaults map) still validates its populated slots.
 func (b ModePresetBundle) Check(mode world.NarratorMode, lookup func(ident.PresetID) (preset.Preset, error)) error {
 	for _, slot := range b.Slots() {
 		if slot.ID == "" {

@@ -927,17 +927,17 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				}
 				slices.Sort(ids)
 				gid := rapid.SampledFrom(ids).Draw(rt, "delGameID")
-				activeID, hasActive, err := store.ActiveGame(ctx)
+				initialID, hasInitial, err := store.InitialGame(ctx)
 				if err != nil {
-					rt.Fatalf("ActiveGame: %v", err)
+					rt.Fatalf("InitialGame: %v", err)
 				}
 				if err := store.DeleteGame(ctx, gid); err != nil {
 					rt.Fatalf("DeleteGame(%d): %v", gid, err)
 				}
 				delete(m.games, gid)
-				if hasActive && gid == activeID {
-					if _, stillActive, err := store.ActiveGame(ctx); err != nil || stillActive {
-						rt.Fatalf("ActiveGame after deleting active(%d) = (%v, %v)", gid, stillActive, err)
+				if hasInitial && gid == initialID {
+					if _, stillInitial, err := store.InitialGame(ctx); err != nil || stillInitial {
+						rt.Fatalf("InitialGame after deleting Initial Game(%d) = (%v, %v)", gid, stillInitial, err)
 					}
 				}
 			}

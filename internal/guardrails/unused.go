@@ -60,7 +60,7 @@ func ProductProblems(root string, kept map[string]string) ([]string, error) {
 	}
 	problems := p.unusedProblems(kept)
 	problems = append(problems, p.singleWriterProblems(storeRules, writePlaces)...)
-	problems = append(problems, p.activeGameProblems(activeGameRules, activeGamePlaces)...)
+	problems = append(problems, p.initialGameProblems(initialGameRules, initialGamePlaces)...)
 	problems = append(problems, p.cardOverlayProblems(cardOverlayRules, cardOverlayPlaces)...)
 	slices.Sort(problems)
 	return problems, nil

@@ -114,7 +114,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		Settings:    storetest.SampleGameSettings(),
 	})
 	storetest.WantOK(t, "CreateGame 2", err)
-	storetest.WantOK(t, "SetActiveGame 1", orig.SetActiveGame(ctx, gid1))
+	storetest.WantOK(t, "SetInitialGame 1", orig.SetInitialGame(ctx, gid1))
 
 	storetest.WantOK(t, "Update game 1", orig.Update(ctx, gid1, func(tx ports.GameTx) error {
 		clock.Advance(time.Second)
@@ -321,11 +321,11 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 		}
 	})
 
-	t.Run("missing_active_id_rejected", func(t *testing.T) {
+	t.Run("missing_initial_game_id_rejected", func(t *testing.T) {
 		t.Parallel()
 		snap, _ := base.Snapshot()
-		snap.HasActive = true
-		snap.ActiveID = 999
+		snap.HasInitial = true
+		snap.InitialGameID = 999
 		if _, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("got %v, want ErrInvalidInput", err)
 		}
@@ -657,10 +657,10 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 		runGroup("games_messages_chats", []validationCase{
 			{
-				name: "inactive_with_nonzero_active_id",
+				name: "inactive_with_nonzero_initial_game_id",
 				mutate: func(s *memstore.Snapshot) {
-					s.HasActive = false
-					s.ActiveID = richGame
+					s.HasInitial = false
+					s.InitialGameID = richGame
 				},
 				wantSub: "must be zero when has_active is false",
 			},
@@ -671,8 +671,8 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 					delete(s.Games, richGame)
 					g.Game.ID = 0
 					s.Games[0] = g
-					s.HasActive = false
-					s.ActiveID = 0
+					s.HasInitial = false
+					s.InitialGameID = 0
 				},
 				wantSub: "game id mismatch key=0 game.id=0",
 			},
@@ -986,8 +986,8 @@ func TestSnapshotEmptyOrderingIsolationAndClock(t *testing.T) {
 	empty, err := memstore.OpenSnapshotStore(memstore.Config{Shipped: cache})
 	storetest.WantOK(t, "OpenSnapshotStore empty", err)
 	emptySnap, emptyVer := empty.Snapshot()
-	if emptyVer != 0 || emptySnap.HasActive || emptySnap.ActiveID != 0 {
-		t.Fatalf("unexpected empty snapshot header: ver=%d hasActive=%v active=%d", emptyVer, emptySnap.HasActive, emptySnap.ActiveID)
+	if emptyVer != 0 || emptySnap.HasInitial || emptySnap.InitialGameID != 0 {
+		t.Fatalf("unexpected empty snapshot header: ver=%d hasInitial=%v initial=%d", emptyVer, emptySnap.HasInitial, emptySnap.InitialGameID)
 	}
 	if emptySnap.Worlds != nil || emptySnap.Characters != nil || emptySnap.Personas != nil ||
 		emptySnap.Presets != nil || emptySnap.Tombstones != nil || emptySnap.ImageHashes != nil {

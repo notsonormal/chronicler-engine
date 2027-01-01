@@ -1153,7 +1153,7 @@ test("a game switch resets the announcement memories, and a cleared failure line
       { text: "<Option>Second A</Option><Option>Second B</Option>" },
     ],
     narration: [
-      { text: "Game two earlier turn." },
+      { text: "Game two earlier Message." },
       { text: "A ship bell rings across the quay." },
       { text: "Slow.", delay_ms: HOLD_MS },
       FAILED_NARRATION,
@@ -1174,7 +1174,7 @@ test("a game switch resets the announcement memories, and a cleared failure line
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
   await sendAction(page, "earlier action");
-  await pollUntilContainText(page, page.locator("#story-log"), "Game two earlier turn.");
+  await pollUntilContainText(page, page.locator("#story-log"), "Game two earlier Message.");
   await pollUntilReady(page);
 
   await switchTabGame(page, game1);
@@ -1185,7 +1185,7 @@ test("a game switch resets the announcement memories, and a cleared failure line
   await expect(page.locator("#options-announcer")).toHaveText("");
 
   await switchTabGame(page, game2);
-  await expect(page.locator("#story-log")).toContainText("Game two earlier turn.");
+  await expect(page.locator("#story-log")).toContainText("Game two earlier Message.");
   await expect(page.locator("#narration-announcer")).toHaveText("");
   await expect(page.locator("#options-announcer")).toHaveText("");
 
@@ -1194,7 +1194,7 @@ test("a game switch resets the announcement memories, and a cleared failure line
     await askNow(page);
     return page.locator("#narration-announcer").textContent();
   }).toContain("A ship bell rings across the quay.");
-  expect(await page.locator("#narration-announcer").textContent()).not.toContain("Game two earlier turn.");
+  expect(await page.locator("#narration-announcer").textContent()).not.toContain("Game two earlier Message.");
   // The narration shows before its Job ends, and the engine refuses a send until then.
   await pollUntilReady(page);
 

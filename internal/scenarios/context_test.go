@@ -261,7 +261,7 @@ func TestContextShowsOrderedSlicesCapacityAndCompanionMeters(t *testing.T) {
 }
 
 // [docs/specs/context.md] SCENARIO: 4
-func TestContextMarksEngineCardChangesPlayerChangesAndObjectiveMaterial(t *testing.T) {
+func TestContextMarksCardChangesPlayerChangesAndObjectiveMaterial(t *testing.T) {
 	t.Parallel()
 	a := newStoryMemoryApp(t, memShapeNearACut,
 		withAnnScenario("Original Ann scenario."),
@@ -314,7 +314,7 @@ func TestContextMarksEngineCardChangesPlayerChangesAndObjectiveMaterial(t *testi
 	var sawAnnCardChange, sawAmyPlayerChange bool
 	for _, item := range byKind[views.SliceCharactersAndPersona].Items {
 		if item.ID == "ann" {
-			if !item.HasCardChange || !strings.Contains(item.StatusNote, "Engine Card change") {
+			if !item.HasCardChange || !strings.Contains(item.StatusNote, "Card change") {
 				t.Fatalf("Ann missing card change marker: %+v", item)
 			}
 			for _, f := range item.Fields {

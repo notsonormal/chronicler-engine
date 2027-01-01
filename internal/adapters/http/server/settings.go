@@ -285,11 +285,11 @@ var sentinelErrorMappings = []httpErrorMapping{
 
 func wordsPrefix(words httpkit.Words, item string) string {
 	item = strings.TrimSpace(item)
-	noun := words.Noun
+	phrase := words.Subject
 	if item != "" {
-		noun += ` "` + item + `"`
+		phrase += ` "` + item + `"`
 	}
-	what := "the " + noun + " " + words.Predicate
+	what := phrase + " " + words.Predicate
 	return strings.ToUpper(what[:1]) + what[1:]
 }
 

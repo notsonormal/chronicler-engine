@@ -576,7 +576,7 @@ Then the response contains a text-check preview
 And the preview lists the spelling issue as an issue tag of the kind "spell", with its message
 ```
 
-#### Scenario 38: The text check ignores the names of the active Game's World, Persona, Characters and Rooms
+#### Scenario 38: The text check ignores the names of the Initial Game's World, Persona, Characters and Rooms
 
 ```gherkin
 Given a Game whose World is "Vexmoor Reach" and whose Persona is "Thrandil"

@@ -13,24 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const worldHistorySQL = `
-CREATE TABLE world_history_heads (
-    world_key TEXT PRIMARY KEY,
-    newest    INTEGER NOT NULL,
-    edited_at TEXT NOT NULL,
-    last_step INTEGER NOT NULL
-);
-CREATE TABLE world_history (
-    world_key TEXT NOT NULL,
-    list      TEXT NOT NULL CHECK (list IN ('version','undo','redo')),
-    id        INTEGER NOT NULL,
-    at        TEXT NOT NULL,
-    patch     TEXT NOT NULL CHECK (json_valid(patch)),
-    images    TEXT NOT NULL,
-    PRIMARY KEY (world_key, list, id)
-);
-`
-
 const (
 	listVersion = "version"
 	listUndo    = "undo"
@@ -157,8 +139,8 @@ func decodePatch(raw string) (world.Patch, error) {
 	return p, errors.Join(errs[:]...)
 }
 
-// historyQ reads the history of a World. Without allVersions only the latest of the older versions
-// is read, which is all that an edit changes: the number of versions has no limit.
+// Without allVersions only the latest older version is read, which is all that an edit changes:
+// the number of versions has no limit.
 func historyQ(ctx context.Context, q queryer, key ident.WorldKey, allVersions bool) (world.History, error) {
 	var h world.History
 	var editedAt string
@@ -223,7 +205,6 @@ func historyRows(h world.History) []historyRow {
 	return rows
 }
 
-// putHistory writes only the rows that differ between old and h.
 func putHistory(ctx context.Context, q queryer, key ident.WorldKey, old, h world.History) error {
 	type rowKey struct {
 		list string
@@ -262,8 +243,7 @@ func putHistory(ctx context.Context, q queryer, key ident.WorldKey, old, h world
 	return err
 }
 
-// deleteHistory deletes the history of a World without decoding it, so that a damaged row does not
-// keep it, and gives the images that it named.
+// Leaves the history undecoded so that a damaged row does not keep it, and gives the images it named.
 func deleteHistory(ctx context.Context, q queryer, key ident.WorldKey) ([]string, error) {
 	var refs []string
 	err := eachRow(ctx, q, "SELECT images FROM world_history WHERE world_key=?", []any{key}, func(r *sql.Rows) error {

@@ -261,7 +261,7 @@ Then the dock renders the option texts without their list numbering
 #### Scenario 21: /options works in an Interactive Fiction game
 
 ```gherkin
-Given an active game in Interactive Fiction mode with scene history and an options agent
+Given an Initial Game in Interactive Fiction mode with scene history and an options agent
 When the client POST /action with command="/options"
 And the Game is no longer busy
 Then the dock renders the generated option set
@@ -270,7 +270,7 @@ Then the dock renders the generated option set
 #### Scenario 22: A Save of the Game settings that switches the Narrator Mode leaves the offered set alone
 
 ```gherkin
-Given an active game in Novel mode whose offered set is set A
+Given an Initial Game in Novel mode whose offered set is set A
 And an options agent whose next response yields set B
 When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction" and the presets of the Interactive Fiction mode
 Then the offered set still holds set A

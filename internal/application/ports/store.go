@@ -17,8 +17,9 @@ import (
 
 const DefaultLLMMessagesLimit = 50
 
-// Versions are numbered 1..N with no gaps. Never edit a shipped step: a database that already
-// ran it does not run it again.
+// A database at a Version skips every Migration up to and including it, so never edit one in
+// place: a schema change adds a Migration with a higher Version. A folded schema is one Migration
+// at the newest Version.
 type Migration struct {
 	Version int
 	Name    string
@@ -180,8 +181,9 @@ type Store interface {
 	DeleteConnection(ctx context.Context, id ident.ConnectionID) error
 	SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error
 
-	ActiveGame(ctx context.Context) (ident.GameID, bool, error)
-	SetActiveGame(ctx context.Context, id ident.GameID) error
+	InitialGame(ctx context.Context) (ident.GameID, bool, error)
+	// SetInitialGame stores the Game a request opens when it names none.
+	SetInitialGame(ctx context.Context, id ident.GameID) error
 	Game(ctx context.Context, id ident.GameID) (story.Game, error)
 	ListSavedGames(ctx context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error)
 	ListAllGameIDs(ctx context.Context) ([]ident.GameID, error)
@@ -213,7 +215,7 @@ type Store interface {
 
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
 	GameFileRecords(ctx context.Context, id ident.GameID) (GameFileRecords, error)
-	// Sets the imported Game as the active Game.
+	// Sets the imported Game as the stored Initial Game.
 	ImportGame(ctx context.Context, imp GameImport) (ident.GameID, error)
 }
 
@@ -246,8 +248,9 @@ type WorldImport struct {
 	Images     []world.Image
 }
 
-func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
-	id, ok, err := s.ActiveGame(ctx)
+// A missing stored Initial Game falls back to the newest saved Game.
+func ResolveInitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
+	id, ok, err := s.InitialGame(ctx)
 	if err == nil && ok {
 		return id, true, nil
 	}

@@ -178,8 +178,8 @@ func TestExportAndListGames(t *testing.T) {
 	if err := json.Unmarshal(listRaw, &list); err != nil {
 		t.Fatalf("unmarshal GameList: %v", err)
 	}
-	if list.ActiveGameID == nil || *list.ActiveGameID != g2 {
-		t.Fatalf("ActiveGameID = %v, want %d", list.ActiveGameID, g2)
+	if list.InitialGameID == nil || *list.InitialGameID != g2 {
+		t.Fatalf("InitialGameID = %v, want %d", list.InitialGameID, g2)
 	}
 	if len(list.GameIDs) != 2 || list.GameIDs[0] != g1 || list.GameIDs[1] != g2 {
 		t.Fatalf("GameIDs = %v, want [%d %d]", list.GameIDs, g1, g2)

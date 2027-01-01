@@ -35,14 +35,6 @@ When the player creates a Rewrite Draft (call C) and uses it as Swipe 2
 Then Swipe 2 links to call C and Sent prompt shows call C
 ```
 
-#### Scenario 4: Older records without stored part spans show raw sent messages undivided with a reason
-
-```gherkin
-Given a Narration Message whose linked LLM message holds a raw request and no stored prompt parts
-When the client reads Context for the last prompt sent
-Then Sent prompt shows the raw sent messages undivided with a clear reason explaining why part breakdown is unavailable
-```
-
 #### Scenario 5: Prompt storing off or purged prompts show part names and sizes without prompt text
 
 ```gherkin
@@ -65,13 +57,13 @@ Then the LLM message records that the call sent a Single User Message
 And Sent prompt shows the undivided raw sent text beside the list of parts with a clear reason
 ```
 
-#### Scenario 7: Pruned LLM messages and unlinked or imported replies explain why no sent prompt is available
+#### Scenario 7: Pruned LLM messages, imported replies, and authored openings explain why no sent prompt is available
 
 ```gherkin
 Given a Narration Message whose linked LLM message ID was pruned from storage
 And a second Game whose Narration Message has no linked LLM message ID
 When the client reads Context for the last prompt sent on each Game
-Then each response reports clearly that no sent prompt is available and why (pruned vs unlinked or authored opening)
+Then each response reports clearly that no sent prompt is available and why (pruned vs imported or authored opening)
 ```
 
 #### Scenario 8: Edited replies still show their linked call with an edited notice
@@ -83,10 +75,10 @@ And the client reads Context for the last prompt sent
 Then Sent prompt still shows the linked call's prompt and marks that the reply text was edited after the call
 ```
 
-#### Scenario 9: GET /screen?parts=context&context_mode=sent renders per-tab Game sent prompts, metadata, Changed since call, and all five failure modes
+#### Scenario 9: GET /screen?parts=context&context_mode=sent renders per-tab Game sent prompts, metadata, Changed since call, and all four modes
 
 ```gherkin
-Given two saved Games G1 and G2 where G1 and G2 hold distinct sent prompts, Edited replies, Prompt storing off, Single User Message, Older records, Pruned or unlinked calls, and later Player changes
+Given two saved Games G1 and G2 where G1 and G2 hold distinct sent prompts, Edited replies, Prompt storing off, Single User Message, Pruned or unlinked calls, and later Player changes
 When the client requests GET /screen?parts=context&context_mode=sent with X-Chronicler-Game set to G1 or G2
 Then each response renders only that Game's Context sent template with no edit, save, filter, or search controls
 And the reads make no model call and leave the revision of GET /changes

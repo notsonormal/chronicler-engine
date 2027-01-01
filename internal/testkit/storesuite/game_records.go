@@ -113,7 +113,7 @@ func fullGame(t *testing.T, env *storetest.Env) ports.GameRecords {
 		st.EventRecord = &story.EventRecord{TriggerKey: "held-ev", Repeat: true, Name: "State Ev", Direction: "Hold."}
 		st.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
 		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
-			Text:         "turn-a",
+			Text:         "message-a",
 			LLMMessageID: storetest.Int64Ptr(1),
 			EventRecord:  &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
 			State:        st,
@@ -121,10 +121,10 @@ func fullGame(t *testing.T, env *storetest.Env) ports.GameRecords {
 		if e != nil {
 			return e
 		}
-		if e = tx.EditMessage(ids[0], "turn-a-edited"); e != nil {
+		if e = tx.EditMessage(ids[0], "message-a-edited"); e != nil {
 			return e
 		}
-		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "turn-b"}); e != nil {
+		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "message-b"}); e != nil {
 			return e
 		}
 		ccIDs, e := tx.SaveCardChanges(ids[0], 1, []story.NewCardChange{
@@ -136,7 +136,7 @@ func fullGame(t *testing.T, env *storetest.Env) ports.GameRecords {
 		if e = tx.SetCardChangeUndone(ccIDs[0], true); e != nil {
 			return e
 		}
-		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "turn-c"}); e != nil {
+		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "message-c"}); e != nil {
 			return e
 		}
 		if _, e = tx.SaveMemoryEntries(ids[0], 1, []story.NewMemoryEntry{
@@ -250,7 +250,7 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 			st.Objectives["obj-1"] = story.ObjectiveState{Status: story.ObjectiveDone, Narrations: 1, StartedAt: new(ident.MessageID(0)), EndedAt: new(openMsgID), Quote: "The bell rang twice."}
 			st.Objectives["obj-2"] = story.ObjectiveState{Status: story.ObjectiveCurrent, Narrations: 1, StartedAt: new(openMsgID)}
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
-				Text:                 "turn-a",
+				Text:                 "message-a",
 				StartPremise:         "Start at the yard gate.",
 				Authored:             true,
 				LLMMessageID:         storetest.Int64Ptr(1),
@@ -278,7 +278,7 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 				return e
 			}
 			if _, e = tx.AddSwipe(msg1ID, story.NewSwipe{
-				Text:                 "turn-b",
+				Text:                 "message-b",
 				StartPremise:         "Second swipe premise.",
 				Authored:             true,
 				LLMMessageID:         storetest.Int64Ptr(3),
@@ -289,7 +289,7 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 			}); e != nil {
 				return e
 			}
-			if e = tx.EditMessage(msg1ID, "turn-b-edited"); e != nil {
+			if e = tx.EditMessage(msg1ID, "message-b-edited"); e != nil {
 				return e
 			}
 			req1, e := tx.AddChatRequest(msg1ID, "rewrite swipe 2")
@@ -521,10 +521,10 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "ImportGame fresh", err)
 		storetest.AssertCommits(t, "ImportGame fresh", freshEnv.Commits, 1)
 
-		activeID, ok, err := freshEnv.Store.ActiveGame(ctx)
-		storetest.WantOK(t, "ActiveGame after ImportGame", err)
-		if !ok || activeID != newGID {
-			t.Fatalf("ActiveGame = (%d, %v), want (%d, true)", activeID, ok, newGID)
+		initialID, ok, err := freshEnv.Store.InitialGame(ctx)
+		storetest.WantOK(t, "InitialGame after ImportGame", err)
+		if !ok || initialID != newGID {
+			t.Fatalf("InitialGame = (%d, %v), want (%d, true)", initialID, ok, newGID)
 		}
 
 		dstRec, err := freshEnv.Store.GameFileRecords(ctx, newGID)

@@ -560,11 +560,11 @@ func (s *storeAdapter) Exists(ctx context.Context, id jobspec.GameID) (bool, err
 }
 
 func (s *storeAdapter) Initial(ctx context.Context) (jobspec.GameID, bool, error) {
-	return ports.InitialGame(ctx, s.b.store)
+	return ports.ResolveInitialGame(ctx, s.b.store)
 }
 
-func (s *storeAdapter) SetActive(ctx context.Context, id jobspec.GameID) error {
-	if err := s.b.store.SetActiveGame(ctx, id); err != nil {
+func (s *storeAdapter) SetInitial(ctx context.Context, id jobspec.GameID) error {
+	if err := s.b.store.SetInitialGame(ctx, id); err != nil {
 		if errors.Is(err, errtext.ErrNotFound) {
 			return fmt.Errorf("%w: %w", jobspec.ErrNotFound, err)
 		}

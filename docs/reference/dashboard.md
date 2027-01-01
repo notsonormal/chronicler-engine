@@ -32,7 +32,7 @@ The first line of an error body (`<div class="error-message">`) is its summary, 
 
 - **Revision.** `httpkit.StampPosts` writes `X-Revision` on every `POST` answer. The page treats a change as shown only when `GET /screen` reaches that stamp, or a newer server id after a restart.
 - **One Game per tab.** A tab names its Game in its URL (`?game=<id>`) and sends `X-Chronicler-Game` with each request for that Game, `GET /screen` included. `GET /changes` and file downloads name none.
-- **Game-bound routes.** `httpkit.GameBound` answers `409` for a named Game that does not exist, and never acts on another Game in its place. With no name it takes the initial Game, or else the newest saved Game, and answers `400` when there is none.
+- **Game-bound routes.** `httpkit.GameBound` answers `409` for a named Game that does not exist, and never acts on another Game in its place. With no name it takes the Initial Game, or else the newest saved Game, and answers `400` when there is none.
 - **Answered Game.** `GET /screen` answers `X-Game` with the Game it rendered. When the named Game does not exist, `X-Game` is empty and `X-Game-Missing: 1` is set. A `POST` that moves the tab to another Game answers `X-Game` with the new id.
 - **Named targets.** A request that acts on one Message names that Message. Unsaved input pins the Game that the tab showed when the player started it.
 - **Cross-site requests.** `httpkit.RefuseCrossSite` answers `403` to a `POST` that sends a `Sec-Fetch-Site` other than `same-origin` or `none`, or an `Origin` that names another host or port.

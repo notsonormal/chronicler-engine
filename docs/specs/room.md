@@ -129,15 +129,15 @@ Then GET /screen?parts=story-log shows the Room button labelled "Room room_1"
 And GET /debug/state reports current Room "room_1"
 ```
 
-#### Scenario 10: Stored legacy added-Room ids survive a new added Room and remain walkable
+#### Scenario 10: Earlier added Rooms survive a new added Room and remain walkable
 
 ```gherkin
-Given a Game whose active Swipe holds a stored legacy added Room id "dynamic_1700000000" alongside existing added-Room ids
+Given a Game whose active Swipe holds an added Room with current-format id "added_old_pier" alongside another added Room "added_harbor"
 And its "Allow changing the Room" setting is on
 When the client sends an Action that moves the Persona into a new unknown place
 Then GET /debug/state and GET /fragment/message/<last id>/room keep every earlier added Room beside the new one
-When the client sends an Action that moves the Persona back to "dynamic_1700000000"
-Then GET /debug/state reports current Room "dynamic_1700000000"
+When the client sends an Action that moves the Persona back to "added_old_pier"
+Then GET /debug/state reports current Room "added_old_pier"
 ```
 
 #### Scenario 11: Allow changing the Room decides whether the last Message shows a Room button or a plain Room name

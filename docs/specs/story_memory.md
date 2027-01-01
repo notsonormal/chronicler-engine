@@ -82,7 +82,7 @@ Then the story memory writer call carries an output token limit of 32,768 tokens
 #### Scenario 6: One cut writes at most one history space of the Messages that left
 
 ```gherkin
-Given a Game saved before the story memory existed, whose story passes the history space of its Connection many times over
+Given a Game with no memory entry, whose story passes the history space of its Connection many times over
 When the client sends POST /action with command="look"
 Then the writer's prompt holds the oldest Messages of the story
 And it holds none of the newer Messages that left the history

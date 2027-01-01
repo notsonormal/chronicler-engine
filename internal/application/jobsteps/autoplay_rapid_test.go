@@ -259,7 +259,7 @@ func newAutoplayEnv(rt fataler, optsOn bool) *autoplayEnv {
 	if err != nil {
 		rt.Fatal(err)
 	}
-	if err := st.SetActiveGame(ctx, g1); err != nil {
+	if err := st.SetInitialGame(ctx, g1); err != nil {
 		rt.Fatal(err)
 	}
 	m := newScriptedPortsModel()
@@ -291,7 +291,7 @@ func (e *autoplayEnv) ensureOtherGame(rt fataler, active ident.GameID, optsOn bo
 	if err != nil {
 		rt.Fatal(err)
 	}
-	if err := e.store.SetActiveGame(ctx, active); err != nil {
+	if err := e.store.SetInitialGame(ctx, active); err != nil {
 		rt.Fatal(err)
 	}
 	if active == e.g2 {

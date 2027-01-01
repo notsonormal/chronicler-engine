@@ -22,7 +22,7 @@ var scenarioStoreAllowedWrites = map[string]bool{
 	"SaveSettings":     true,
 	"DeleteConnection": true,
 	"SetModeDefault":   true,
-	"SetActiveGame":    true,
+	"SetInitialGame":   true,
 	"CreateGame":       true,
 	"ResetGame":        true,
 	"DeleteGame":       true,

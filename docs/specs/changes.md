@@ -31,7 +31,7 @@ Then the two `server` values differ
 #### Scenario 3: A read leaves the revision
 
 ```gherkin
-Given an active Game with a story, a World, a prompt preset and an LLM message
+Given an Initial Game with a story, a World, a prompt preset and an LLM message
 When the client reads, one after the other:
   GET /changes, GET /screen?parts=header, GET /screen?parts=failure-banner, GET /screen?parts=story-log, GET /screen?parts=visual-sidebar,
   GET /screen?parts=options-dock, GET /screen?parts=games, GET /screen?parts=worlds, GET /screen?parts=settings,
@@ -66,7 +66,7 @@ And the `revision` after the save is greater than the `revision` before it
 #### Scenario 5: A save that fails leaves the revision
 
 ```gherkin
-Given an active Game
+Given an Initial Game
 When the client sends one of these saves, and the write behind it fails:
 | Save                              |
 | POST /games/:id/settings          |
@@ -82,7 +82,7 @@ And the `revision` of GET /changes stayed the same
 #### Scenario 6: A change of the busy state raises the revision
 
 ```gherkin
-Given an active Game
+Given an Initial Game
 When the client POST /autoplay with cycles=2
 And the run is between the start and its first Job, so the run wrote nothing yet
 Then the `revision` went up
@@ -95,7 +95,7 @@ Then the `revision` went up again
 #### Scenario 7: A Job raises the revision when it starts and again when it ends
 
 ```gherkin
-Given an active Game, and a model that holds the narrator call
+Given an Initial Game, and a model that holds the narrator call
 When the client POST /action with command="look"
 And the Job reaches its narrator call
 Then the `revision` went up

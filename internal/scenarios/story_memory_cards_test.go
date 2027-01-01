@@ -390,7 +390,7 @@ func TestStoryMemoryPersonaRelationshipReachesNarrationImpersonateAndOptions(t *
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d %s", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 	newCard, err := a.Reader.GameCharacterCard(context.Background(), a.Game, story.CardPersona, "")
 	if err != nil {
 		t.Fatal(err)
@@ -570,7 +570,7 @@ func TestStoryMemoryDelayedWriteAheadSkipsDuplicateChangesAndAuthorEditConflictS
 	a.Model.Queue("narration",
 		mock.Reply{Text: memNearACutNarration},
 		mock.Reply{Text: "Mara nods."},
-		mock.Reply{Text: "Next turn."},
+		mock.Reply{Text: "Next Message."},
 	).Queue("memory",
 		mock.Reply{Text: sceneWithChanges([]string{"Ann"}, memFirstEntry, relationshipChange("Ann", "Amy", "Late duplicate write ahead.", 1)).Text, Gate: waGate},
 		sceneWithChanges([]string{"Ann"}, memSecondEntry, relationshipChange("Ann", "Amy", "Saved by second job.", 1)),
