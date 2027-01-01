@@ -223,7 +223,7 @@ func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.Pi
 		f.parts("add_fired", "remove_fired", "Events and Nudges that already happened", "", "+ Event or Nudge",
 			s.Fired, s.OtherFired, href(world.PartTrigger))
 	case page.Card != nil:
-		cardBlocks(f, page, images, href(world.PartCharacter))
+		cardBlocks(f, page, images)
 	case page.Lore != nil:
 		f.text("name", "Name", "", page.Lore.Name, 0)
 		f.text("text", "Text", "Background facts for the narrator.", page.Lore.Text, 10)
@@ -232,7 +232,7 @@ func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.Pi
 	return f.blocks
 }
 
-func cardBlocks(f *fieldSet, page worldeditor.PartPage, images []views.PickableImage, character func(string) string) {
+func cardBlocks(f *fieldSet, page worldeditor.PartPage, images []views.PickableImage) {
 	c := page.Card
 	sheet := world.CardSheet{ProfileImage: c.ProfileImage, HeadshotImage: c.HeadshotImage}
 	var pictures []imageBlock

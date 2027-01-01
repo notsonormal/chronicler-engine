@@ -57,22 +57,28 @@ func namedCards[K ~string](sheets map[K]CardSheet) []NamedCard {
 	return out
 }
 
+// addCard puts a new card among sheets, which are the cards of one kind in one place, and gives its
+// key.
+func addCard[K ~string](sheets map[K]CardSheet, name, tag, kind, worldName string) (K, error) {
+	name, made, err := newNamed(name, kind, tag)
+	if err != nil {
+		return "", err
+	}
+	key := K(made)
+	if _, ok := sheets[key]; ok {
+		return "", keyTaken(kind, made)
+	}
+	sheet, err := PrepareCardSheet("", CardSheet{Name: name}, namedCards(sheets), kind, CardScopePhrase(worldName))
+	if err != nil {
+		return "", err
+	}
+	sheets[key] = sheet
+	return key, nil
+}
+
 // AddPersona puts a new World Persona into the World and gives her key.
 func (c *Contents) AddPersona(name, tag string) (ident.PersonaKey, error) {
-	name, made, err := newNamed(name, "Persona", tag)
-	if err != nil {
-		return "", err
-	}
-	key := ident.PersonaKey(made)
-	if _, ok := c.Personas[key]; ok {
-		return "", keyTaken("Persona", made)
-	}
-	sheet, err := PrepareCardSheet("", CardSheet{Name: name}, namedCards(c.Personas), "Persona", CardScopePhrase(c.World.Name))
-	if err != nil {
-		return "", err
-	}
-	c.Personas[key] = sheet
-	return key, nil
+	return addCard(c.Personas, name, tag, "Persona", c.World.Name)
 }
 
 // EditPersona changes the fields that edit names of a World Persona.

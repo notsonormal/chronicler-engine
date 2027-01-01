@@ -25,20 +25,7 @@ type CharacterEdit struct {
 
 // AddCharacter puts a new Character into the World and gives her id.
 func (c *Contents) AddCharacter(name, tag string) (ident.CharacterID, error) {
-	name, key, err := newNamed(name, "Character", tag)
-	if err != nil {
-		return "", err
-	}
-	id := ident.CharacterID(key)
-	if _, ok := c.Characters[id]; ok {
-		return "", keyTaken("Character", key)
-	}
-	sheet, err := PrepareCardSheet("", CardSheet{Name: name}, namedCards(c.Characters), "Character", CardScopePhrase(c.World.Name))
-	if err != nil {
-		return "", err
-	}
-	c.Characters[id] = sheet
-	return id, nil
+	return addCard(c.Characters, name, tag, "Character", c.World.Name)
 }
 
 // EditCharacter changes the fields that edit names.
