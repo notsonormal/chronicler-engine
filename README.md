@@ -127,11 +127,13 @@ chronicler export --db <path> (--game <id|active> | --list-games) [--data <dir>]
 | --- | --- |
 | `scripts/changed.py [go test flags]` | Test packages changed against `HEAD` and every package that depends on them. |
 | `scripts/gate.py` | Check a change while you work: tool check, public check, format, lint, diagram check, and all Go tests without the race detector. |
-| `scripts/gate.py --merge` | Run the full gate: the checks of the everyday gate, with the Go tests under `-race`, plus rapid suites, trace validation, browser test types, and browser tests, inside the gate slot. `internal/guardrails` always runs, while the non-guardrail Go `-race` tests, rapid suites, trace validation, and browser tests are skipped when each step already passed with the same inputs. With `--changed-since <rev>`, it skips lint when no Go file, module, lint configuration or `mise.toml` changed between `<rev>` and `HEAD`, and skips race tests, rapid suites, trace validation and browser tests when none of them reads a changed file. GitHub Actions runs the merge gate with `--changed-since` on every pull request to `main` (`.github/workflows/merge-gate.yml`). `main` takes changes only through a pull request whose `merge gate` check passed, and the pre-push hook refuses a direct push to `main`. The first gate run in a clone installs that hook (`core.hooksPath`). |
+| `scripts/gate.py --merge` | Run the full gate: the everyday gate plus the race detector, rapid suites, trace validation, and browser tests. |
 | `scripts/gate.py --release` | Run the merge gate before a release: reuse no earlier result, build for Windows, and run every browser test on Chromium. |
 | `scripts/tla_verify.py` | Run the fast TLA+ model checks (~2 min), allowed and refused trace checks, and live gated TLC tests (`--full` runs every exhaustive config). |
 | `python3 tests/browser/run.py` | Run Playwright browser tests inside the shared browser slot. |
 | `go run scripts/clean_images.go <data-folder>...` | Run the image check over every shipped image under `images/` and write the cleaned image back under the same name. |
+
+Changes reach `main` through a pull request. GitHub Actions runs the full gate on it as the `merge gate` check.
 
 ## Release Bundles
 
