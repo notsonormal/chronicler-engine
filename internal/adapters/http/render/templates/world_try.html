@@ -10,10 +10,11 @@
 <input type="hidden" name="play" value="{{.Held}}">
 <div class="inline-error-slot" data-error-slot="try" hidden></div>
 <div class="try-main">
+<div class="frame-fields">
 <h2 tabindex="-1">Try it</h2>
-{{if .Starts}}<label class="try-start">Start <select name="start" id="try-start" hx-post="{{.URL}}" hx-include="closest form" hx-vals='{"do":"start"}' hx-target="#world-try" hx-swap="outerHTML">
+{{if .Starts}}<div class="form-group"><label for="try-start">Start</label><select name="start" id="try-start" hx-post="{{.URL}}" hx-include="closest form" hx-vals='{"do":"start"}' hx-target="#world-try" hx-swap="outerHTML">
 {{range .Starts}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
-</select></label>{{end}}
+</select></div>{{end}}
 {{if .Reason}}<p class="try-warn">{{.Reason}}</p>{{else}}
 <p class="form-field-hint">This runs the rules of your World without the AI. You say what the AI says in a Game: where the player goes, who is there and which end conditions are met. Next Narration plays one Narration, a reply of the AI. It cannot know what the words of the narrator load.</p>
 {{if .FromObjective}}<p class="form-field-hint">A start at an Objective also cannot know whom the player has met, or what earlier Events loaded.</p>{{end}}
@@ -34,10 +35,10 @@
 <fieldset class="try-next">
 <legend>Next Narration</legend>
 {{if .Full}}<p class="try-warn">That is the most Narrations that Try it takes. Start again.</p>{{else}}
-<label>What the player does <textarea name="text" id="try-text" rows="2"></textarea></label>
-<label>Where the player is then <select name="room" id="try-room">{{range .Rooms}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select></label>
-{{if .Characters}}<div class="try-checks" role="group" aria-label="Who is there"><span>Who is there</span>{{range .Characters}}<label><input type="checkbox" name="present" value="{{.Value}}"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}</div>{{end}}
-{{if .Ends}}<div class="try-checks is-column" role="group" aria-label="End conditions that are met"><span>End conditions that are met</span>{{range .Ends}}<label><input type="checkbox" name="done" value="{{.Value}}"> {{.Label}}</label>{{end}}</div>{{end}}
+<div class="form-group"><label for="try-text">What the player does</label><textarea name="text" id="try-text" rows="2"></textarea></div>
+<div class="form-group"><label for="try-room">Where the player is then</label><select name="room" id="try-room">{{range .Rooms}}<optgroup label="{{.Label}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select></div>
+{{if .Characters}}<div class="try-checks" role="group" aria-label="Who is there"><span>Who is there</span>{{range .Characters}}<label class="checkbox-label"><input type="checkbox" name="present" value="{{.Value}}"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}</div>{{end}}
+{{if .Ends}}<div class="try-checks is-column" role="group" aria-label="End conditions that are met"><span>End conditions that are met</span>{{range .Ends}}<label class="checkbox-label"><input type="checkbox" name="done" value="{{.Value}}"> {{.Label}}</label>{{end}}</div>{{end}}
 {{end}}
 <div class="try-acts">
 {{if not .Full}}<button type="submit" class="btn-primary" id="try-next" name="do" value="next">Next Narration</button>{{end}}
@@ -45,6 +46,7 @@
 </div>
 </fieldset>
 {{end}}
+</div>
 </div>
 {{if not .Reason}}<aside class="try-now" aria-label="Where the story stands">
 <h3>Now</h3>

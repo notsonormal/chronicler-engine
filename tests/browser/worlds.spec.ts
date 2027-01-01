@@ -802,3 +802,40 @@ test("a failed upload after the person moved on names the image only", needsReal
     "Default Room Image of “World settings”: The engine is unreachable, so this was not saved.",
   );
 });
+
+// A control that the stylesheets miss is drawn in the colours of the browser, white on this dark page.
+async function browserDrawnControls(page: Page): Promise<string[]> {
+  await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy", "");
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll("input:not([type=file]):not([type=checkbox]):not([type=radio]), select, textarea, button"))
+      .filter((el) => el.checkVisibility())
+      .filter((el) => ["rgb(255, 255, 255)", "rgb(239, 239, 239)"].includes(getComputedStyle(el).backgroundColor))
+      .map((el) => location.hash + " " + el.outerHTML.slice(0, 120)),
+  );
+}
+
+test("every control of the World editor has the look of the dashboard", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "the_pk_girl");
+
+  // One part of each kind: the first of each in the list of parts.
+  const parts = await page.locator('a[id^="world-part-"]').evaluateAll((links) => {
+    const first = new Map(links.reverse().map((a) => [a.id.split("-")[2], a.getAttribute("href")!.slice(1)]));
+    return Array.from(first.values());
+  });
+  expect(parts.length).toBeGreaterThan(4);
+  const screens = ["edit", "map", "lines", "check", "try"].map((name) => "world/the_pk_girl/" + name);
+  const found: string[] = [];
+  for (const address of [...screens, ...parts]) {
+    await page.evaluate((hash) => (window.location.hash = hash), address);
+    await expect(page.locator(".world-screen")).toHaveAttribute("data-world-address", address);
+    found.push(...(await browserDrawnControls(page)));
+  }
+  await page.evaluate(() => (window.location.hash = "worlds"));
+  await expect(page.locator("#world-new-open")).toBeVisible();
+  await page.locator("#world-new-open").click();
+  await expect(page.locator('#world-quick-setup input[name="name"]')).toBeVisible();
+  found.push(...(await browserDrawnControls(page)));
+  expect(found).toEqual([]);
+});
