@@ -1063,7 +1063,7 @@ func DecodeBrowserStorageImage(expectedHash string, raw []byte) (world.Image, er
 	}
 	mimeType := string(raw[headerLen : headerLen+mimeLen])
 	data := raw[headerLen+mimeLen:]
-	// The bytes come from the visitor's own session; HashImage only checks their hash and type and never cleans or encodes them.
+	// The bytes come from the visitor's own session, so HashImage hashes them as stored to preserve expectedHash.
 	img, err := catalogue.HashImage(data, "browser storage image")
 	if err != nil {
 		return world.Image{}, invalidSave("invalid browser storage image: %v", err)

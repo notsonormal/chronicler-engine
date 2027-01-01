@@ -296,7 +296,7 @@ func (t *gtx) DeleteLast() error {
 	if n == 1 {
 		return ports.ErrCannotDeleteOpening
 	}
-	if _, err := t.q.ExecContext(t.ctx, "DELETE FROM messages WHERE id=?", last); err != nil { // cascades swipes, chat, owned memory/cards
+	if _, err := t.q.ExecContext(t.ctx, "DELETE FROM messages WHERE id=?", last); err != nil {
 		return err
 	}
 	if err := t.emptyDock(); err != nil {

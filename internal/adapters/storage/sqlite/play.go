@@ -54,7 +54,7 @@ func activeID(ctx context.Context, q queryer) (ident.GameID, bool, error) {
 		return 0, false, &ports.ReadError{Record: failure.RecordGame, Err: err}
 	}
 	if !ok {
-		return 0, false, &ports.ReadError{Record: failure.RecordGame, Err: errtext.ErrNotFound} // dangling: never repaired
+		return 0, false, &ports.ReadError{Record: failure.RecordGame, Err: errtext.ErrNotFound}
 	}
 	return id, true, nil
 }
@@ -309,7 +309,7 @@ func (p *playStore) DeleteGame(ctx context.Context, id ident.GameID) error {
 		if _, err := q.ExecContext(ctx, "DELETE FROM llm_messages WHERE game_id=?", id); err != nil {
 			return err
 		}
-		_, err = q.ExecContext(ctx, "DELETE FROM games WHERE id=?", id) // cascades the rest
+		_, err = q.ExecContext(ctx, "DELETE FROM games WHERE id=?", id)
 		return err
 	})
 }
