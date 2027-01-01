@@ -312,7 +312,7 @@ func EncodeBrowserStorageState(state BrowserStorageState) (EncodedBrowserStorage
 	return encodeCanonicalJSON(dto)
 }
 
-func DecodeBrowserStorageState(raw []byte) (BrowserStorageState, error) {
+func DecodeBrowserStorageState(raw []byte, maxHistoryBytes int64) (BrowserStorageState, error) {
 	var env browserStorageSchemaEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return BrowserStorageState{}, invalidSave("invalid browser storage state JSON")
@@ -346,7 +346,7 @@ func DecodeBrowserStorageState(raw []byte) (BrowserStorageState, error) {
 		HasSettings: dto.HasSettings,
 		ImageHashes: slices.Clone(dto.ImageHashes),
 	}
-	histories, err := decodeHistories(dto.History)
+	histories, err := decodeHistories(dto.History, maxHistoryBytes)
 	if err != nil {
 		return BrowserStorageState{}, err
 	}

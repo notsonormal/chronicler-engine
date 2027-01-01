@@ -238,12 +238,13 @@ func decodeBrowserStorageSnapshot(
 	imageRaws map[string][]byte,
 	requireSettings bool,
 	slr *sealer.Sealer,
+	maxBytes int64,
 ) (memstore.Snapshot, error) {
 	plainState, err := unsealBrowserStoragePart(stateRaw, slr)
 	if err != nil {
 		return memstore.Snapshot{}, err
 	}
-	state, err := datafiles.DecodeBrowserStorageState(plainState)
+	state, err := datafiles.DecodeBrowserStorageState(plainState, maxBytes)
 	if err != nil {
 		return memstore.Snapshot{}, err
 	}

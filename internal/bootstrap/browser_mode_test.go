@@ -330,7 +330,7 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 	waitHTTPIdleWithClient(t, client, srv.URL, sig)
 
 	fetched := fetchFullBrowserStorage(t, client, srv.URL)
-	decoded, err := datafiles.DecodeBrowserStorageState(fetched.state)
+	decoded, err := datafiles.DecodeBrowserStorageState(fetched.state, 0)
 	if err != nil {
 		t.Fatalf("DecodeBrowserStorageState: %v", err)
 	}
