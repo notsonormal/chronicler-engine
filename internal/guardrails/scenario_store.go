@@ -38,8 +38,7 @@ var scenarioStoreAllowedWrites = map[string]bool{
 	"ImportGame":       true,
 }
 
-var scenarioStoreBaselineCaps = []ScenarioStoreCap{
-}
+var scenarioStoreBaselineCaps = []ScenarioStoreCap{}
 
 func CheckScenarioStoreBaseline(files []GoFile) ([]string, error) {
 	return CheckScenarioStoreReads(files, scenarioStoreBaselineCaps)
