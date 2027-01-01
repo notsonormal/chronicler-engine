@@ -86,6 +86,21 @@ func (a *App) Last() story.Row {
 	return rows[len(rows)-1]
 }
 
+// FirstRewriteIDs returns the first Rewrite request ID and its first Draft ID for msgID
+// so tests can build POST forms without tripping fault-injected application reads.
+func (a *App) FirstRewriteIDs(msgID ident.MessageID) (ident.RequestID, ident.DraftID) {
+	a.T.Helper()
+	chats, err := a.Store.RewriteChats(context.Background(), a.Game)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	chat := chats[msgID]
+	if len(chat.Requests) == 0 || len(chat.Requests[0].Drafts) == 0 {
+		a.T.Fatalf("message %d has no rewrite draft: %+v", msgID, chat)
+	}
+	return chat.Requests[0].ID, chat.Requests[0].Drafts[0].ID
+}
+
 // Replaces the state of the opening Message.
 func (a *App) PutState(edit func(*story.SwipeState)) {
 	a.T.Helper()

@@ -95,25 +95,6 @@ func postUseDraftOK(t *testing.T, a *harness.App, msgID ident.MessageID, draftID
 	a.Done()
 }
 
-func rewriteChatOf(t *testing.T, a *harness.App, msgID ident.MessageID) story.RewriteChat {
-	t.Helper()
-	return a.LegacyRewriteChat(msgID)
-}
-
-func storedMessage(t *testing.T, a *harness.App, msgID ident.MessageID) story.Message {
-	t.Helper()
-	return a.LegacyMessage(msgID)
-}
-
-func firstReqDraftID(t *testing.T, a *harness.App, msgID ident.MessageID, draftIdx int) ident.DraftID {
-	t.Helper()
-	chat := rewriteChatOf(t, a, msgID)
-	if len(chat.Requests) == 0 || draftIdx < 0 || draftIdx >= len(chat.Requests[0].Drafts) {
-		t.Fatalf("draft [0][%d] missing in chat %+v", draftIdx, chat)
-	}
-	return chat.Requests[0].Drafts[draftIdx].ID
-}
-
 // [docs/specs/rewrite.md] SCENARIO: 1
 func TestRewriteWritesDraftAndLeavesStoryUnchanged(t *testing.T) {
 	t.Parallel()

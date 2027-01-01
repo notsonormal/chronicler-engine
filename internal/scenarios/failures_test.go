@@ -55,8 +55,8 @@ func postCard(path string, fields map[string]string) sender {
 func postDraft(path string) sender {
 	return func(a fullApp) *httptest.ResponseRecorder {
 		last := a.Last().ID
-		chat := rewriteChatOf(a.T, a.App, last)
-		return a.Post(path, url.Values{"message": {fmt.Sprint(last)}, "draft": {fmt.Sprint(chat.Requests[0].Drafts[0].ID)}, "request": {fmt.Sprint(chat.Requests[0].ID)}})
+		reqID, draftID := a.FirstRewriteIDs(last)
+		return a.Post(path, url.Values{"message": {fmt.Sprint(last)}, "draft": {fmt.Sprint(draftID)}, "request": {fmt.Sprint(reqID)}})
 	}
 }
 

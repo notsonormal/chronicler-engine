@@ -7,6 +7,7 @@ import (
 	"html"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -61,12 +62,9 @@ func seedLifePresets(s *ports.Shipped) {
 }
 
 func settingsFormValues(g story.Game) url.Values {
-	return settingsFormFrom(g.DisplayName, g.Settings)
-}
-
-func settingsFormFrom(displayName string, s story.GameSettings) url.Values {
+	s := g.Settings
 	v := url.Values{
-		"display_name":              {displayName},
+		"display_name":              {g.DisplayName},
 		"narrator_mode":             {string(s.NarratorMode)},
 		"narrative_perspective":     {string(s.Perspective)},
 		"narrative_tense":           {string(s.Tense)},
@@ -94,39 +92,7 @@ func settingsFormFrom(displayName string, s story.GameSettings) url.Values {
 	return v
 }
 
-type gameSettingsState struct {
-	DisplayName   string
-	Settings      story.GameSettings
-	SystemMissing bool
-}
-
-func (s gameSettingsState) form() url.Values {
-	return settingsFormFrom(s.DisplayName, s.Settings)
-}
-
-func selectedChoiceValue(t *testing.T, opts []views.ChoiceOption, field string) string {
-	t.Helper()
-	for _, o := range opts {
-		if o.Selected {
-			return o.Value
-		}
-	}
-	t.Fatalf("%s has no selected option", field)
-	return ""
-}
-
-func selectedPresetOption(t *testing.T, opts []views.PresetOption, field string) views.PresetOption {
-	t.Helper()
-	for _, o := range opts {
-		if o.Selected {
-			return o
-		}
-	}
-	t.Fatalf("%s has no selected preset", field)
-	return views.PresetOption{}
-}
-
-func readGameSettings(t *testing.T, a *harness.App, id ident.GameID) gameSettingsState {
+func selectedSystemPreset(t *testing.T, a *harness.App, id ident.GameID) views.PresetOption {
 	t.Helper()
 	form, found, err := a.Reader.GameSettingsForm(context.Background(), id)
 	if err != nil {
@@ -135,28 +101,13 @@ func readGameSettings(t *testing.T, a *harness.App, id ident.GameID) gameSetting
 	if !found {
 		t.Fatalf("Game %d not found", id)
 	}
-	sysOpt := selectedPresetOption(t, form.System, "system_preset_id")
-	return gameSettingsState{
-		DisplayName:   form.DisplayName,
-		SystemMissing: strings.HasPrefix(sysOpt.Label, "(missing) "),
-		Settings: story.GameSettings{
-			NarratorMode: world.NarratorMode(selectedChoiceValue(t, form.Mode, "narrator_mode")),
-			Perspective:  world.Perspective(selectedChoiceValue(t, form.Perspectives, "narrative_perspective")),
-			Tense:        world.Tense(selectedChoiceValue(t, form.Tenses, "narrative_tense")),
-			Presets: settings.ModePresetBundle{
-				System:         ident.PresetID(sysOpt.Value),
-				Quantifier:     ident.PresetID(selectedPresetOption(t, form.Quantifier, "quantifier_preset_id").Value),
-				ObjectiveCheck: ident.PresetID(selectedPresetOption(t, form.ObjectiveCheck, "objective_check_preset_id").Value),
-				Impersonate:    ident.PresetID(selectedPresetOption(t, form.Impersonate, "impersonate_preset_id").Value),
-				Options:        ident.PresetID(selectedPresetOption(t, form.Options, "options_preset_id").Value),
-			},
-			OptionsAlwaysOn: form.OptionsAlwaysOn,
-			AllowRoomChange: form.AllowRoomChange,
-			Nudges:          story.NudgesMode(selectedChoiceValue(t, form.Nudges, "nudges")),
-			Events:          story.EventsMode(selectedChoiceValue(t, form.Events, "events")),
-			AuthorsNote:     form.AuthorsNote,
-		},
+	for _, o := range form.System {
+		if o.Selected {
+			return o
+		}
 	}
+	t.Fatal("system_preset_id has no selected preset")
+	return views.PresetOption{}
 }
 
 type presetSelectOption struct {
@@ -220,19 +171,24 @@ func TestCreateWithDisplayNameAndGameSettingsPersistsAllValues(t *testing.T) {
 		t.Fatalf("POST /games = %d %q", rec.Code, rec.Body)
 	}
 	id := activeGame(t, a)
-	g := readGameSettings(t, a, id)
-	want := story.GameSettings{
-		NarratorMode:    world.ModeInteractiveFiction,
-		Perspective:     world.PerspectiveThird,
-		Tense:           world.TensePresent,
-		Presets:         settings.ModePresetBundle{System: "sys_both", Quantifier: "quant_both", ObjectiveCheck: "oc_both", Impersonate: "imp_both", Options: "opt_both"},
-		OptionsAlwaysOn: true,
-		Nudges:          story.NudgesNormal,
-		Events:          story.EventsNormal,
-		AuthorsNote:     "Nobody in this world can lie.",
+	got := a.GameSettingsFormValues(id)
+	want := url.Values{
+		"display_name":              {"The Long Road"},
+		"narrator_mode":             {"interactive_fiction"},
+		"narrative_perspective":     {"third"},
+		"narrative_tense":           {"present"},
+		"system_preset_id":          {"sys_both"},
+		"quantifier_preset_id":      {"quant_both"},
+		"objective_check_preset_id": {"oc_both"},
+		"impersonate_preset_id":     {"imp_both"},
+		"options_preset_id":         {"opt_both"},
+		"options_always_on":         {"true"},
+		"nudges":                    {"normal"},
+		"events":                    {"normal"},
+		"authors_note":              {"Nobody in this world can lie."},
 	}
-	if g.DisplayName != "The Long Road" || g.Settings != want {
-		t.Fatalf("created Game = %q %+v, want %+v", g.DisplayName, g.Settings, want)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("created Game = %v, want %v", got, want)
 	}
 }
 
@@ -484,20 +440,25 @@ func TestSaveGameSettingsUpdatesDisplayNameAndAllSettings(t *testing.T) {
 		t.Fatalf("POST settings = %d body=%q headers=%v", rec.Code, rec.Body, rec.Header())
 	}
 
-	updated := readGameSettings(t, a, a.Game)
+	updated := a.GameSettingsFormValues(a.Game)
 	updatedGF := exportGameFile(t, a, a.Game)
-	want := story.GameSettings{
-		NarratorMode:    world.ModeInteractiveFiction,
-		Perspective:     world.PerspectiveSecond,
-		Tense:           world.TensePresent,
-		Presets:         settings.ModePresetBundle{System: "sys_both", Quantifier: "quant_both", ObjectiveCheck: "oc_both", Impersonate: "imp_both", Options: "opt_both"},
-		OptionsAlwaysOn: true,
-		Nudges:          story.NudgesNormal,
-		Events:          story.EventsNormal,
-		AuthorsNote:     "Harry Potter with guns.",
+	want := url.Values{
+		"display_name":              {"Night Watch"},
+		"narrator_mode":             {"interactive_fiction"},
+		"narrative_perspective":     {"second"},
+		"narrative_tense":           {"present"},
+		"system_preset_id":          {"sys_both"},
+		"quantifier_preset_id":      {"quant_both"},
+		"objective_check_preset_id": {"oc_both"},
+		"impersonate_preset_id":     {"imp_both"},
+		"options_preset_id":         {"opt_both"},
+		"options_always_on":         {"true"},
+		"nudges":                    {"normal"},
+		"events":                    {"normal"},
+		"authors_note":              {"Harry Potter with guns."},
 	}
-	if updated.DisplayName != "Night Watch" || updatedGF.Game.Name != origGF.Game.Name || updated.Settings != want {
-		t.Fatalf("updated = %+v, want display=Night Watch name=%q settings=%+v", updated, origGF.Game.Name, want)
+	if updatedGF.Game.Name != origGF.Game.Name || !reflect.DeepEqual(updated, want) {
+		t.Fatalf("updated = %v (name=%q), want %v (name=%q)", updated, updatedGF.Game.Name, want, origGF.Game.Name)
 	}
 	if header := a.Screen("header"); !strings.Contains(header, `<span class="game-name">Night Watch</span>`) {
 		t.Errorf("header = %s", header)
@@ -508,9 +469,9 @@ func TestSaveGameSettingsUpdatesDisplayNameAndAllSettings(t *testing.T) {
 func TestSaveGameSettingsWithBlankDisplayNameIsRefusedAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	before := readGameSettings(t, a, a.Game)
+	before := a.GameSettingsFormValues(a.Game)
 
-	form := before.form()
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("display_name", "   ")
 	form.Set("narrator_mode", "interactive_fiction")
 	rec := a.Post("/games/"+a.Game.String()+"/settings", form)
@@ -518,9 +479,9 @@ func TestSaveGameSettingsWithBlankDisplayNameIsRefusedAndWritesNothing(t *testin
 		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
 	}
 
-	after := readGameSettings(t, a, a.Game)
-	if after != before {
-		t.Fatalf("game mutated: %+v vs %+v", after, before)
+	after := a.GameSettingsFormValues(a.Game)
+	if !reflect.DeepEqual(after, before) {
+		t.Fatalf("game mutated: %v vs %v", after, before)
 	}
 }
 
@@ -528,10 +489,10 @@ func TestSaveGameSettingsWithBlankDisplayNameIsRefusedAndWritesNothing(t *testin
 func TestSaveGameSettingsWithDisallowedPresetIsRefusedNamingPreset(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	before := readGameSettings(t, a, a.Game)
+	before := a.GameSettingsFormValues(a.Game)
 
 	form := url.Values{
-		"display_name":          {before.DisplayName},
+		"display_name":          {before.Get("display_name")},
 		"narrator_mode":         {"interactive_fiction"},
 		"narrative_perspective": {"second"},
 		"narrative_tense":       {"past"},
@@ -546,21 +507,21 @@ func TestSaveGameSettingsWithDisallowedPresetIsRefusedNamingPreset(t *testing.T)
 	}
 	// The preset loses the Mode between the check and the write.
 	a.Faults.Fail("UpdateGameSettings", errtext.ErrPresetModeNotAllowed)
-	rec = a.Post("/games/"+a.Game.String()+"/settings", before.form())
+	rec = a.Post("/games/"+a.Game.String()+"/settings", before)
 	a.Faults.Heal("UpdateGameSettings")
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "The Game settings were not saved: "+errtext.ErrPresetModeNotAllowed.Error()) {
 		t.Fatalf("preset refused by the write = %d %s", rec.Code, rec.Body)
 	}
 
-	form.Set("system_preset_id", string(before.Settings.Presets.System))
+	form.Set("system_preset_id", before.Get("system_preset_id"))
 	rec = a.Post("/games/"+a.Game.String()+"/settings", form)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "Default Test System") {
 		t.Fatalf("disallowed own preset = %d %s", rec.Code, rec.Body)
 	}
 
-	after := readGameSettings(t, a, a.Game)
-	if after != before {
-		t.Fatalf("game mutated: %+v vs %+v", after, before)
+	after := a.GameSettingsFormValues(a.Game)
+	if !reflect.DeepEqual(after, before) {
+		t.Fatalf("game mutated: %v vs %v", after, before)
 	}
 }
 
@@ -568,32 +529,37 @@ func TestSaveGameSettingsWithDisallowedPresetIsRefusedNamingPreset(t *testing.T)
 func TestSaveGameSettingsKeepsDeletedPresetOnlyWhileModeStays(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	g0 := readGameSettings(t, a, a.Game)
-	g0.Settings.Presets.System = "deleted_sys_preset"
-	if err := memstore.SetLegacyGamePresets(a.Store, a.Game, g0.Settings.NarratorMode, g0.Settings.Presets); err != nil {
+	g0 := a.GameSettingsFormValues(a.Game)
+	bundle := settings.ModePresetBundle{
+		System:         "deleted_sys_preset",
+		Quantifier:     ident.PresetID(g0.Get("quantifier_preset_id")),
+		ObjectiveCheck: ident.PresetID(g0.Get("objective_check_preset_id")),
+		Impersonate:    ident.PresetID(g0.Get("impersonate_preset_id")),
+		Options:        ident.PresetID(g0.Get("options_preset_id")),
+	}
+	if err := memstore.SetLegacyGamePresets(a.Store, a.Game, world.NarratorMode(g0.Get("narrator_mode")), bundle); err != nil {
 		t.Fatal(err)
 	}
-	g := readGameSettings(t, a, a.Game)
 
-	sameMode := g.form()
+	sameMode := a.GameSettingsFormValues(a.Game)
 	sameMode.Set("narrative_tense", "present")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", sameMode); rec.Code != 200 {
 		t.Fatalf("same mode save = %d %s", rec.Code, rec.Body)
 	}
-	updated := readGameSettings(t, a, a.Game)
-	if updated.Settings.Presets.System != "deleted_sys_preset" || updated.Settings.Tense != world.TensePresent {
-		t.Fatalf("updated = %+v", updated.Settings)
+	updated := a.GameSettingsFormValues(a.Game)
+	if updated.Get("system_preset_id") != "deleted_sys_preset" || updated.Get("narrative_tense") != "present" {
+		t.Fatalf("updated = %v", updated)
 	}
 
-	switchedMode := updated.form()
+	switchedMode := a.GameSettingsFormValues(a.Game)
 	switchedMode.Set("narrator_mode", "interactive_fiction")
 	rec := a.Post("/games/"+a.Game.String()+"/settings", switchedMode)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "Preset not found") {
 		t.Fatalf("mode switch with deleted preset = %d %s", rec.Code, rec.Body)
 	}
-	after := readGameSettings(t, a, a.Game)
-	if after.Settings.NarratorMode != world.ModeNovel {
-		t.Fatalf("NarratorMode changed to %s", after.Settings.NarratorMode)
+	after := a.GameSettingsFormValues(a.Game)
+	if after.Get("narrator_mode") != string(world.ModeNovel) {
+		t.Fatalf("NarratorMode changed to %s", after.Get("narrator_mode"))
 	}
 }
 
@@ -601,9 +567,9 @@ func TestSaveGameSettingsKeepsDeletedPresetOnlyWhileModeStays(t *testing.T) {
 func TestSaveGameSettingsRejectsInvalidValuesWith400AndReason(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	before := readGameSettings(t, a, a.Game)
+	before := a.GameSettingsFormValues(a.Game)
 	with := func(edit func(url.Values)) url.Values {
-		f := before.form()
+		f := a.GameSettingsFormValues(a.Game)
 		edit(f)
 		return f
 	}
@@ -618,7 +584,7 @@ func TestSaveGameSettingsRejectsInvalidValuesWith400AndReason(t *testing.T) {
 		{"missing tense", "/games/" + a.Game.String() + "/settings", with(func(f url.Values) { f.Del("narrative_tense") }), "The Game settings are incomplete"},
 		{"invalid options flag", "/games/" + a.Game.String() + "/settings", with(func(f url.Values) { f.Set("options_always_on", "maybe") }), "Invalid value for Generate options after each narration"},
 		{"missing preset", "/games/" + a.Game.String() + "/settings", with(func(f url.Values) { f.Set("system_preset_id", "missing_preset_id") }), "Preset not found"},
-		{"unknown game", "/games/999999/settings", before.form(), "Game not found"},
+		{"unknown game", "/games/999999/settings", before, "Game not found"},
 	} {
 		rec := a.Post(tc.path, tc.form)
 		if rec.Code != 400 || !strings.Contains(rec.Body.String(), tc.want) {
@@ -626,9 +592,9 @@ func TestSaveGameSettingsRejectsInvalidValuesWith400AndReason(t *testing.T) {
 		}
 	}
 
-	after := readGameSettings(t, a, a.Game)
-	if after != before {
-		t.Fatalf("game mutated: %+v vs %+v", after, before)
+	after := a.GameSettingsFormValues(a.Game)
+	if !reflect.DeepEqual(after, before) {
+		t.Fatalf("game mutated: %v vs %v", after, before)
 	}
 }
 
@@ -636,10 +602,10 @@ func TestSaveGameSettingsRejectsInvalidValuesWith400AndReason(t *testing.T) {
 func TestSaveGameSettingsStorageFailureAnswers500AndKeepsSettings(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	before := readGameSettings(t, a, a.Game)
+	before := a.GameSettingsFormValues(a.Game)
 	a.Faults.Fail("UpdateGameSettings", errors.New("settings storage rejected"))
 
-	form := before.form()
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("display_name", "Should Not Save")
 	form.Set("narrative_tense", "present")
 	rec := a.Post("/games/"+a.Game.String()+"/settings", form)
@@ -647,9 +613,9 @@ func TestSaveGameSettingsStorageFailureAnswers500AndKeepsSettings(t *testing.T) 
 		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
 	}
 
-	after := readGameSettings(t, a, a.Game)
-	if after != before {
-		t.Fatalf("game mutated on 500: %+v vs %+v", after, before)
+	after := a.GameSettingsFormValues(a.Game)
+	if !reflect.DeepEqual(after, before) {
+		t.Fatalf("game mutated on 500: %v vs %v", after, before)
 	}
 }
 
@@ -686,21 +652,25 @@ func TestSaveGameSettingsStoresFormValuesAndAuthorsNoteVerbatim(t *testing.T) {
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
 		t.Fatalf("first save = %d %s", rec.Code, rec.Body)
 	}
-	got := readGameSettings(t, a, a.Game)
-	if got.Settings.NarratorMode != world.ModeInteractiveFiction ||
-		got.Settings.Perspective != world.PerspectiveThird ||
-		got.Settings.Presets != initial.Presets ||
-		got.Settings.AuthorsNote != "  {{user}} cannot lie.\n  " {
-		t.Fatalf("saved settings = %+v", got.Settings)
+	got := a.GameSettingsFormValues(a.Game)
+	if got.Get("narrator_mode") != string(world.ModeInteractiveFiction) ||
+		got.Get("narrative_perspective") != string(world.PerspectiveThird) ||
+		got.Get("system_preset_id") != string(initial.Presets.System) ||
+		got.Get("quantifier_preset_id") != string(initial.Presets.Quantifier) ||
+		got.Get("objective_check_preset_id") != string(initial.Presets.ObjectiveCheck) ||
+		got.Get("impersonate_preset_id") != string(initial.Presets.Impersonate) ||
+		got.Get("options_preset_id") != string(initial.Presets.Options) ||
+		got.Get("authors_note") != "  {{user}} cannot lie.\n  " {
+		t.Fatalf("saved settings = %v", got)
 	}
 
 	form.Del("authors_note")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
 		t.Fatalf("second save = %d %s", rec.Code, rec.Body)
 	}
-	cleared := readGameSettings(t, a, a.Game)
-	if cleared.Settings.AuthorsNote != "" {
-		t.Fatalf("AuthorsNote = %q, want empty", cleared.Settings.AuthorsNote)
+	cleared := a.GameSettingsFormValues(a.Game)
+	if cleared.Get("authors_note") != "" {
+		t.Fatalf("AuthorsNote = %q, want empty", cleared.Get("authors_note"))
 	}
 }
 
@@ -708,8 +678,7 @@ func TestSaveGameSettingsStoresFormValuesAndAuthorsNoteVerbatim(t *testing.T) {
 func TestAuthorsNoteAppearsAfterTheSceneAndBeforeWritingStyle(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	g := readGameSettings(t, a, a.Game)
-	form := g.form()
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("narrative_tense", "present")
 	form.Set("authors_note", "Nobody in this world can lie, not even {{user}}. Narrate in the {{narrative_tense}} tense.")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
@@ -776,8 +745,7 @@ func assertBlockOrder(t *testing.T, label, text, first, middle, last string) {
 func TestBlankAuthorsNoteOmitsBlockFromNarratorAndOptions(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	g := readGameSettings(t, a, a.Game)
-	form := g.form()
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("options_always_on", "true")
 	form.Set("authors_note", "   \n\t  \n ")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
@@ -1127,14 +1095,14 @@ func TestSaveSettingsValidatesPresetsInsideWriteHoldAcrossConcurrentModeSwitch(t
 	if recB.Code != 200 {
 		t.Fatalf("concurrent IF mode switch = %d %s (A = %d %s)", recB.Code, recB.Body, recA.Code, recA.Body)
 	}
-	saved := readGameSettings(t, a, a.Game)
-	if saved.SystemMissing {
+	sysOpt := selectedSystemPreset(t, a, a.Game)
+	if strings.HasPrefix(sysOpt.Label, "(missing) ") {
 		t.Fatalf("saved system preset %q missing from GameSettingsForm (A=%d %q)",
-			saved.Settings.Presets.System, recA.Code, recA.Body)
+			sysOpt.Value, recA.Code, recA.Body)
 	}
-	if rec := a.Get("/fragment/prompt-presets/" + string(saved.Settings.Presets.System) + "/view"); rec.Code != 200 {
+	if rec := a.Get("/fragment/prompt-presets/" + sysOpt.Value + "/view"); rec.Code != 200 {
 		t.Fatalf("saved system preset %q view = %d %s (A=%d %q)",
-			saved.Settings.Presets.System, rec.Code, rec.Body, recA.Code, recA.Body)
+			sysOpt.Value, rec.Code, rec.Body, recA.Code, recA.Body)
 	}
 }
 
@@ -1189,9 +1157,8 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 	t.Run("save keeps existing preset", func(t *testing.T) {
 		t.Parallel()
 		a := harness.New(t, harness.WithSeed(seedLifePresets))
-		g := readGameSettings(t, a, a.Game)
-		g.Settings.Presets.ObjectiveCheck = "oc_both"
-		form := g.form()
+		form := a.GameSettingsFormValues(a.Game)
+		form.Set("objective_check_preset_id", "oc_both")
 		path := "/games/" + a.Game.String() + "/settings"
 		postExpectEmpty200(t, a, path, form)
 
@@ -1201,9 +1168,9 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 		form.Set("objective_check_preset_id", "  ")
 		postExpectEmpty200(t, a, path, form)
 
-		saved := readGameSettings(t, a, a.Game)
-		if saved.DisplayName != "A Saved Name" || saved.Settings.Presets.ObjectiveCheck != "oc_both" {
-			t.Fatalf("saved Game = %q, Objective check preset %q", saved.DisplayName, saved.Settings.Presets.ObjectiveCheck)
+		saved := a.GameSettingsFormValues(a.Game)
+		if saved.Get("display_name") != "A Saved Name" || saved.Get("objective_check_preset_id") != "oc_both" {
+			t.Fatalf("saved Game = %q, Objective check preset %q", saved.Get("display_name"), saved.Get("objective_check_preset_id"))
 		}
 	})
 
@@ -1236,8 +1203,8 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 				}
 				postExpectEmpty200(t, a, "/games", form)
 
-				g := readGameSettings(t, a, activeGame(t, a))
-				if got := g.Settings.Presets.ObjectiveCheck; got != settings.DefaultObjectiveCheckPreset {
+				g := a.GameSettingsFormValues(activeGame(t, a))
+				if got := g.Get("objective_check_preset_id"); got != string(settings.DefaultObjectiveCheckPreset) {
 					t.Errorf("Objective check preset = %q, want the built-in one", got)
 				}
 			})
@@ -1248,7 +1215,7 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 func TestAPresetOfAnotherTypeIsRefusedForANewGameAndForASave(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	before := readGameSettings(t, a, a.Game)
+	before := a.GameSettingsFormValues(a.Game)
 	for field, tc := range map[string]struct{ id, want string }{
 		"system_preset_id":          {"quant_both", "Preset 'Both Quantifier' is of type Quantifier and cannot be used for System"},
 		"quantifier_preset_id":      {"oc_both", "Preset 'Both Objective check' is of type Objective check and cannot be used for Quantifier"},
@@ -1261,15 +1228,15 @@ func TestAPresetOfAnotherTypeIsRefusedForANewGameAndForASave(t *testing.T) {
 		if body := postExpect400(t, a, "/games", create); !strings.Contains(body, tc.want) {
 			t.Errorf("new Game, %s: %s, want %q", field, body, tc.want)
 		}
-		save := before.form()
+		save := a.GameSettingsFormValues(a.Game)
 		save.Set(field, tc.id)
 		if body := postExpect400(t, a, "/games/"+a.Game.String()+"/settings", save); !strings.Contains(body, "The Game settings were not saved: "+tc.want) {
 			t.Errorf("Save, %s: %s, want %q", field, body, tc.want)
 		}
 	}
-	after := readGameSettings(t, a, a.Game)
-	if after != before || len(a.GameNames()) != 1 {
-		t.Errorf("settings %+v, Games %v: something changed", after.Settings, a.GameNames())
+	after := a.GameSettingsFormValues(a.Game)
+	if !reflect.DeepEqual(after, before) || len(a.GameNames()) != 1 {
+		t.Errorf("settings %v, Games %v: something changed", after, a.GameNames())
 	}
 }
 
@@ -1347,8 +1314,7 @@ func TestDebugSectionOfGameSettingsSavesAllowRoomChangeOnAndOff(t *testing.T) {
 		t.Errorf("allow_room_change checkbox = %q, want unchecked", checkbox)
 	}
 
-	g := readGameSettings(t, a, id)
-	onForm := g.form()
+	onForm := a.GameSettingsFormValues(id)
 	onForm.Set("allow_room_change", "true")
 	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", onForm)
 	form = openSettingsForm(t, a, id)
@@ -1357,8 +1323,7 @@ func TestDebugSectionOfGameSettingsSavesAllowRoomChangeOnAndOff(t *testing.T) {
 		t.Errorf("allow_room_change checkbox after on = %q, want checked", checkbox)
 	}
 
-	g = readGameSettings(t, a, id)
-	offForm := g.form()
+	offForm := a.GameSettingsFormValues(id)
 	offForm.Del("allow_room_change")
 	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", offForm)
 	form = openSettingsForm(t, a, id)
@@ -1367,7 +1332,7 @@ func TestDebugSectionOfGameSettingsSavesAllowRoomChangeOnAndOff(t *testing.T) {
 		t.Errorf("allow_room_change checkbox after off = %q, want unchecked", checkbox)
 	}
 
-	badForm := g.form()
+	badForm := a.GameSettingsFormValues(id)
 	badForm.Set("allow_room_change", "maybe")
 	body := postExpect400(t, a, "/games/"+id.String()+"/settings", badForm)
 	if !strings.Contains(body, "Invalid value for Allow changing the Room") {
@@ -1389,7 +1354,6 @@ func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testin
 		t.Fatalf("POST /games = %d %s", created.Code, created.Body)
 	}
 	id := activeGame(t, a)
-	g := readGameSettings(t, a, id)
 	formHTML := openSettingsForm(t, a, id)
 	if got := selected(t, formHTML, "nudges").Value; got != "normal" {
 		t.Errorf("default nudges selected = %q, want normal", got)
@@ -1398,7 +1362,7 @@ func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testin
 		t.Errorf("default events selected = %q, want normal", got)
 	}
 
-	save1 := g.form()
+	save1 := a.GameSettingsFormValues(id)
 	save1.Set("nudges", "off")
 	save1.Set("events", "manual")
 	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", save1)
@@ -1410,7 +1374,7 @@ func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testin
 		t.Errorf("after save1 events = %q, want manual", got)
 	}
 
-	save2 := g.form()
+	save2 := a.GameSettingsFormValues(id)
 	save2.Set("nudges", "instant")
 	save2.Set("events", "instant")
 	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", save2)
@@ -1423,7 +1387,7 @@ func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testin
 	}
 
 	for _, field := range []string{"nudges", "events"} {
-		bad := g.form()
+		bad := a.GameSettingsFormValues(id)
 		bad.Set("nudges", "instant")
 		bad.Set("events", "instant")
 		bad.Set(field, "bogus")

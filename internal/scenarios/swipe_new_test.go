@@ -79,9 +79,27 @@ func TestMainRetryReplacesNarrationWithNewSwipe(t *testing.T) {
 
 func requireSwipeTexts(t *testing.T, a *harness.App, id ident.MessageID, want ...string) {
 	t.Helper()
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, id)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got []string
-	for _, s := range storedMessage(t, a, id).Swipes {
-		got = append(got, s.Text)
+	if rp.SwipeCount == 1 {
+		got = []string{rp.CurrentText}
+	} else {
+		origIdx := rp.Swipe - 1
+		got = make([]string, rp.SwipeCount)
+		for i := range rp.SwipeCount {
+			switchSwipe(t, a, id, i)
+			sw, err := a.Reader.RewritePanel(t.Context(), a.Game, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got[i] = sw.CurrentText
+		}
+		if origIdx >= 0 && origIdx < rp.SwipeCount && origIdx != rp.SwipeCount-1 {
+			switchSwipe(t, a, id, origIdx)
+		}
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("swipe texts = %q, want %q", got, want)
@@ -152,8 +170,12 @@ func TestMainRetryCompletesWhenQuantifierReturnsNoMovement(t *testing.T) {
 	a.Run("walk around")
 	retryLast(t, a)
 	requireIdle(t, a)
-	if last := storedMessage(t, a, a.Last().ID); len(last.Swipes) != 2 || last.Swipes[last.ActiveSwipeIndex].Text != "Second." {
-		t.Errorf("the Message after the Retry = %+v, want 2 Swipes with the new one active", last)
+	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, a.Last().ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rp.SwipeCount != 2 || rp.Swipe != 2 || rp.CurrentText != "Second." {
+		t.Errorf("the Message after the Retry = %+v, want 2 Swipes with the new one active", rp)
 	}
 }
 
