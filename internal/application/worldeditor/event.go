@@ -13,6 +13,8 @@ import (
 type EventFields struct {
 	Kind       world.TriggerKind
 	Name, Text string
+	// KeyName is what a Nudge without a name is called, from its key.
+	KeyName string
 	// LoreOnly marks a Trigger that has neither name nor text: it only brings in lore.
 	LoreOnly bool
 
@@ -72,7 +74,7 @@ func eventFields(c world.Contents, t world.Trigger) *EventFields {
 		Characters: characterOptions(c),
 	}
 	if t.Nudge != "" {
-		f.Name = t.Name
+		f.Name, f.KeyName = t.Name, world.KeyWords(string(t.Key))
 	}
 	if t.After != nil {
 		f.After = *t.After

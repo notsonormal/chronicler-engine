@@ -63,6 +63,8 @@ type fieldBlock struct {
 	blockForm
 	Name, Input, Label, Hint, Value string
 	Rows                            int
+	// Placeholder shows in an empty box.
+	Placeholder string
 	// Number marks a count. Suffix says what is counted.
 	Number bool
 	Suffix string
@@ -142,6 +144,11 @@ func (f *fieldSet) text(name, label, hint, value string, rows int) {
 	f.blocks = append(f.blocks, block{Field: &fieldBlock{
 		blockForm: f.form(name), Name: name, Input: f.input(name), Label: label, Hint: hint, Value: value, Rows: rows,
 	}})
+}
+
+func (f *fieldSet) name(hint, value, placeholder string) {
+	f.text("name", "Name", hint, value, 0)
+	f.blocks[len(f.blocks)-1].Field.Placeholder = placeholder
 }
 
 func (f *fieldSet) choiceOf(name, label, hint string, options []views.ChoiceOption) choiceBlock {

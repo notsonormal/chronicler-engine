@@ -26,7 +26,7 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 		if e.Kind == world.TriggerNudge {
 			hint = "Only you see it."
 		}
-		f.text("name", "Name", hint, e.Name, 0)
+		f.name(hint, e.Name, e.KeyName)
 		if e.Kind == world.TriggerNudge {
 			f.text("text", "Nudge", "The narrator reads it and may use it.", e.Text, 4)
 		} else {

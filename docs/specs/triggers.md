@@ -134,6 +134,7 @@ Given a Game in a World with a current Objective, a one-shot nudge Trigger witho
 When the client POST /action for Narration 1
 And the Game is no longer busy
 Then the Narrator prompt holds both nudges inside <Nudge> after </Objective> and before <WritingStyle>
+And no request to the model holds the name of a nudge
 When the client POST /message/{id}/swipe/new to Retry Narration 1
 And the Game is no longer busy
 Then the Retry prompt holds the same <Nudge> block
@@ -286,9 +287,10 @@ Then the story log holds an event Narration from that Trigger
 #### Scenario 21: The page of an Event or a Nudge saves each condition and says when it comes
 
 ```gherkin
-Given a World with an Event without a condition, and an Event with a stored condition that the page cannot make
+Given a World with an Event without a condition, an Event with a stored condition that the page cannot make, and a Nudge without a name
 When the author saves a Room, a count of Narrations and a condition on a Character, and takes them away again, and saves the name and Repeat of the other Event
 Then the page says after each change when the engine brings the Event, and says that an Event without a condition comes at once
+And the empty name box of the Nudge shows the name made from its key
 And the stored condition that the page cannot make is shown and kept
 When the author switches an Event to a Nudge and gives it a count of Narrations between two showings
 Then the page says that only the author sees its name

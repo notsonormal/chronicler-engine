@@ -14,6 +14,7 @@ func TestEventPageSavesEachConditionAndSaysWhenItComes(t *testing.T) {
 		{Key: "bell", Narration: &world.TriggerNarration{Name: "The bell", Direction: "It tolls."}},
 		{Key: "crowd", CharacterID: "aria", Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 3},
 			Narration: &world.TriggerNarration{Name: "Crowd", Direction: "People gather."}},
+		{Key: "quiet_hum", Nudge: "A low hum."},
 	}, false)
 	page := func(key string) string { return getHTML(t, a, editURI("keep", "trigger/"+key)) }
 	save := func(key, name string, values ...string) {
@@ -34,6 +35,7 @@ func TestEventPageSavesEachConditionAndSaysWhenItComes(t *testing.T) {
 	}
 
 	contains(t, page("bell"), "It comes at once: with the first Narration of the Game.", "Place condition</summary>", "Meeting condition</summary>")
+	contains(t, page("quiet_hum"), `value="" placeholder="Quiet hum"`)
 
 	save("bell", "place", "hall")
 	save("bell", "after", "4")

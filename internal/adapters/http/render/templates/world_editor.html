@@ -276,7 +276,7 @@
 {{if .Rows}}<textarea id="{{.Input}}" name="{{.Name}}" rows="{{.Rows}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}}>
 {{.Value}}</textarea>
 {{else if .Number}}<span class="frame-number"><input type="number" min="0" step="1" inputmode="numeric" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} /> {{.Suffix}}</span>
-{{else}}<input type="text" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}" autocomplete="off"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} />
+{{else}}<input type="text" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}"{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} />
 {{end}}{{template "world-slot" .}}
 </form>{{end}}
 {{with .Choice}}{{template "world-choice" .}}{{end}}

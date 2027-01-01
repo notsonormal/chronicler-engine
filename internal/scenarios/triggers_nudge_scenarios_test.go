@@ -56,6 +56,7 @@ func TestNudgeShowsOnItsTurnsInRetryAndStaysOutOfOptionsAndImpersonate(t *testin
 	every := 3
 	one := world.Trigger{
 		Key:    "one_shot_nudge",
+		Name:   "Author only",
 		Repeat: true,
 		Nudge:  oneShotNudgeText,
 	}
@@ -101,6 +102,9 @@ func TestNudgeShowsOnItsTurnsInRetryAndStaysOutOfOptionsAndImpersonate(t *testin
 	calls := a.Model.Requests()
 	var narrations, options []ports.ModelRequest
 	for _, req := range calls {
+		if sent, err := json.Marshal(req); err != nil || strings.Contains(string(sent), one.Name) {
+			t.Fatalf("a request holds the name of a Nudge, or does not encode (%v): %s", err, sent)
+		}
 		switch mock.KindOf(req) {
 		case "narration":
 			narrations = append(narrations, req)

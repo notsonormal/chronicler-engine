@@ -21,6 +21,7 @@
     },
     {
         "key": "rotors_get_louder",
+        "name": "Rotors grow louder",
         "nudge": "If {{user}} is still inside the mall, the beat of the rotors outside grows louder, and Laurie pulls at his arm: there is no time left. If he is away from the mall, the white helicopter rises where he can see it and flies west toward Langston Bridge with Cassie on board. Laurie begs him to follow it on his motorcycle, which seats two, and her friend stays behind and calls: \"Be careful, Laurie!\"",
         "repeat": false,
         "objective": "the_helicopter",
@@ -29,6 +30,7 @@
     },
     {
         "key": "follow_it_to_the_bridge",
+        "name": "Follow the helicopter",
         "nudge": "If {{user}} has not set off after the white helicopter yet, Laurie will not wait any longer, not for the police either. She tells him that it was heading for Langston Bridge and that they can still catch up with it there on his motorcycle, and she pulls him toward it. If he is already on the way, leave this out.",
         "repeat": false,
         "objective": "the_chase",
@@ -37,6 +39,7 @@
     },
     {
         "key": "dumpster_below_window",
+        "name": "Dumpster under the window",
         "nudge": "If {{user}} is still outside the grey building, Laurie points out what she has seen in the alley on its east side: a large dumpster right beneath a low window, easy enough to climb up and reach it. If {{user}} is already climbing or on his way to the window, leave this out.",
         "repeat": false,
         "objective": "the_small_window",
@@ -56,6 +59,7 @@
     },
     {
         "key": "laurie_breaks_down",
+        "name": "Laurie breaks down",
         "nudge": "High up or hard-pressed with guards close behind, Laurie's composure breaks for a moment: her legs tremble and she cries that she cannot go on, until the thought of Cassie pulls her back to her feet.",
         "repeat": false,
         "objective": "the_run",
@@ -63,6 +67,7 @@
     },
     {
         "key": "cassie_is_below",
+        "name": "Cassie heard below",
         "nudge": "If {{user}} is still upstairs in the grey building, Laurie hears Cassie somewhere below. Laurie pulls toward the sound and follows it to the last office off the long hall, where a hatch leads down. If they are already in the cellar or on the way down, leave this out.",
         "repeat": false,
         "region_id": "grey_building",
@@ -103,6 +108,7 @@
     },
     {
         "key": "side_room_sound",
+        "name": "Noise in the side room",
         "nudge": "If {{user}} is in the cellar or the passage to the street and has not yet looked into the side room, the scrape of a chair and a faint muffled thump come from behind its closed door in the passage: a bound young woman (Saffy Lee, a stranger to {{user}}) trying to make herself heard.",
         "repeat": false,
         "region_id": "grey_building",
@@ -111,6 +117,7 @@
     },
     {
         "key": "pk_aftermath_escape",
+        "name": "PK after the escape",
         "nudge": "If Laurie or Cassie used PK openly in front of {{user}} during the rescue, clearly and not as a slip he could write off as chance, Laurie breaks the silence herself — haltingly apologizing, explaining why they keep it hidden, or asking him not to tell anyone — even if he has not brought it up. If PK stayed hidden, say nothing about it and keep to the escape.",
         "repeat": false,
         "objective": "away_from_the_grey_building",
@@ -118,6 +125,7 @@
     },
     {
         "key": "laurie_suggests_monikas",
+        "name": "On to Monika's",
         "nudge": "Laurie urges getting Cassie away from the grey building and straight to Monika's house, the only place she trusts right now.",
         "repeat": false,
         "objective": "away_from_the_grey_building",
@@ -126,6 +134,7 @@
     },
     {
         "key": "pk_reveal_at_monikas",
+        "name": "PK talk at Monika's",
         "nudge": "If Laurie or Cassie used PK openly in front of {{user}}, clearly and not as a slip he could write off as chance, and has not yet explained or apologized, Laurie brings it up now in the quiet of Monika's house — shaken by exposure, explaining what they are hiding from the people who hunt them, and asking {{user}} to keep the secret — even if he does not confront her; Monika may gently back her up. If PK stayed hidden, nobody mentions it.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -134,6 +143,7 @@
     },
     {
         "key": "monikas_bedtime_nudge",
+        "name": "First night's bedtime",
         "nudge": "It is late and the night has worn everyone out. For whoever is still awake — if Cassie and Laurie are still up, they rub their eyes and ask to turn in; if they have already gone to bed, leave them sleeping and have Monika yawn softly or suggest that {{user}} get some rest for the night.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -143,6 +153,7 @@
     },
     {
         "key": "laurie_suggests_ethan",
+        "name": "Visit Ethan",
         "nudge": "Laurie suggests visiting her old friend Ethan, who knows computers, so that he can dig into whoever is behind the kidnapping. She comes along if {{user}} asks her.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -152,6 +163,7 @@
     },
     {
         "key": "laurie_phones_ethan",
+        "name": "Ethan is searching",
         "nudge": "Nobody has gone to see Ethan, so Laurie asked him on the phone earlier today to look into the men who took Cassie. She now says so: he has been at it ever since, and it could take him all day and half the night. If Laurie has already said this, she does not tell of the call again, and only says that Ethan is still searching.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -161,6 +173,7 @@
     },
     {
         "key": "cassie_remembers_a_silo",
+        "name": "Cassie remembers a silo",
         "nudge": "Cassie remembers that the kidnappers once mentioned some \"silo\", and she says so herself. Nobody in the house knows what it means. Then Laurie, or Monika if Laurie is not in the house, thinks of the plaza district: it is the busiest part of the city, so somebody there may have heard of it. If this has already been said, the same woman asks {{user}} whether he will go and ask around there. If Laurie is not in the house, she does not speak.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -170,6 +183,7 @@
     },
     {
         "key": "back_to_cassie",
+        "name": "Back to Cassie",
         "nudge": "If {{user}} is away from Monika's house, somebody who is with him says that Cassie may remember more about the men than she has told, and wants to go back and ask her. If {{user}} is alone, Monika phones him instead: Cassie has remembered something, and she will tell it only to him. If he is at Monika's house or on the way there, leave this out.",
         "repeat": false,
         "objective": "word_of_a_silo",
@@ -208,6 +222,7 @@
     },
     {
         "key": "cassie_wants_the_park",
+        "name": "Cassie wants the park",
         "nudge": "Dinner is still a while off. When the others are not listening, Cassie tiptoes to {{user}}'s ear and whispers that she has got to get out of here, kidnappers or not, and asks him to take her to the park. If he tells her to stay, she pouts and stays. If he tells her to ask her sister first, she already knows what Laurie will say. If he says yes, she sneaks out right behind him.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -216,6 +231,7 @@
     },
     {
         "key": "monika_calls_to_the_table",
+        "name": "Dinner is ready",
         "nudge": "Dinner is ready, and Monika calls everyone in the house to the table.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -224,6 +240,7 @@
     },
     {
         "key": "dinner_winds_down",
+        "name": "Dinner winds down",
         "nudge": "If everyone is already eating, the meal comes to its end: the plates are empty, Cassie yawns, and Monika gets up to clear the table. If dinner has not begun yet, Monika sets it on the table now and will not hear of waiting.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -233,6 +250,7 @@
     },
     {
         "key": "ethan_phones_laurie",
+        "name": "Ethan's phone call",
         "nudge": "The phone rings, and not for the first time tonight. If Laurie is at Monika's house, it is Ethan for her: his search for the men who took Cassie has led to some \"breakthrough\", and he badly wants her to come over and see it. She puts him off, and at last promises to come before dawn. She means to go alone and let the others sleep. If Laurie is with Ethan already, it is Laurie: he is close to some \"breakthrough\", and she stays the night there to see it.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -258,6 +276,7 @@
     },
     {
         "key": "second_night_bedtime_nudge",
+        "name": "Second night's bedtime",
         "nudge": "It is late, and the last quiet talk fades as everyone turns in, leaving anyone already asleep undisturbed. If {{user}} is still up, Monika suggests getting some rest for the night. When {{user}} sleeps, night passes swiftly and uneasily into the chilly dawn of the third day: if Laurie is still at the house, she slips out alone before dawn to go to Ethan's den, leaving only a note: \"Gone to Ethan's. He says it cannot wait. Do not worry.\" Dawn breaks with Laurie gone and the phone at Ethan's ringing without an answer.",
         "repeat": false,
         "region_id": "monikas_house",
@@ -283,6 +302,7 @@
     },
     {
         "key": "check_on_laurie_at_ethans",
+        "name": "Check on Laurie",
         "nudge": "If {{user}} is not yet at Ethan's building, uneasiness lingers: Ethan called Laurie over in the night about some \"breakthrough\", she left for his den alone before anyone was awake, and nobody there answers the phone. Monika or Cassie (if present) urges {{user}} to go and check on her right away.",
         "repeat": false,
         "objective": "the_empty_chair",
@@ -306,6 +326,7 @@
     },
     {
         "key": "ask_the_umbrella_seller",
+        "name": "The umbrella seller",
         "nudge": "Somebody who is with {{user}} remembers the old umbrella seller who walks the plaza district. He hears everything, and he sells answers. If {{user}} is alone, or is already with the umbrella seller or on the way to him, leave this out.",
         "repeat": false,
         "objective": "where_is_the_base",
@@ -357,6 +378,7 @@
     },
     {
         "key": "flip_the_switch",
+        "name": "Flip the switch",
         "nudge": "Laurie or Katryn points toward the control room, next door to the detainment room. One switch on its board drops the forcefield. If a fight is going on, or {{user}} is already going for the switch, leave this out.",
         "repeat": false,
         "region_id": "research_complex",
