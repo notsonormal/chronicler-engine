@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -17,6 +18,21 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
+
+func gameCharField(t *testing.T, a *harness.App, gameID ident.GameID, charID ident.CharacterID, field story.CardField) views.GameCardFieldView {
+	t.Helper()
+	card, err := a.Reader.GameCharacterCard(t.Context(), gameID, story.CardCharacter, charID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range card.Fields {
+		if f.Field == field {
+			return f
+		}
+	}
+	t.Fatalf("field %s missing on character %s", field, charID)
+	return views.GameCardFieldView{}
+}
 
 func twoCharactersSeed(s *ports.Shipped) {
 	allCallKindsPromptSeed(s)
@@ -67,10 +83,7 @@ func TestGameCharacterPreviewShowsOverlaidPublicFieldsAndOmitsSpoilers(t *testin
 			},
 		)
 	}))
-	msgs, err := a.Store.Story(t.Context(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
+	openingID := a.Rows()[0].ID
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
 		if err := tx.SavePlayerChanges(story.NewPlayerChange{
 			TargetKind: story.CardCharacter,
@@ -81,8 +94,8 @@ func TestGameCharacterPreviewShowsOverlaidPublicFieldsAndOmitsSpoilers(t *testin
 		}); err != nil {
 			return err
 		}
-		_, err := tx.SaveCardChanges(msgs[0].ID, 0, []story.NewCardChange{{
-			SourceMessageID: msgs[0].ID,
+		_, err := tx.SaveCardChanges(openingID, 0, []story.NewCardChange{{
+			SourceMessageID: openingID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "bob",
 			Field:           story.FieldRole,
@@ -138,13 +151,10 @@ func TestGameCharacterPreviewShowsOverlaidPublicFieldsAndOmitsSpoilers(t *testin
 func TestOpeningGameCharacterOrPersonaOmitsIdentityAndShowsWaitingStoryChanges(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(twoCharactersSeed))
-	msgs, err := a.Store.Story(t.Context(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
+	openingID := a.Rows()[0].ID
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
-		_, err := tx.SaveCardChanges(msgs[0].ID, 0, []story.NewCardChange{{
-			SourceMessageID: msgs[0].ID,
+		_, err := tx.SaveCardChanges(openingID, 0, []story.NewCardChange{{
+			SourceMessageID: openingID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "bob",
 			Field:           story.FieldScenario,
@@ -228,9 +238,24 @@ func TestSavingGameCharacterChangesStoresChangedFieldsOnlyAndIsolatesGames(t *te
 	if rec.Code != 200 || rec.Body.Len() != 0 {
 		t.Fatalf("POST save = %d %q", rec.Code, rec.Body)
 	}
-	pcs, err := a.Store.PlayerChanges(t.Context(), g1)
-	if err != nil || len(pcs) != 1 || pcs[0].Field != story.FieldScenario || pcs[0].NewText != "Player edited Ann scenario." {
-		t.Fatalf("PlayerChanges = %+v, err=%v", pcs, err)
+	g1Card, err := a.Reader.GameCharacterCard(t.Context(), g1, story.CardCharacter, "ann")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range g1Card.Fields {
+		if f.Field == story.FieldScenario {
+			if f.LastEditor != story.EditorPlayer || f.EffectiveText != "Player edited Ann scenario." {
+				t.Fatalf("G1 scenario field = %+v", f)
+			}
+		} else if f.LastEditor != story.EditorWorld {
+			t.Fatalf("G1 unchanged field %s mutated: %+v", f.Field, f)
+		}
+	}
+	g1HTML := a.Get("/fragment/game/characters/ann", "X-Chronicler-Game", g1.String()).Body.String()
+	contains(t, g1HTML, "Player edited Ann scenario.", "Changed by you")
+	g2HTML := a.Get("/fragment/game/characters/ann", "X-Chronicler-Game", g2.String()).Body.String()
+	if strings.Contains(g2HTML, "Player edited Ann scenario.") || strings.Contains(g2HTML, "Changed by you") {
+		t.Fatalf("G2 card leaked G1 edit:\n%s", g2HTML)
 	}
 
 	seen := len(a.Model.Requests())
@@ -329,10 +354,10 @@ func TestResettingFieldFollowsWorldAndCoversStoryChanges(t *testing.T) {
 	}); rec.Code != 200 {
 		t.Fatalf("save = %d %s", rec.Code, rec.Body)
 	}
-	msgs, _ := a.Store.Story(t.Context(), a.Game)
+	openingID := a.Rows()[0].ID
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
-		_, err := tx.SaveCardChanges(msgs[0].ID, 0, []story.NewCardChange{{
-			SourceMessageID: msgs[0].ID,
+		_, err := tx.SaveCardChanges(openingID, 0, []story.NewCardChange{{
+			SourceMessageID: openingID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "ann",
 			Field:           story.FieldScenario,
@@ -359,14 +384,9 @@ func TestResettingFieldFollowsWorldAndCoversStoryChanges(t *testing.T) {
 		t.Fatalf("card after reset unexpected:\n%s", cardBody)
 	}
 
-	ann, err := a.Store.Character(t.Context(), "tower", "ann")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ann.Scenario = "Author updated Ann scenario."
-	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
-		t.Fatal(err)
-	}
+	harness.UpdateCharacter(t, a, "tower", "ann", func(ch *world.Character) {
+		ch.Scenario = "Author updated Ann scenario."
+	})
 	cardAfterWorld := a.Get("/fragment/game/characters/ann").Body.String()
 	if !strings.Contains(cardAfterWorld, "Author updated Ann scenario.") {
 		t.Fatalf("reset field did not follow updated World text:\n%s", cardAfterWorld)
@@ -409,11 +429,11 @@ func TestUndoingAndRedoingStoryCardChangePersistsAcrossRewrite(t *testing.T) {
 	a.Act("Step past cut.")
 	a.Done()
 
-	ccs, err := a.Store.CardChanges(t.Context(), a.Game)
-	if err != nil || len(ccs) != 1 {
-		t.Fatalf("CardChanges = %+v, err=%v", ccs, err)
+	scenField := gameCharField(t, a, a.Game, "ann", story.FieldScenario)
+	if len(scenField.AppliedStoryChanges) != 1 {
+		t.Fatalf("AppliedStoryChanges = %+v, want 1", scenField.AppliedStoryChanges)
 	}
-	ccID := ccs[0].ID
+	ccID := scenField.AppliedStoryChanges[0].ID
 
 	undoRec := a.Post("/game/characters/card-change", url.Values{
 		"target_kind":    {"character"},
@@ -468,14 +488,9 @@ func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(twoCharactersSeed))
 
-	ann, err := a.Store.Character(t.Context(), "tower", "ann")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ann.Scenario = "Author updated scenario."
-	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
-		t.Fatal(err)
-	}
+	harness.UpdateCharacter(t, a, "tower", "ann", func(ch *world.Character) {
+		ch.Scenario = "Author updated scenario."
+	})
 
 	conflictRec := a.Post("/game/characters/save", url.Values{
 		"target_kind":             {"character"},
@@ -507,10 +522,11 @@ func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
 	if retryRec.Code != 200 {
 		t.Fatalf("resolved save = %d %s", retryRec.Code, retryRec.Body)
 	}
-	pcs, _ := a.Store.PlayerChanges(t.Context(), a.Game)
-	if len(pcs) != 1 || pcs[0].NewText != "Player typed draft scenario." {
-		t.Fatalf("PlayerChanges after resolve = %+v", pcs)
+	if f := gameCharField(t, a, a.Game, "ann", story.FieldScenario); f.LastEditor != story.EditorPlayer || f.EffectiveText != "Player typed draft scenario." {
+		t.Fatalf("Scenario after resolve = %+v", f)
 	}
+	resolvedHTML := a.Get("/fragment/game/characters/ann").Body.String()
+	contains(t, resolvedHTML, "Player typed draft scenario.", "Changed by you")
 }
 
 // [docs/specs/game_characters.md] SCENARIO: 8
@@ -527,19 +543,14 @@ func TestWorldChangedAndSkippedStoryChangeNoticesShowOnCard(t *testing.T) {
 	}); rec.Code != 200 {
 		t.Fatalf("save = %d %s", rec.Code, rec.Body)
 	}
-	ann, err := a.Store.Character(t.Context(), "tower", "ann")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ann.Scenario = "World Ann changed later."
-	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
-		t.Fatal(err)
-	}
+	harness.UpdateCharacter(t, a, "tower", "ann", func(ch *world.Character) {
+		ch.Scenario = "World Ann changed later."
+	})
 
-	msgs, _ := a.Store.Story(t.Context(), a.Game)
+	openingID := a.Rows()[0].ID
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
-		_, err := tx.SaveCardChanges(msgs[0].ID, 0, []story.NewCardChange{{
-			SourceMessageID: msgs[0].ID,
+		_, err := tx.SaveCardChanges(openingID, 0, []story.NewCardChange{{
+			SourceMessageID: openingID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "ann",
 			Field:           story.FieldSecrets,
@@ -582,8 +593,11 @@ func TestBusyGameRefusesCardRoutesWithRouteWords(t *testing.T) {
 			t.Errorf("busy %s = %d %q, want [%q, Still thinking...]", tc.uri, rec.Code, lines, wantLine)
 		}
 	}
-	if pcs, _ := a.Store.PlayerChanges(t.Context(), a.Game); len(pcs) != 0 {
-		t.Fatalf("busy save wrote PlayerChanges: %+v", pcs)
+	if f := gameCharField(t, a, a.Game, "ann", story.FieldScenario); f.LastEditor != story.EditorWorld || f.EffectiveText != "World Ann scenario." {
+		t.Fatalf("busy save mutated Scenario: %+v", f)
+	}
+	if cardHTML := a.Get("/fragment/game/characters/ann").Body.String(); strings.Contains(cardHTML, "Draft") || strings.Contains(cardHTML, "Changed by you") {
+		t.Fatalf("busy save mutated card:\n%s", cardHTML)
 	}
 	release()
 	a.Done()

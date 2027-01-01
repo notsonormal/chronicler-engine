@@ -127,3 +127,41 @@ func (a *App) GameNames() []string {
 	}
 	return names
 }
+
+func SettingsFormValues(t *testing.T, a *App, id ident.GameID) url.Values {
+	t.Helper()
+	form, found, err := a.Reader.GameSettingsForm(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found {
+		t.Fatalf("game %d not found", id)
+	}
+	v := url.Values{
+		"display_name":              {form.DisplayName},
+		"narrator_mode":             {SelectedChoiceValue(form.Mode)},
+		"narrative_perspective":     {SelectedChoiceValue(form.Perspectives)},
+		"narrative_tense":           {SelectedChoiceValue(form.Tenses)},
+		"system_preset_id":          {SelectedPresetValue(form.System)},
+		"quantifier_preset_id":      {SelectedPresetValue(form.Quantifier)},
+		"objective_check_preset_id": {SelectedPresetValue(form.ObjectiveCheck)},
+		"impersonate_preset_id":     {SelectedPresetValue(form.Impersonate)},
+		"options_preset_id":         {SelectedPresetValue(form.Options)},
+	}
+	if form.OptionsAlwaysOn {
+		v.Set("options_always_on", "true")
+	}
+	if form.AllowRoomChange {
+		v.Set("allow_room_change", "true")
+	}
+	if nudges := SelectedChoiceValue(form.Nudges); nudges != "" {
+		v.Set("nudges", nudges)
+	}
+	if events := SelectedChoiceValue(form.Events); events != "" {
+		v.Set("events", events)
+	}
+	if form.AuthorsNote != "" {
+		v.Set("authors_note", form.AuthorsNote)
+	}
+	return v
+}

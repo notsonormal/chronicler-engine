@@ -360,15 +360,10 @@ func TestPromptPresetsUsedByThisGameBadgeTracksActiveGame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := a.Store.Game(ctx, firstGame)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gs := g.Settings
-	gs.Presets.System = cp.ID
-	if r := a.Engine.SaveGameSettings(ctx, firstGame, "First", gs); r.Refusal != nil {
-		t.Fatalf("%+v", r.Refusal)
-	}
+	form := harness.SettingsFormValues(t, a, firstGame)
+	form.Set("display_name", "First")
+	form.Set("system_preset_id", string(cp.ID))
+	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/settings", firstGame), form)
 	secondGame, err := a.Games.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
 	if err != nil {
 		t.Fatal(err)
@@ -518,10 +513,7 @@ func TestPromptPresetsRejectsUnknownOrNonSystemResponseLength(t *testing.T) {
 	sys := createCustomPreset(t, a, presets.CreateInput{Name: "Sys Kept", Type: "system", ResponseLength: "moderate"})
 	quant := createCustomPreset(t, a, presets.CreateInput{Name: "Quant Kept", Type: "quantifier"})
 
-	beforeAll, err := a.Store.Presets(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	beforeAll := presetPanel(t, a)
 
 	postExpect400(t, a, "/prompt-presets", url.Values{
 		"name": {"Bad Sys"}, "preset_type": {"system"}, "response_length": {"bogus"},
@@ -536,12 +528,12 @@ func TestPromptPresetsRejectsUnknownOrNonSystemResponseLength(t *testing.T) {
 		"name": {"Quant Kept"}, "response_length": {"short"},
 	})
 
-	afterAll, err := a.Store.Presets(ctx)
-	if err != nil {
-		t.Fatal(err)
+	afterAll := presetPanel(t, a)
+	if afterAll != beforeAll {
+		t.Fatalf("rejected creates changed prompt-presets screen:\n%s", afterAll)
 	}
-	if len(afterAll) != len(beforeAll) {
-		t.Fatalf("rejected creates changed preset count: %d -> %d", len(beforeAll), len(afterAll))
+	if quantEdit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", quant.ID)); strings.Contains(quantEdit, `name="response_length"`) {
+		t.Fatalf("quant edit form mutated on 400: %s", quantEdit)
 	}
 	gotSys, err := a.Presets.Get(ctx, sys.ID)
 	if err != nil {
@@ -583,15 +575,10 @@ func TestPromptPresetsResponseLengthRendersIntoNarratorPromptOnlyWithPlaceholder
 		Role:         "Narrate.",
 		OutputFormat: "Length rule: {{response_length}}",
 	})
-	g, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gs := g.Settings
-	gs.Presets.System = sys.ID
-	if r := a.Engine.SaveGameSettings(ctx, a.Game, "Len Game", gs); r.Refusal != nil {
-		t.Fatalf("%+v", r.Refusal)
-	}
+	form := harness.SettingsFormValues(t, a, a.Game)
+	form.Set("display_name", "Len Game")
+	form.Set("system_preset_id", string(sys.ID))
+	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/settings", a.Game), form)
 
 	for _, rl := range []preset.ResponseLength{
 		"",
