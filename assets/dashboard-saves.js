@@ -257,7 +257,7 @@ async function sendSaves() {
 
 document.body.addEventListener("htmx:configRequest", function (evt) {
   const { elt: element, verb, path, parameters } = evt.detail;
-  if (verb !== "post" || !element.closest(".world-frame, .story-lines")) return;
+  if (verb !== "post" || !element.closest(".world-frame, .world-lines")) return;
   evt.preventDefault();
   const values = { ...parameters };
   const key = path + JSON.stringify(values);
