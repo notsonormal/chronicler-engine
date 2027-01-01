@@ -5,13 +5,11 @@ import (
 	"sync/atomic"
 )
 
-// Gate lets a double stop answering. A design that hangs (it spins on the Store, or waits on its
-// own lock) leaves a goroutine that no test can end. Kill parks every later call of the design on
-// the double for good, so that the goroutine stops using the processor, and the scenario that
-// waits for it stays blocked.
+// gate stops a hung design from spinning after a timeout. A leaked goroutine cannot be
+// terminated, so Kill parks every later wrapper or double call forever to keep the hung
+// bubble idle and blocked.
 type gate struct{ dead atomic.Bool }
 
-// Pass is called at the start of each call that the design makes on the double.
 func (g *gate) Pass() {
 	if g.dead.Load() {
 		park()
@@ -20,8 +18,8 @@ func (g *gate) Pass() {
 
 func (g *gate) Kill() { g.dead.Store(true) }
 
-// parked is locked for good. A wait on a mutex is not a durable block of a `testing/synctest`
-// bubble: a bubble of parked goroutines is not reported as a deadlock.
+// A sync.Mutex wait is not durably blocking in testing/synctest, so parked goroutines do
+// not trigger a bubble deadlock.
 var parked sync.Mutex
 
 func init() { parked.Lock() }

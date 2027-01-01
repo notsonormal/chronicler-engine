@@ -91,7 +91,6 @@ func TestEngineLogsLifecycleFailuresStopPanicAndRedactsActionText(t *testing.T) 
 	})
 }
 
-// The two calls of the Quantify Step log the same message, so the Role tells them apart.
 func TestAFailedCallOfTheQuantifyStepIsLoggedWithItsRole(t *testing.T) {
 	t.Parallel()
 	for _, role := range []jobspec.Role{jobspec.RoleQuantifier, jobspec.RoleObjectiveCheck} {
@@ -189,7 +188,7 @@ func TestSaveOptionsFailureLogsOnlyWhenSetDockFails(t *testing.T) {
 			defer w.Finish()
 
 			w.Model.Next(jobspec.RoleOptions, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallTimedOut}}})
-			w.Store.Fail(jobsuite.OpSetDock, jobsuite.Once())
+			w.FailStore(jobsuite.OpSetDock, jobsuite.Once())
 			if r := w.Typed("go"); r.Refusal != nil {
 				t.Fatalf("Typed refused: %+v", r.Refusal)
 			}

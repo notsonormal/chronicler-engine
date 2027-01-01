@@ -14,7 +14,7 @@ func healthScenarios() []scenario {
 			c.Degraded(jobspec.RoleOptions, true)
 			c.SendTyped("again")
 			c.Degraded(jobspec.RoleOptions, false)
-			c.FireNext()
+			c.FireTrigger()
 			c.Model.Next(jobspec.RoleNarrator, Plan{})
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
 			c.SendTyped("and again")
@@ -41,14 +41,18 @@ func healthScenarios() []scenario {
 		{Name: "a_failed_call_record_keeps_the_original_line_and_calls_are_recorded", Covers: "R39", Run: func(c *check) {
 			g := c.A()
 			c.SendTyped("go")
+			calls, err := c.Mem.ListAllLLMMessages(c.T.Context())
+			if err != nil {
+				c.T.Fatalf("ListAllLLMMessages: %v", err)
+			}
 			var roles []string
-			for _, rec := range c.Store.Calls() {
+			for _, rec := range calls {
 				roles = append(roles, string(rec.Role))
 			}
 			if !strings.Contains(strings.Join(roles, " "), string(jobspec.RoleNarrator)) {
 				c.T.Errorf("no call record for the Narrator: %v", roles)
 			}
-			c.Store.Fail(OpRecordCall)
+			c.FailStore(OpRecordCall)
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallKeyRefused)
 			c.SendTyped("again")
 			c.Failed(g, jobspec.LineKeyRefused)

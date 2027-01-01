@@ -15,8 +15,6 @@ type recStep struct {
 	Fields observe.Fields
 }
 
-// Recorder is the test Observer: it writes the NDJSON log that `models/d1/Trace.tla` reads and
-// notes each step that does not follow the contract of `observer.go`.
 type recorder struct {
 	gate
 	mu       sync.Mutex
@@ -35,7 +33,7 @@ func newRecorder() *recorder {
 	return r
 }
 
-// OnStep sets a function that is called, under the lock of the Recorder, for each step.
+// Calls fn under r.mu, so fn must not re-enter the recorder.
 func (r *recorder) OnStep(fn func(recStep)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -85,6 +83,65 @@ func (r *recorder) Count(name string) int {
 		}
 	}
 	return n
+}
+
+func (r *recorder) lastFailureKind(game jobspec.GameID) (kind jobspec.FailKind, accept500, ok bool) {
+	target := game.String()
+	jobGame := map[string]string{}
+	fieldStr := func(f map[string]any, key string) string {
+		if v, exists := f[key]; exists {
+			return fmt.Sprint(v)
+		}
+		return ""
+	}
+	for _, s := range r.Steps() {
+		g := fieldStr(s.Fields, jobspec.FieldGame)
+		j := fieldStr(s.Fields, jobspec.FieldJob)
+		switch s.Name {
+		case jobspec.ActSendAccept, jobspec.ActRetryAccept, jobspec.ActRetriggerAccept,
+			jobspec.ActTriggerEventAccept, jobspec.ActDraftAccept, jobspec.ActRunNext:
+			if j != "" && g != "" {
+				jobGame[j] = g
+			}
+			if g == target {
+				kind, accept500, ok = "", false, false
+			}
+		case jobspec.ActUseAccept:
+			if j != "" && g != "" {
+				jobGame[j] = g
+			}
+		case jobspec.ActStop, jobspec.ActSwipeSwitch, jobspec.ActRemoveLastMessage,
+			jobspec.ActStartRun, jobspec.ActResetGame, jobspec.ActRemoveGame:
+			if g == target {
+				kind, accept500, ok = "", false, false
+			}
+		case jobspec.ActAccept500, jobspec.ActRunAcceptFails:
+			if g == target {
+				kind, accept500, ok = "", true, true
+			}
+		case jobspec.ActUseAcceptFails:
+			if g == target {
+				kind, accept500, ok = jobspec.FailKind(fieldStr(s.Fields, jobspec.FieldKind)), false, true
+			}
+		case jobspec.ActWriteFails, jobspec.ActQuantifyFails:
+			if jobGame[j] == target {
+				kind, accept500, ok = jobspec.FailKind(fieldStr(s.Fields, jobspec.FieldKind)), false, true
+			}
+		case jobspec.ActEventFails:
+			if jobGame[j] == target {
+				kind, accept500, ok = jobspec.FailEvent, false, true
+			}
+		case jobspec.ActPanic:
+			if jobGame[j] == target {
+				kind, accept500, ok = jobspec.FailInternal, false, true
+			}
+		case jobspec.ActOptionsMissing:
+			if jobGame[j] == target {
+				kind, accept500, ok = jobspec.FailMissing, false, true
+			}
+		}
+	}
+	return kind, accept500, ok
 }
 
 func (r *recorder) Problems() []string {

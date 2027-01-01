@@ -7,16 +7,32 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-var doorOpened = []story.CompletedObjective{{Key: "open_door", Quote: "The door swings open."}}
+var doorOpened = []story.CompletedObjective{{Key: "obj-2", Quote: "The door swings open."}}
 
 func (c *check) DoneIs(g jobspec.GameID, i int, want []story.CompletedObjective) {
 	c.T.Helper()
-	snap := c.Store.Peek(g)
-	if !snap.Analysed(i) {
+	if !c.Analysed(g, i) {
 		c.T.Errorf("Message %d of %s holds no reading", i, g)
 	}
-	if got := snap.Done(i); !slices.Equal(got, want) {
-		c.T.Errorf("Message %d of %s: done %v, want %v", i, g, got, want)
+	msgs, err := c.Mem.Story(c.T.Context(), g)
+	if err != nil || i < 0 || i >= len(msgs) {
+		c.T.Fatalf("story of %s[%d]: %v", g, i, err)
+	}
+	m := msgs[i]
+	sw := m.Swipes[m.ActiveSwipeIndex]
+	for _, w := range want {
+		st, ok := sw.State.Objectives[w.Key]
+		if !ok || st.Status != story.ObjectiveDone || st.Quote != w.Quote || st.EndedAt == nil || *st.EndedAt != m.ID {
+			c.T.Errorf("Message %d of %s: objective %s = %+v, want done with quote %q at %d", i, g, w.Key, st, w.Quote, m.ID)
+		}
+	}
+	for k, st := range sw.State.Objectives {
+		if st.Status != story.ObjectiveDone || st.EndedAt == nil || *st.EndedAt != m.ID {
+			continue
+		}
+		if !slices.ContainsFunc(want, func(w story.CompletedObjective) bool { return w.Key == k }) {
+			c.T.Errorf("Message %d of %s: objective %s ended unexpectedly: %+v", i, g, k, st)
+		}
 	}
 }
 
@@ -33,7 +49,7 @@ func (c *check) stillWaiting() {
 	c.T.Helper()
 	c.Settle()
 	c.Thinking(c.A(), jobspec.StepQuantify, jobspec.LabelQuantifier)
-	if c.Store.Peek(c.A()).Analysed(2) {
+	if c.Analysed(c.A(), 2) {
 		c.T.Errorf("the reading is saved while one of its calls still waits")
 	}
 }
@@ -63,7 +79,7 @@ func checkScenarios() []scenario {
 			quantifier.Default()
 			c.Settle()
 			c.DoneIs(g, 2, doorOpened)
-			if got := c.Store.Peek(g).Room(2); got != "hall" {
+			if got := c.Room(g, 2); got != "hall" {
 				c.T.Errorf("room %q, want hall", got)
 			}
 			c.Idle(g)
@@ -76,7 +92,7 @@ func checkScenarios() []scenario {
 			objective.Answer(done)
 			c.Settle()
 			c.DoneIs(g, 2, doorOpened)
-			if got := c.Store.Peek(g).Room(2); got != "hall" {
+			if got := c.Room(g, 2); got != "hall" {
 				c.T.Errorf("room %q, want hall", got)
 			}
 			c.reportedFailed(false, false)
@@ -100,7 +116,7 @@ func checkScenarios() []scenario {
 			c.FailNext(jobspec.RoleObjectiveCheck, jobspec.CallTimedOut)
 			c.SendTyped("go")
 			c.DoneIs(g, 2, nil)
-			if got := c.Store.Peek(g).Room(2); got != "hall" {
+			if got := c.Room(g, 2); got != "hall" {
 				c.T.Errorf("room %q, want hall", got)
 			}
 			c.Degraded(jobspec.RoleObjectiveCheck, true)
@@ -121,7 +137,7 @@ func checkScenarios() []scenario {
 		}},
 		{Name: "a_reading_that_cannot_be_saved_still_waits_for_the_objective_check", Covers: "R9", Run: func(c *check) {
 			g := c.A()
-			c.Store.Fail(ReadOp(jobspec.RecordSavedState), Once())
+			c.FailStore(ReadOp(jobspec.RecordSavedState), Once())
 			c.FailNext(jobspec.RoleQuantifier, jobspec.CallOther)
 			c.HoldNext(jobspec.RoleObjectiveCheck)
 			c.SendTyped("go")
@@ -129,7 +145,7 @@ func checkScenarios() []scenario {
 			c.Held(jobspec.RoleObjectiveCheck).Answer(done)
 			c.Settle()
 			c.Failed(g, missing(jobspec.RecordSavedState))
-			if c.Store.Peek(g).Analysed(2) {
+			if c.Analysed(g, 2) {
 				c.T.Errorf("the Narration holds a reading that could not be saved")
 			}
 			c.Degraded(jobspec.RoleQuantifier, true)
@@ -166,7 +182,7 @@ func checkScenarios() []scenario {
 			if !quantifier.Cancelled() || !objective.Cancelled() {
 				c.T.Errorf("cancelled: Quantifier %v, Objective check %v, want both", quantifier.Cancelled(), objective.Cancelled())
 			}
-			if c.Store.Peek(g).Analysed(2) {
+			if c.Analysed(g, 2) {
 				c.T.Errorf("the Narration holds the reading of a stopped Job")
 			}
 			c.Idle(g)
@@ -204,13 +220,13 @@ func checkScenarios() []scenario {
 			c.Accepted("Retry", c.Retry())
 			c.Settle()
 			checked("a Retry", 5)
-			c.FireNext()
+			c.FireTrigger()
 			c.SendTyped("on")
 			checked("an Action with an event Narration", 7)
 			c.Accepted("Retry of the event", c.Retry())
 			c.Settle()
 			checked("a Retry of an event Narration", 8)
-			c.FireNext()
+			c.FireTrigger()
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
 			c.Model.DropPlans(jobspec.RoleNarrator)
 			c.Model.Next(jobspec.RoleNarrator, Plan{})

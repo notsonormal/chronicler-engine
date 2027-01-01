@@ -1,11 +1,14 @@
 package jobs_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"testing/synctest"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
@@ -21,7 +24,7 @@ func TestEditRefusesBlankAndClearsDockOnlyOnLastNarration(t *testing.T) {
 		w.Typed("look")
 		w.Settle()
 		g := w.A()
-		st, err := w.Store.Story(t.Context(), g)
+		st, err := w.JobStore().Story(t.Context(), g)
 		if err != nil || len(st) != 3 {
 			t.Fatalf("story = %+v, err = %v", st, err)
 		}
@@ -50,7 +53,7 @@ func TestEditRefusesBlankAndClearsDockOnlyOnLastNarration(t *testing.T) {
 
 		wantOptFail := &failure.Failure{Line: "Options generation failed.", Raw: "bad parse"}
 		wantGameFail := &jobspec.FailureLine{Kind: jobspec.FailCall, Failure: failure.Failure{Line: "The language model could not be reached.", Raw: "down"}}
-		if err := w.Store.Update(t.Context(), g, func(tx jobspec.Tx) error {
+		if err := w.JobStore().Update(t.Context(), g, func(tx jobspec.Tx) error {
 			if err := tx.SetDock(t.Context(), g, jobspec.Dock{Offered: []string{"old"}, Failure: wantOptFail}); err != nil {
 				return err
 			}
@@ -74,7 +77,7 @@ func TestEditRefusesBlankAndClearsDockOnlyOnLastNarration(t *testing.T) {
 		if r := w.Delete(); r.Refusal != nil {
 			t.Fatalf("Delete refused: %+v", r.Refusal)
 		}
-		_ = w.Store.Update(t.Context(), g, func(tx jobspec.Tx) error {
+		_ = w.JobStore().Update(t.Context(), g, func(tx jobspec.Tx) error {
 			return tx.SetDock(t.Context(), g, jobspec.Dock{Offered: []string{"opt"}})
 		})
 		if r := w.Edit(inputID, "still looking"); r.Refusal != nil {
@@ -95,7 +98,7 @@ func TestEditLastNarrationClearsDockBeforeAutoplayTraceValid(t *testing.T) {
 
 	t.Run("OptionsThenEditThenAutoplayWithWriteAhead", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(false, false))
+			w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(false, false), jobsuite.WithSmallHistory())
 			defer func() {
 				log := w.Rec.Log()
 				problems := w.Rec.Problems()
@@ -114,7 +117,7 @@ func TestEditLastNarrationClearsDockBeforeAutoplayTraceValid(t *testing.T) {
 				t.Fatalf("expected offered Options before Edit, got %+v", d)
 			}
 
-			if r := w.Edit(w.Last(), "A revised opening narration."); r.Refusal != nil {
+			if r := w.Edit(w.Last(), strings.Repeat("word ", 550)+" revised opening narration."); r.Refusal != nil {
 				t.Fatalf("Edit last Narration refused: %+v", r.Refusal)
 			}
 			if d := dockOf(t, w, w.A()); len(d.Offered) != 0 {
@@ -124,7 +127,6 @@ func TestEditLastNarrationClearsDockBeforeAutoplayTraceValid(t *testing.T) {
 				t.Fatalf("EditClearDock count = %d, want 1", n)
 			}
 
-			w.Memory.WriteAheadAt = 1
 			cycles := 1
 			if r := w.Autoplay(&cycles); r.Refusal != nil {
 				t.Fatalf("StartAutoplay refused: %+v", r.Refusal)
@@ -166,25 +168,76 @@ func TestGuideBlankRefusalUsesSpecText(t *testing.T) {
 	})
 }
 
+type cardChangeModel struct {
+	jobspec.Model
+	changes []story.NewCardChange
+}
+
+func (m *cardChangeModel) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.MemoryWriteResult, error) {
+	res, err := m.Model.MemoryWriter(ctx, call)
+	if err == nil && len(m.changes) > 0 && len(call.Messages) > 0 {
+		for _, ch := range m.changes {
+			ch.SourceMessageID = call.Messages[0]
+			res.Chunk.CardChanges = append(res.Chunk.CardChanges, ch)
+		}
+		m.changes = nil
+	}
+	return res, err
+}
+
 func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := jobsuite.NewWorld(t, newEngine)
+		mdl := &cardChangeModel{
+			changes: []story.NewCardChange{
+				{
+					Origin:       story.OriginMemoryWriter,
+					TargetKind:   story.CardCharacter,
+					TargetID:     "aria",
+					TargetName:   "Aria",
+					Field:        story.FieldScenario,
+					ReplacedText: "World scenario.",
+					NewText:      "Story scenario.",
+				},
+				{
+					Origin:       story.OriginMemoryWriter,
+					TargetKind:   story.CardCharacter,
+					TargetID:     "aria",
+					TargetName:   "Aria",
+					Field:        story.FieldSecrets,
+					ReplacedText: "World secrets.",
+					NewText:      "Story secrets.",
+				},
+			},
+		}
+		w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+			mdl.Model = d.Model
+			d.Model = mdl
+			return jobs.New(d)
+		}, jobsuite.WithSmallHistory(), jobsuite.WithShipped(func(s *ports.Shipped) {
+			for i := range s.Characters {
+				if s.Characters[i].WorldKey == "alpha" && s.Characters[i].ID == "aria" {
+					s.Characters[i].Scenario = "World scenario."
+					s.Characters[i].Secrets = "World secrets."
+				}
+			}
+		}))
 		defer w.Finish()
 
 		g := w.A()
 		ctx := t.Context()
 		ref := w.Ref()
 
-		ccID := w.Store.SeedCardChange(g, story.NewCardChange{
-			Origin:          story.OriginMemoryWriter,
-			SourceMessageID: w.Last(),
-			TargetKind:      story.CardCharacter,
-			TargetID:        "mira",
-			TargetName:      "Mira",
-			Field:           story.FieldScenario,
-			ReplacedText:    "World scenario.",
-			NewText:         "Story scenario.",
-		})
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &jobsuite.Answer{Text: strings.Repeat("word ", 550)}})
+		if r := w.Typed("look"); r.Refusal != nil {
+			t.Fatalf("Typed refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		ccs, err := w.Mem.CardChanges(ctx, g)
+		if err != nil || len(ccs) != 2 {
+			t.Fatalf("CardChanges = %+v, err = %v", ccs, err)
+		}
+		ccID := ccs[0].ID
 
 		rev0 := jobspec.Revision(w.Ledger.Revision())
 		noopRedo := w.Eng.SetCardChangeUndone(ctx, ref, jobspec.CardChangeUndo{CardChangeID: ccID, Undone: false})
@@ -196,8 +249,8 @@ func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 		if undo.Refusal != nil || undo.Revision <= rev0 {
 			t.Fatalf("undo = %+v, want rev > %d", undo, rev0)
 		}
-		if ccs := w.Store.Peek(g).CardChanges(); len(ccs) != 1 || !ccs[0].Undone {
-			t.Fatalf("after undo card changes = %+v", ccs)
+		if ccs, err := w.Mem.CardChanges(ctx, g); err != nil || len(ccs) != 2 || !ccs[0].Undone {
+			t.Fatalf("after undo card changes = %+v (err=%v)", ccs, err)
 		}
 
 		noopUndo := w.Eng.SetCardChangeUndone(ctx, ref, jobspec.CardChangeUndo{CardChangeID: ccID, Undone: true})
@@ -212,34 +265,34 @@ func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 
 		edit := w.Eng.SavePlayerChanges(ctx, ref, jobspec.PlayerCardEdit{
 			TargetKind: story.CardCharacter,
-			TargetID:   "mira",
+			TargetID:   "aria",
 			Fields: []jobspec.PlayerFieldEdit{{
-				Field:        story.FieldSecrets,
-				StartingText: "Initial secret.",
-				NewText:      "Player secret.",
+				Field:        story.FieldPersonality,
+				StartingText: "Calm and observant",
+				NewText:      "Player personality.",
 			}},
 		})
 		if edit.Refusal != nil || edit.Revision <= redo.Revision {
 			t.Fatalf("SavePlayerChanges = %+v, want rev > %d", edit, redo.Revision)
 		}
-		if pcs := w.Store.Peek(g).PlayerChanges(); len(pcs) != 1 || pcs[0].NewText != "Player secret." {
-			t.Fatalf("stored player changes = %+v", pcs)
+		if pcs, err := w.Mem.PlayerChanges(ctx, g); err != nil || len(pcs) != 1 || pcs[0].NewText != "Player personality." {
+			t.Fatalf("stored player changes = %+v (err=%v)", pcs, err)
 		}
 
 		reset := w.Eng.ResetPlayerField(ctx, ref, jobspec.PlayerFieldReset{
 			TargetKind:   story.CardCharacter,
-			TargetID:     "mira",
-			Field:        story.FieldSecrets,
-			StartingText: "Player secret.",
+			TargetID:     "aria",
+			Field:        story.FieldPersonality,
+			StartingText: "Player personality.",
 		})
 		if reset.Refusal != nil || reset.Revision <= edit.Revision {
 			t.Fatalf("ResetPlayerField = %+v, want rev > %d", reset, edit.Revision)
 		}
 		noopReset := w.Eng.ResetPlayerField(ctx, ref, jobspec.PlayerFieldReset{
 			TargetKind:   story.CardCharacter,
-			TargetID:     "mira",
-			Field:        story.FieldSecrets,
-			StartingText: "Initial secret.",
+			TargetID:     "aria",
+			Field:        story.FieldPersonality,
+			StartingText: "Calm and observant",
 		})
 		if noopReset.Refusal != nil || noopReset.Revision != reset.Revision {
 			t.Fatalf("no-op reset = %+v, want rev %d unchanged", noopReset, reset.Revision)
@@ -247,7 +300,7 @@ func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 
 		editAfterStory := w.Eng.SavePlayerChanges(ctx, ref, jobspec.PlayerCardEdit{
 			TargetKind: story.CardCharacter,
-			TargetID:   "mira",
+			TargetID:   "aria",
 			Fields: []jobspec.PlayerFieldEdit{{
 				Field:        story.FieldScenario,
 				StartingText: "Story scenario.",
@@ -260,7 +313,7 @@ func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 
 		staleAfterEdit := w.Eng.SavePlayerChanges(ctx, ref, jobspec.PlayerCardEdit{
 			TargetKind: story.CardCharacter,
-			TargetID:   "mira",
+			TargetID:   "aria",
 			Fields: []jobspec.PlayerFieldEdit{{
 				Field:        story.FieldScenario,
 				StartingText: "Story scenario.",
@@ -274,7 +327,7 @@ func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 
 		resetAfterStory := w.Eng.ResetPlayerField(ctx, ref, jobspec.PlayerFieldReset{
 			TargetKind:   story.CardCharacter,
-			TargetID:     "mira",
+			TargetID:     "aria",
 			Field:        story.FieldScenario,
 			StartingText: "Player over story.",
 		})
@@ -284,7 +337,7 @@ func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 
 		afterResetEdit := w.Eng.SavePlayerChanges(ctx, ref, jobspec.PlayerCardEdit{
 			TargetKind: story.CardCharacter,
-			TargetID:   "mira",
+			TargetID:   "aria",
 			Fields: []jobspec.PlayerFieldEdit{{
 				Field:        story.FieldScenario,
 				StartingText: "World scenario.",
@@ -295,31 +348,20 @@ func TestPlayerCardEditsAndNoopSetCardChangeUndoneRevision(t *testing.T) {
 			t.Fatalf("SavePlayerChanges after reset = %+v, want rev > %d", afterResetEdit, resetAfterStory.Revision)
 		}
 
-		ccPers := w.Store.SeedCardChange(g, story.NewCardChange{
-			Origin:          story.OriginMemoryWriter,
-			SourceMessageID: w.Last(),
-			TargetKind:      story.CardCharacter,
-			TargetID:        "mira",
-			TargetName:      "Mira",
-			Field:           story.FieldPersonality,
-			ReplacedText:    "World personality.",
-			NewText:         "Story personality.",
-		})
-		_ = ccPers
 		directReset := w.Eng.ResetPlayerField(ctx, ref, jobspec.PlayerFieldReset{
 			TargetKind:   story.CardCharacter,
-			TargetID:     "mira",
-			Field:        story.FieldPersonality,
-			StartingText: "Story personality.",
+			TargetID:     "aria",
+			Field:        story.FieldSecrets,
+			StartingText: "Story secrets.",
 		})
 		if directReset.Refusal != nil || directReset.Revision <= afterResetEdit.Revision {
 			t.Fatalf("direct ResetPlayerField after CardChange = %+v, want rev > %d", directReset, afterResetEdit.Revision)
 		}
 		noopDirectReset := w.Eng.ResetPlayerField(ctx, ref, jobspec.PlayerFieldReset{
 			TargetKind:   story.CardCharacter,
-			TargetID:     "mira",
-			Field:        story.FieldPersonality,
-			StartingText: "World personality.",
+			TargetID:     "aria",
+			Field:        story.FieldSecrets,
+			StartingText: "World secrets.",
 		})
 		if noopDirectReset.Refusal != nil || noopDirectReset.Revision != directReset.Revision {
 			t.Fatalf("no-op reset after direct CardChange reset = %+v, want rev %d unchanged", noopDirectReset, directReset.Revision)

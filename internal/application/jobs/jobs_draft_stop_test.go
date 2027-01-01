@@ -9,6 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
@@ -53,7 +54,7 @@ func (t countingSaveMemTx) SaveMemory(ctx context.Context, id jobspec.GameID, ch
 
 func lastDraftID(t *testing.T, w *jobsuite.World) jobspec.DraftID {
 	t.Helper()
-	msgs, err := w.Store.Story(t.Context(), w.A())
+	msgs, err := w.JobStore().Story(t.Context(), w.A())
 	if err != nil || len(msgs) == 0 {
 		t.Fatalf("Story failed: %+v, %v", msgs, err)
 	}
@@ -63,6 +64,20 @@ func lastDraftID(t *testing.T, w *jobsuite.World) jobspec.DraftID {
 	}
 	ds := last.Chat[len(last.Chat)-1].Drafts
 	return ds[len(ds)-1].ID
+}
+
+func chatAt(t *testing.T, w *jobsuite.World, msgID jobspec.MessageID, swipeIdx int) []story.RewriteRequest {
+	t.Helper()
+	rec, err := w.Mem.GameFileRecords(t.Context(), w.A())
+	if err != nil {
+		t.Fatalf("GameFileRecords failed: %v", err)
+	}
+	for _, rc := range rec.RewriteChats {
+		if rc.MessageID == msgID && rc.SwipeIndex == swipeIdx {
+			return rc.Requests
+		}
+	}
+	return nil
 }
 
 func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
@@ -107,7 +122,7 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			if st := w.Eng.Status(t.Context(), w.A()); st.Busy || st.State != jobspec.StatusIdle {
 				t.Fatalf("after Stop status = %+v, want idle", st)
 			}
-			msgs, _ := w.Store.Story(t.Context(), w.A())
+			msgs, _ := w.JobStore().Story(t.Context(), w.A())
 			last := msgs[len(msgs)-1]
 			if last.Swipes != 1 || len(last.Chat) != 1 || len(last.Chat[0].Drafts) != 0 {
 				t.Fatalf("after Stop at memory call 1: last = %+v", last)
@@ -155,7 +170,7 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			if got := memSaves.Load(); got != 1 {
 				t.Fatalf("late second writer call wrote memory: SaveMemory=%d, want 1", got)
 			}
-			msgs, _ := w.Store.Story(t.Context(), w.A())
+			msgs, _ := w.JobStore().Story(t.Context(), w.A())
 			last := msgs[len(msgs)-1]
 			if last.Swipes != 1 || len(last.Chat) != 1 || len(last.Chat[0].Drafts) != 0 {
 				t.Fatalf("after Stop at memory call 2: last = %+v", last)
@@ -196,7 +211,7 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			if st := w.Eng.Status(t.Context(), w.A()); st.Busy || st.State != jobspec.StatusIdle {
 				t.Fatalf("after Stop status = %+v, want idle", st)
 			}
-			msgs, _ := w.Store.Story(t.Context(), w.A())
+			msgs, _ := w.JobStore().Story(t.Context(), w.A())
 			last := msgs[len(msgs)-1]
 			if last.Swipes != 1 || len(last.Chat) != 1 || len(last.Chat[0].Drafts) != 0 {
 				t.Fatalf("late Draft answer wrote into chat or story: %+v", last)
@@ -235,9 +250,9 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			held.Default()
 			w.Settle()
 
-			msgs, _ := w.Store.Story(t.Context(), w.A())
+			msgs, _ := w.JobStore().Story(t.Context(), w.A())
 			last := msgs[len(msgs)-1]
-			oldChat := w.Store.Peek(w.A()).ChatAt(len(msgs)-1, 0)
+			oldChat := chatAt(t, w, last.ID, 0)
 			if last.Swipes != 2 || last.Active != 2 || len(last.Chat) != 0 || len(oldChat) != 1 || len(oldChat[0].Drafts) != 1 || !oldChat[0].Drafts[0].Used {
 				t.Fatalf("Stop during DraftUse quantifier must keep swipe, empty new chat and used mark on old swipe: last=%+v oldChat=%+v", last, oldChat)
 			}
@@ -261,7 +276,7 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 				t.Fatalf("Rewrite refused: %+v", r.Refusal)
 			}
 			w.Settle()
-			w.Store.FireNext(&jobspec.Fired{Text: "Door bursts open"})
+			w.FireTrigger()
 			w.Model.HoldNext(jobspec.RoleNarrator)
 			if r := w.DraftUse(lastDraftID(t, w)); r.Refusal != nil {
 				t.Fatalf("DraftUse refused: %+v", r.Refusal)
@@ -275,8 +290,8 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			held.Text("Late event text.")
 			w.Settle()
 
-			msgs, _ := w.Store.Story(t.Context(), w.A())
-			oldChat := w.Store.Peek(w.A()).ChatAt(0, 0)
+			msgs, _ := w.JobStore().Story(t.Context(), w.A())
+			oldChat := chatAt(t, w, msgs[0].ID, 0)
 			if len(msgs) != 1 || msgs[0].Swipes != 2 || msgs[0].Active != 2 || len(msgs[0].Chat) != 0 ||
 				len(oldChat) != 1 || len(oldChat[0].Drafts) != 1 || !oldChat[0].Drafts[0].Used {
 				t.Fatalf("Stop during DraftUse event changed story unexpectedly: %+v oldChat=%+v", msgs, oldChat)
@@ -322,7 +337,7 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 
 	t.Run("StopDuringDraftUseWriteAheadOnTypedInput", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			w := jobsuite.NewWorld(t, newEngine)
+			w := jobsuite.NewWorld(t, newEngine, jobsuite.WithSmallHistory())
 			defer func() {
 				log := w.Rec.Log()
 				problems := w.Rec.Problems()
@@ -338,11 +353,11 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			if r := w.Delete(); r.Refusal != nil {
 				t.Fatalf("Delete refused: %+v", r.Refusal)
 			}
+			w.Model.Next(jobsuite.RoleDraft, jobsuite.Plan{Answer: &jobsuite.Answer{Text: strings.Repeat("word ", 550)}})
 			if r := w.Rewrite("More fear"); r.Refusal != nil {
 				t.Fatalf("Rewrite refused: %+v", r.Refusal)
 			}
 			w.Settle()
-			w.Memory.WriteAheadAt = 1
 			w.Model.HoldNext(jobspec.RoleStoryMemory)
 			if r := w.DraftUse(lastDraftID(t, w)); r.Refusal != nil {
 				t.Fatalf("DraftUse refused: %+v", r.Refusal)
@@ -360,9 +375,9 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			held.Default()
 			w.Settle()
 
-			msgs, _ := w.Store.Story(t.Context(), w.A())
+			msgs, _ := w.JobStore().Story(t.Context(), w.A())
 			last := msgs[len(msgs)-1]
-			oldChat := w.Store.Peek(w.A()).ChatAt(len(msgs)-1, 0)
+			oldChat := chatAt(t, w, last.ID, 0)
 			if last.Swipes != 2 || last.Active != 2 || len(last.Chat) != 0 || len(oldChat) != 1 || len(oldChat[0].Drafts) != 1 || !oldChat[0].Drafts[0].Used {
 				t.Fatalf("Stop during typed Input write-ahead lost swipe, empty chat or used mark: last=%+v oldChat=%+v", last, oldChat)
 			}
@@ -371,7 +386,7 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 
 	t.Run("StopDuringDraftUseWriteAheadOnNarration", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			w := jobsuite.NewWorld(t, newEngine)
+			w := jobsuite.NewWorld(t, newEngine, jobsuite.WithSmallHistory())
 			defer func() {
 				log := w.Rec.Log()
 				problems := w.Rec.Problems()
@@ -382,11 +397,11 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 				batch.Add("draft-use-stop-wa-narr", log)
 			}()
 
+			w.Model.Next(jobsuite.RoleDraft, jobsuite.Plan{Answer: &jobsuite.Answer{Text: strings.Repeat("word ", 550)}})
 			if r := w.Rewrite("Shorter"); r.Refusal != nil {
 				t.Fatalf("Rewrite refused: %+v", r.Refusal)
 			}
 			w.Settle()
-			w.Memory.WriteAheadAt = 1
 			w.Model.HoldNext(jobspec.RoleStoryMemory)
 			if r := w.DraftUse(lastDraftID(t, w)); r.Refusal != nil {
 				t.Fatalf("DraftUse refused: %+v", r.Refusal)
