@@ -51,8 +51,7 @@ func (s *Worlds) history(ctx context.Context, key ident.WorldKey) (world.Content
 
 // CanUndo reports whether Undo has an edit to take back.
 func (s *Worlds) CanUndo(ctx context.Context, key ident.WorldKey) (bool, error) {
-	_, history, err := s.history(ctx, key)
-	return len(history.Undo) > 0, err
+	return s.store.HasUndo(ctx, key)
 }
 
 // Undo takes back the last edit of the World or of its cards, from whichever form it came. It

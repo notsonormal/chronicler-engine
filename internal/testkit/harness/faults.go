@@ -246,6 +246,13 @@ func (s faultyStore) RevertWorld(ctx context.Context, key ident.WorldKey, edit f
 	return errOrFault(ctx, s.f, fault{name: "RevertWorld"}, func() error { return s.Store.RevertWorld(ctx, key, edit) })
 }
 
+func (s faultyStore) HasUndo(ctx context.Context, key ident.WorldKey) (bool, error) {
+	if err := s.f.check(ctx, fault{name: "HasUndo", record: failure.RecordWorld}); err != nil {
+		return false, err
+	}
+	return s.Store.HasUndo(ctx, key)
+}
+
 func (s faultyStore) WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error) {
 	if err := s.f.check(ctx, fault{name: "WorldHistory", record: failure.RecordWorld}); err != nil {
 		return world.Contents{}, world.History{}, err

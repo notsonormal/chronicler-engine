@@ -237,7 +237,7 @@ func (c *catalogStore) updateWorld(
 		if err != nil {
 			return false, err
 		}
-		old, err := historyQ(ctx, q, key)
+		old, err := historyQ(ctx, q, key, revert)
 		if err != nil {
 			return false, wrapRead(failure.RecordWorld, err)
 		}
@@ -488,7 +488,7 @@ func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) erro
 		if err != nil {
 			return err
 		}
-		history, err := historyQ(ctx, q, key)
+		history, err := historyQ(ctx, q, key, true)
 		if err != nil {
 			return wrapRead(failure.RecordWorld, err)
 		}

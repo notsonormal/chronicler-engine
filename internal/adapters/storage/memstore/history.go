@@ -24,6 +24,12 @@ func (s *memStore) WorldHistory(_ context.Context, key ident.WorldKey) (world.Co
 	return contents, s.histories[key].Clone(), nil
 }
 
+func (s *memStore) HasUndo(_ context.Context, key ident.WorldKey) (bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return len(s.histories[key].Undo) > 0, nil
+}
+
 func (s *memStore) contentsLocked(key ident.WorldKey) (world.Contents, error) {
 	w, err := s.worldLocked(key)
 	if err != nil {

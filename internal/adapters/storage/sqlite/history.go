@@ -157,7 +157,9 @@ func decodePatch(raw string) (world.Patch, error) {
 	return p, errors.Join(errs[:]...)
 }
 
-func historyQ(ctx context.Context, q queryer, key ident.WorldKey) (world.History, error) {
+// historyQ reads the history of a World. Without allVersions only the latest of the older versions
+// is read, which is all that an edit changes: the number of versions has no limit.
+func historyQ(ctx context.Context, q queryer, key ident.WorldKey, allVersions bool) (world.History, error) {
 	var h world.History
 	var editedAt string
 	err := q.QueryRowContext(ctx, "SELECT newest,edited_at,last_step FROM world_history_heads WHERE world_key=?", key).
@@ -171,30 +173,32 @@ func historyQ(ctx context.Context, q queryer, key ident.WorldKey) (world.History
 	if h.EditedAt, err = parseTime(editedAt); err != nil {
 		return world.History{}, err
 	}
-	err = eachRow(ctx, q, "SELECT list,id,at,patch FROM world_history WHERE world_key=? ORDER BY list,id", []any{key}, func(r *sql.Rows) error {
-		var list, rawAt, raw string
-		var id int
-		if err := r.Scan(&list, &id, &rawAt, &raw); err != nil {
-			return err
-		}
-		at, err := parseTime(rawAt)
-		if err != nil {
-			return err
-		}
-		patch, err := decodePatch(raw)
-		if err != nil {
-			return err
-		}
-		switch list {
-		case listVersion:
-			h.Older = append(h.Older, world.Version{Number: id, At: at, Back: patch})
-		case listUndo:
-			h.Undo = append(h.Undo, world.Step{ID: id, At: at, Back: patch})
-		default:
-			h.Redo = append(h.Redo, world.Step{ID: id, At: at, Back: patch})
-		}
-		return nil
-	})
+	err = eachRow(ctx, q, `SELECT list,id,at,patch FROM world_history WHERE world_key=?1 AND (?2 OR list<>'version'
+		OR id=(SELECT max(id) FROM world_history WHERE world_key=?1 AND list='version')) ORDER BY list,id`,
+		[]any{key, allVersions}, func(r *sql.Rows) error {
+			var list, rawAt, raw string
+			var id int
+			if err := r.Scan(&list, &id, &rawAt, &raw); err != nil {
+				return err
+			}
+			at, err := parseTime(rawAt)
+			if err != nil {
+				return err
+			}
+			patch, err := decodePatch(raw)
+			if err != nil {
+				return err
+			}
+			switch list {
+			case listVersion:
+				h.Older = append(h.Older, world.Version{Number: id, At: at, Back: patch})
+			case listUndo:
+				h.Undo = append(h.Undo, world.Step{ID: id, At: at, Back: patch})
+			default:
+				h.Redo = append(h.Redo, world.Step{ID: id, At: at, Back: patch})
+			}
+			return nil
+		})
 	return h, err
 }
 
@@ -268,8 +272,15 @@ func (c *catalogStore) WorldHistory(ctx context.Context, key ident.WorldKey) (wo
 		if err != nil {
 			return read{}, err
 		}
-		history, err := historyQ(ctx, q, key)
+		history, err := historyQ(ctx, q, key, true)
 		return read{contents, history}, wrapRead(failure.RecordWorld, err)
 	})
 	return out.contents, out.history, err
+}
+
+func (c *catalogStore) HasUndo(ctx context.Context, key ident.WorldKey) (bool, error) {
+	return view(ctx, c.db, func(q queryer) (has bool, err error) {
+		err = q.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM world_history WHERE world_key=? AND list=?)", key, listUndo).Scan(&has)
+		return has, wrapRead(failure.RecordWorld, err)
+	})
 }

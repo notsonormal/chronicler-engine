@@ -249,11 +249,21 @@ func testUndoAndRedo(t *testing.T, design storetest.Design) {
 		}
 		last := e.contents(key)
 		e.reopen(b)
+		wantUndo := func(want bool) {
+			t.Helper()
+			has, err := e.env.Store.HasUndo(t.Context(), key)
+			storetest.WantOK(t, "HasUndo", err)
+			if has != want {
+				t.Fatalf("HasUndo = %v, want %v", has, want)
+			}
+		}
+		wantUndo(true)
 		for i := range world.UndoStepsKept {
 			storetest.WantOK(t, "Undo", e.undo(key))
 			e.want("after Undo", e.contents(key), states[len(states)-1-i])
 		}
 		storetest.WantErr(t, "a twenty-first Undo", e.undo(key), errtext.ErrInvalidInput)
+		wantUndo(false)
 		e.reopen(b)
 		for range world.UndoStepsKept {
 			storetest.WantOK(t, "Redo", e.redo(key))
