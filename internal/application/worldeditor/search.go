@@ -76,6 +76,9 @@ func (p *PartPage) written() []string {
 	for _, t := range p.Texts {
 		out = append(out, t.Text)
 	}
+	if e := p.Event; e != nil {
+		out = append(out, e.Text)
+	}
 	if s := p.Scenario; s != nil {
 		out = append(out, s.Description, s.Text, s.Premise)
 	}

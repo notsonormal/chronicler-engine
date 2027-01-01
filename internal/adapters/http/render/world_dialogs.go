@@ -10,18 +10,33 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
+type newPartData struct {
+	Title, Action string
+	WantsRoom     bool
+	Rooms         []views.ChoiceOption
+	// TextLabel names the second field of a part that cannot be without a text.
+	TextLabel string
+}
+
 // NewPart draws the dialog that asks for the name of a new part. rooms are offered to a starting
 // scenario.
 func (r *Renderer) NewPart(key ident.WorldKey, kind world.PartKind, rooms []worldeditor.Option) (string, error) {
-	return r.run("part-new", struct {
-		Title, Action string
-		WantsRoom     bool
-		Rooms         []views.ChoiceOption
-	}{
+	return r.run("part-new", newPartData{
 		Title:     "+ " + worldeditor.PartNoun(kind),
 		Action:    "/worlds/" + url.PathEscape(string(key)) + "/" + partPaths[kind],
 		WantsRoom: kind == world.PartScenario,
 		Rooms:     optionList(rooms, ""),
+	})
+}
+
+// NewTrigger draws the dialog of a new Event or Nudge.
+func (r *Renderer) NewTrigger(key ident.WorldKey, kind world.TriggerKind) (string, error) {
+	path := "/events"
+	if kind == world.TriggerNudge {
+		path = "/nudges"
+	}
+	return r.run("part-new", newPartData{
+		Title: "+ " + kind.String(), Action: "/worlds/" + url.PathEscape(string(key)) + path, TextLabel: kind.String(),
 	})
 }
 

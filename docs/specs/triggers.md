@@ -5,8 +5,8 @@ Endpoints:
 - `GET /fragment/worlds/:key/triggers/:trigger_key/edit`
 - `POST /worlds/:key/triggers`
 - `POST /worlds/:key/triggers/:trigger_key`
-- `POST /worlds/:key/triggers/:trigger_key/delete`
-- `POST /worlds/:key/triggers/:trigger_key/move`
+- `POST /worlds/:key/events/:trigger_key/delete`
+- `POST /worlds/:key/events/:trigger_key/move`
 - `POST /events/trigger`
 - `GET /screen?parts=ready-events`
 
@@ -41,7 +41,7 @@ When the client POST /worlds/{key}/triggers/hall_welcome with a changed name, co
 Then the response is a 200 with an empty body
 And the Trigger keeps its key "hall_welcome" and its position in the World
 And its page shows the updated name, when it fires, and direction
-When the client POST /worlds/{key}/triggers/hall_welcome/delete
+When the client POST /worlds/{key}/events/hall_welcome/delete
 Then the response is a 200 with an empty body
 And the editor of the World no longer lists the Trigger
 ```
@@ -53,10 +53,10 @@ Given a seeded World with two Triggers, "first_trigger" then "second_trigger"
 When the client requests the editor of the World
 Then "first_trigger" renders before "second_trigger"
 And the Move up control on the page of "first_trigger" and the Move down control on the page of "second_trigger" are disabled
-When the client POST /worlds/{key}/triggers/second_trigger/move with direction "up"
+When the client POST /worlds/{key}/events/second_trigger/move with direction "up"
 Then the response is a 200 with an empty body
 And the editor shows "second_trigger" before "first_trigger"
-When the client POST /worlds/{key}/triggers/second_trigger/move with direction "down"
+When the client POST /worlds/{key}/events/second_trigger/move with direction "down"
 Then the response is a 200 with an empty body
 And the editor shows "first_trigger" before "second_trigger"
 ```
@@ -79,9 +79,9 @@ Then each response is a 200 with an empty body
 Given a seeded World with two Triggers, "first_trigger" then "second_trigger"
 When the client sends an edit, delete, or move request for a Trigger key the World lacks, or for a missing World
 Then each response is a 404 and writes nothing
-When the client POST /worlds/{key}/triggers/first_trigger/move with direction "up"
-And the client POST /worlds/{key}/triggers/second_trigger/move with direction "down"
-And the client POST /worlds/{key}/triggers/first_trigger/move with direction "sideways"
+When the client POST /worlds/{key}/events/first_trigger/move with direction "up"
+And the client POST /worlds/{key}/events/second_trigger/move with direction "down"
+And the client POST /worlds/{key}/events/first_trigger/move with direction "sideways"
 Then each response is a 400 and keeps "first_trigger" before "second_trigger"
 ```
 
@@ -120,7 +120,7 @@ Given a Game in a World with two repeating Triggers, "first_match" then "second_
 When the client POST /action
 And the Game is no longer busy
 Then the event Narration uses "first_match"
-When the client POST /worlds/{key}/triggers/second_match/move with direction "up"
+When the client POST /worlds/{key}/events/second_match/move with direction "up"
 Then the response is a 200 with an empty body
 When the client POST /action
 And the Game is no longer busy
@@ -281,14 +281,14 @@ And "arrive_note" stands between "arrive_first" and "arrive_second", and "arrive
 When the client requests the page of each Trigger in the editor
 Then the Move up control is disabled on "arrive_first", "free_first", and "arrive_note"
 And the Move down control is disabled on "arrive_second", "free_second", and "arrive_hint"
-When the client POST /worlds/{key}/triggers/arrive_second/move with direction "up"
+When the client POST /worlds/{key}/events/arrive_second/move with direction "up"
 Then the response is a 200 with an empty body
 And "arrive_second" and "arrive_first" have changed places, past the Nudge between them
 And every other Trigger keeps its place
-When the client POST /worlds/{key}/triggers/arrive_hint/move with direction "up"
+When the client POST /worlds/{key}/events/arrive_hint/move with direction "up"
 Then "arrive_hint" and "arrive_note" have changed places
 And the Events keep theirs
-When the client POST /worlds/{key}/triggers/free_first/move with direction "up"
+When the client POST /worlds/{key}/events/free_first/move with direction "up"
 Then the response is a 400 and the order stays
 ```
 
@@ -302,4 +302,16 @@ Then the story log holds no event Narration
 When the client POST /action
 And the Game is no longer busy
 Then the story log holds an event Narration from that Trigger
+```
+
+#### Scenario 21: The page of an Event or a Nudge saves each condition and says when it comes
+
+```gherkin
+Given a World with an Event without a condition, and an Event with a stored condition that the page cannot make
+When the author saves a Room, a count of Narrations and a condition on a Character, and takes them away again, and saves the name and Repeat of the other Event
+Then the page says after each change when the engine brings the Event, and says that an Event without a condition comes at once
+And the stored condition that the page cannot make is shown and kept
+When the author switches an Event to a Nudge and gives it a count of Narrations between two showings
+Then the page says that only the author sees its name
+And a count that is no number is refused
 ```

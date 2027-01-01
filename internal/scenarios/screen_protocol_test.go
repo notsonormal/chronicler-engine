@@ -135,9 +135,12 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/worlds/{world_key}/objectives/{objective_key}", "/worlds/tower/objectives/missing", nil},
 		{"/worlds/{world_key}/objectives/{objective_key}/delete", "/worlds/tower/objectives/missing/delete", nil},
 		{"/worlds/{world_key}/triggers", "/worlds/tower/triggers", nil},
+		{"/worlds/{world_key}/events", "/worlds/tower/events", nil},
+		{"/worlds/{world_key}/nudges", "/worlds/tower/nudges", nil},
+		{"/worlds/{world_key}/events/{key}", "/worlds/tower/events/missing", nil},
 		{"/worlds/{world_key}/triggers/{trigger_key}", "/worlds/tower/triggers/missing", nil},
-		{"/worlds/{world_key}/triggers/{trigger_key}/delete", "/worlds/tower/triggers/missing/delete", nil},
-		{"/worlds/{world_key}/triggers/{trigger_key}/move", "/worlds/tower/triggers/missing/move", nil},
+		{"/worlds/{world_key}/events/{key}/delete", "/worlds/tower/events/missing/delete", nil},
+		{"/worlds/{world_key}/events/{key}/move", "/worlds/tower/events/missing/move", nil},
 		{"/worlds/{world_key}/characters", "/worlds/tower/characters", nil},
 		{"/worlds/{world_key}/characters/{key}", "/worlds/tower/characters/ann", nil},
 		{"/worlds/{world_key}/characters/{key}/delete", "/worlds/tower/characters/missing/delete", nil},
@@ -636,8 +639,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 112 {
-		t.Fatalf("expected 112 words-table routes, checked %d", checked)
+	if checked != 117 {
+		t.Fatalf("expected 117 words-table routes, checked %d", checked)
 	}
 }
 

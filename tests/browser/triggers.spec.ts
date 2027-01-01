@@ -58,109 +58,49 @@ async function setGameEventsMode(page: Page, activeId: string, eventsMode: "manu
 }
 
 // [docs/specs/browser_triggers.md] SCENARIO: 1
-test("creating, editing, reordering, and deleting a Trigger from the Worlds tab updates the list of parts and the page", needsLayout, async ({
-  page,
-  launch,
-}) => {
+test("making an Event, giving it conditions, moving it and deleting it", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
-
   await openGroup(page, "Events and Nudges");
 
-  await page.locator("#trigger-new-open-redmist_estate").click();
+  await page.locator("#world-event-new-open-redmist_estate").click();
   const dialog = page.locator("#edit-dialog");
-  const form = dialog.locator("form[data-trigger-form]");
-  await expect(form).toBeVisible();
-
-  await form.locator('input[name="name"]').fill("Merchant Warning");
-  await expect(form.locator('input[name="key"]')).toHaveValue("merchant_warning");
-
-  await form.locator('select[name="character_id"]').selectOption("gabriella");
-  await form.locator('select[name="operator"]').selectOption("Eq");
-  await form.locator('input[name="threshold"]').fill("2");
-  await form.locator('select[name="room_id"]').selectOption("front_gates");
-  await form.locator('input[name="repeat"]').check();
-  await form.locator('textarea[name="narration_prompt"]').fill("A merchant warns you at the gates.");
-  await form.locator('button[type="submit"]').click();
+  await dialog.locator('input[name="name"]').fill("Merchant Warning");
+  await dialog.locator('textarea[name="text"]').fill("A merchant warns you at the gates.");
+  await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  const treeLeaf = partLink(page, "trigger", "merchant_warning");
-  await expect(treeLeaf).toContainText("Merchant Warning");
-  await selectPart(page, "trigger", "merchant_warning");
   const sheet = page.locator(".frame-sheet");
-  await page.locator("#trigger-edit-open-redmist_estate-merchant_warning").click();
-  await expect(form).toBeVisible();
-  await expect(form.locator('input[name="key"]')).toHaveJSProperty("readOnly", true);
+  await expect(sheet.locator("h2")).toHaveText("Merchant Warning");
+  await expect(sheet).toContainText("It comes at once");
+  const link = page.locator('[id^="world-part-trigger-"]', { hasText: "Merchant Warning" });
+  await expect(link).toHaveCount(1);
 
-  await form.locator('select[name="operator"]').selectOption("Lt");
-  await form.locator('input[name="threshold"]').fill("0");
-  await form.locator('button[type="submit"]').click();
+  await sheet.locator("summary", { hasText: "Place condition" }).click();
+  const place = sheet.getByLabel("Place", { exact: true });
+  await expect(place).toBeVisible();
+  await expect(sheet).toContainText("It comes at once");
+  await place.selectOption("front_gates");
+  await expect(sheet).toContainText("In Front Gates.");
 
-  await expect(dialog).toBeVisible();
-  const errorSlot = form.locator('[data-error-slot="trigger-form"]');
-  await expect(errorSlot).toBeVisible();
-  await expect(errorSlot).toContainText("fewer than 0 times");
-  await expect(form.locator('select[name="operator"]')).toHaveValue("Lt");
-  await expect(form.locator('input[name="threshold"]')).toHaveValue("0");
+  await sheet.locator("summary", { hasText: "Meeting condition" }).click();
+  await sheet.getByLabel("The player has met").selectOption("gabriella");
+  await expect(sheet).toContainText("when the player has met Gabriella before.");
 
-  await form.locator('select[name="operator"]').selectOption("Gte");
-  await form.locator('input[name="threshold"]').fill("1");
-  await form.locator('button[type="submit"]').click();
-  await expect(dialog).toBeHidden();
-  await expect(sheet).toContainText("at least 1 time");
-
-  await page.locator("#trigger-up-redmist_estate-merchant_warning").click();
-  await expect(page.locator('[id^="world-part-trigger-"]').first()).toHaveAttribute(
-    "id",
-    "world-part-trigger-merchant_warning",
-  );
-  await expect(page.locator("#trigger-up-redmist_estate-merchant_warning")).toBeDisabled();
+  const before = await page.locator('[id^="world-part-trigger-"]').allInnerTexts();
+  await sheet.getByRole("button", { name: "Move up" }).click();
+  await expect.poll(() => page.locator('[id^="world-part-trigger-"]').allInnerTexts()).not.toEqual(before);
 
   await acceptDialogs(page, { once: true });
-  await page.locator("#trigger-delete-redmist_estate-merchant_warning").click();
+  await sheet.getByRole("button", { name: "Delete" }).click();
   await waitForScreen(page);
-
-  await expect(treeLeaf).toHaveCount(0);
+  await expect(link).toHaveCount(0);
   await expect(page.locator("#world-settings-redmist_estate")).toBeVisible();
 });
 
 // [docs/specs/browser_triggers.md] SCENARIO: 2
-test("typing a Trigger name auto-fills the key until the author edits it", needsLayout, async ({ page, launch }) => {
-  const engine = await launch();
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-  await openWorldEditor(page, "redmist_estate");
-
-  await openGroup(page, "Events and Nudges");
-  await page.locator("#trigger-new-open-redmist_estate").click();
-
-  const dialog = page.locator("#edit-dialog");
-  const nameInput = dialog.locator('input[name="name"]');
-  const keyInput = dialog.locator('input[name="key"]');
-  await expect(nameInput).toBeVisible();
-
-  await nameInput.fill("Café Éclair!");
-  await expect(keyInput).toHaveValue("cafe_eclair");
-
-  await nameInput.fill("12345");
-  await expect(keyInput).toHaveValue("");
-  await nameInput.fill("99 Gatekeepers");
-  await expect(keyInput).toHaveValue("gatekeepers");
-
-  await nameInput.fill(`${"a".repeat(63)} bbbb`);
-  await expect(keyInput).toHaveValue("a".repeat(63));
-
-  await nameInput.fill(`${"a".repeat(65)} c`);
-  await expect(keyInput).toHaveValue("a".repeat(64));
-
-  await keyInput.fill("custom_trigger_key");
-  await nameInput.fill("Changed Trigger Name");
-  await expect(keyInput).toHaveValue("custom_trigger_key");
-});
-
-// [docs/specs/browser_triggers.md] SCENARIO: 3
 test("manual ready-event buttons appear near input, disable while busy, fire back-to-back, follow room changes, and hide on Normal", needsLayout, async ({
   page,
   launch,
@@ -266,7 +206,7 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   await expect(page.locator("#ready-events .ready-event-btn")).toHaveCount(0);
 });
 
-// [docs/specs/browser_triggers.md] SCENARIO: 4
+// [docs/specs/browser_triggers.md] SCENARIO: 3
 test("stale ready-event button press shows a refusal notice and updates the buttons", async ({ page, launch }) => {
   const engine = await launch(
     {

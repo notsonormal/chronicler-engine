@@ -180,12 +180,15 @@ var postRequests = map[string]struct {
 	"/worlds/{world_key}/objectives/{objective_key}/delete": {send: post("/worlds/spare/objectives/lake/delete", nil)},
 	"/worlds/{world_key}/triggers":                          {send: post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again."))},
 	"/worlds/{world_key}/triggers/{trigger_key}":            {send: post("/worlds/spare/triggers/omen", triggerFormValues("omen", "Omen", "cara", string(world.OperatorGte), "3", "", false, "Again."))},
-	"/worlds/{world_key}/triggers/{trigger_key}/delete":     {send: post("/worlds/spare/triggers/omen/delete", nil)},
-	"/worlds/{world_key}/triggers/{trigger_key}/move": {func(a fullApp) {
+	"/worlds/{world_key}/events":                            {send: post("/worlds/spare/events", url.Values{"name": {"Bell"}, "text": {"It tolls."}})},
+	"/worlds/{world_key}/nudges":                            {send: post("/worlds/spare/nudges", url.Values{"name": {"Hum"}, "text": {"She hums."}})},
+	"/worlds/{world_key}/events/{key}":                      {send: post("/worlds/spare/events/omen", url.Values{"name": {"Sign"}})},
+	"/worlds/{world_key}/events/{key}/delete":               {send: post("/worlds/spare/events/omen/delete", nil)},
+	"/worlds/{world_key}/events/{key}/move": {func(a fullApp) {
 		if rec := a.Post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again.")); rec.Code != 200 {
 			a.T.Fatal(rec.Body)
 		}
-	}, post("/worlds/spare/triggers/omen/move", url.Values{"direction": {"down"}})},
+	}, post("/worlds/spare/events/omen/move", url.Values{"direction": {"down"}})},
 	"/worlds/{world_key}/scenarios":                 {send: post("/worlds/spare/scenarios", url.Values{"name": {"Night"}, "room": {"start"}})},
 	"/worlds/{world_key}/scenarios/{key}":           {send: post("/worlds/spare/scenarios/intro", url.Values{"name": {"Renamed"}})},
 	"/worlds/{world_key}/scenarios/{key}/delete":    {send: post("/worlds/spare/scenarios/intro/delete", nil)},
@@ -198,7 +201,7 @@ var postRequests = map[string]struct {
 	"/worlds/{world_key}/characters/{key}":          {send: post("/worlds/spare/characters/cara", url.Values{"name": {"Renamed"}})},
 	"/worlds/{world_key}/characters/{key}/images":   {send: postCard("/worlds/spare/characters/cara/images", map[string]string{"profile_image": ""})},
 	"/worlds/{world_key}/characters/{key}/delete": {func(a fullApp) {
-		if rec := a.Post("/worlds/spare/triggers/omen/delete", nil); rec.Code != 200 {
+		if rec := a.Post("/worlds/spare/events/omen/delete", nil); rec.Code != 200 {
 			a.T.Fatal(rec.Body)
 		}
 	}, post("/worlds/spare/characters/cara/delete", nil)},

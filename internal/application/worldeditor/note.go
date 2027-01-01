@@ -90,7 +90,7 @@ func PartNoun(kind world.PartKind) string {
 	case world.PartObjective:
 		return "Objective"
 	case world.PartTrigger:
-		return "Trigger"
+		return "Event or Nudge"
 	case world.PartRegion:
 		return "Region"
 	case world.PartRoom:

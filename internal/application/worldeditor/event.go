@@ -1,0 +1,196 @@
+package worldeditor
+
+import (
+	"slices"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// This file holds the page of an Event or a Nudge.
+
+// EventFields are the fields of an Event or a Nudge, and what the engine does with them.
+type EventFields struct {
+	Kind       world.TriggerKind
+	Name, Text string
+	// LoreOnly marks a Trigger that has neither name nor text: it only brings in lore.
+	LoreOnly bool
+
+	Objective  string
+	Objectives []Option
+	// After is the count of Narrations before which it does not come, and 0 for no count.
+	After int
+	// CountedFrom names where that count starts.
+	CountedFrom string
+
+	Place  string
+	Places []PlaceGroup
+
+	// Meets is MeetsBefore or MeetsNotYet for a condition that the page can make.
+	Meets, Character string
+	Characters       []Option
+	// OtherMeeting words a stored condition on a Character that the page cannot make.
+	OtherMeeting string
+
+	// Timing says in sentences when it comes.
+	Timing []string
+
+	Repeat bool
+	Every  int
+
+	Lore, OtherLore     []Option
+	Loaded, OtherLoaded []Option
+
+	// Ends says that it ends its Objective, and CanEnd that it could. EndsName names that Objective.
+	Ends, CanEnd bool
+	EndsName     string
+
+	// Together are the names of the Events of its Objective, in the order of the World, when one of
+	// them can be due after the same Narration as this one.
+	Together []string
+}
+
+// PlaceGroup is a Region and its Rooms, as the places of a condition.
+type PlaceGroup struct {
+	Region Option
+	Rooms  []Option
+}
+
+// The choices of a meeting condition that the page can make.
+const (
+	MeetsBefore = "met"
+	MeetsNotYet = "not_met"
+)
+
+func eventFields(c world.Contents, t world.Trigger) *EventFields {
+	w := c.World
+	characters := c.CharacterList()
+	f := &EventFields{
+		Kind: t.Kind(), Name: t.DisplayName(), Text: t.Text(), LoreOnly: t.Nudge == "" && t.Narration == nil,
+		Objective: string(t.Objective), Place: t.Place(), Character: string(t.CharacterID), Repeat: t.Repeat,
+		Characters: characterOptions(c),
+	}
+	if t.Nudge != "" {
+		f.Name = t.Name
+	}
+	if t.After != nil {
+		f.After = *t.After
+	}
+	if t.Every != nil {
+		f.Every = *t.Every
+	}
+	f.Objectives = objectiveOptions(w)
+	f.Objectives = withMissing(f.Objectives, f.Objective)
+	f.Characters = withMissing(f.Characters, f.Character)
+	f.CountedFrom = "the Game"
+	for _, o := range w.Objectives {
+		switch {
+		case o.DoneBy == t.Key:
+			f.Ends, f.EndsName = true, o.DisplayName()
+		case o.Key == t.Objective && !f.Ends:
+			f.EndsName = o.DisplayName()
+		}
+	}
+	if f.EndsName != "" {
+		f.CountedFrom = "“" + f.EndsName + "”"
+	}
+	f.CanEnd = f.Kind == world.TriggerEvent && f.EndsName != ""
+
+	for _, region := range w.Map.Regions {
+		group := PlaceGroup{Region: Option{string(region.ID), "Anywhere in " + region.Name}}
+		for _, room := range region.Rooms {
+			group.Rooms = append(group.Rooms, Option{string(room.ID), room.Name})
+		}
+		f.Places = append(f.Places, group)
+	}
+	if f.Place != "" && w.PlaceName(f.Place) == "" {
+		f.Places = append(f.Places, PlaceGroup{Rooms: []Option{{f.Place, f.Place + " (not on this World’s map)"}}})
+	}
+	if r := t.Requirement; r != nil {
+		switch {
+		case r.Operator == world.OperatorGte && r.Threshold == 1:
+			f.Meets = MeetsBefore
+		case r.Operator == world.OperatorEq && r.Threshold == 0:
+			f.Meets = MeetsNotYet
+		default:
+			f.OtherMeeting = "the player " + MeetingText(characterName(characters, t.CharacterID), *r)
+		}
+	}
+
+	f.Timing = timing(w, characters, t, f.CountedFrom)
+
+	var lore []Option
+	for _, e := range w.Lorebook.Entries {
+		lore = append(lore, Option{string(e.Key), e.DisplayName()})
+	}
+	f.Lore, f.OtherLore = split(t.Loads.Lore, lore)
+	f.Loaded, f.OtherLoaded = split(t.Loads.Characters, characterOptions(c))
+	f.Together = together(w, t)
+	return f
+}
+
+// timing says in sentences when the engine brings the Event or the Nudge.
+func timing(w world.World, characters []world.Character, t world.Trigger, from string) []string {
+	every := t.Every != nil && *t.Every > 0
+	after := t.After != nil && *t.After > 0
+	var first string
+	switch {
+	case after || t.Place() != "":
+		first = TriggerWhen(w, characters, t) + "."
+	case t.Requirement == nil:
+		first = "It comes at once: with the first Narration of " + from + "."
+		if every {
+			first = "It comes at once, with the first Narration of " + from + ", and then every " +
+				count(*t.Every, "Narration", "Narrations") + "."
+		}
+	case t.Requirement.Operator == world.OperatorEq && t.Requirement.Threshold == 0:
+		first = "It comes at once, unless the player has already met " + characterName(characters, t.CharacterID) + "."
+	default:
+		first = TriggerWhen(w, characters, t) + "."
+	}
+	out := []string{first}
+	switch {
+	case t.Nudge != "" && !every:
+		out = append(out, "It is given once.")
+	case t.Nudge != "" && (t.Place() != "" || t.Requirement != nil):
+		out = append(out, "It is given again only while the other conditions are met.")
+	case t.Nudge == "" && t.Repeat:
+		out = append(out, "It comes again with every Narration while its conditions are met.")
+	case t.Nudge == "":
+		out = append(out, "It happens once.")
+	}
+	return out
+}
+
+func together(w world.World, t world.Trigger) []string {
+	var names []string
+	competing := false
+	for _, other := range w.Triggers {
+		if other.Objective != t.Objective || other.Kind() != world.TriggerEvent {
+			continue
+		}
+		names = append(names, other.DisplayName())
+		competing = competing || other.Key != t.Key && rules.CanComeTogether(w.Map, t, other)
+	}
+	if !competing {
+		return nil
+	}
+	return names
+}
+
+func objectiveOptions(w world.World) []Option {
+	var out []Option
+	for _, key := range inStoryOrder(w.Objectives) {
+		o, _ := w.Objective(key)
+		out = append(out, Option{string(key), o.DisplayName()})
+	}
+	return out
+}
+
+// withMissing adds a stored key that names nothing, so that the field does not show another one.
+func withMissing(options []Option, key string) []Option {
+	if key == "" || slices.ContainsFunc(options, func(o Option) bool { return o.Key == key }) {
+		return options
+	}
+	return append(options, Option{key, key + " (not in this World)"})
+}

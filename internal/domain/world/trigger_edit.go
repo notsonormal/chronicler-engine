@@ -372,9 +372,9 @@ func (w *World) MoveTrigger(key ident.TriggerKey, dir MoveDirection) error {
 	case at < 0:
 		return triggerMissing(key)
 	case !ok && dir == MoveUp:
-		return errtext.New("Trigger is already first.")
+		return errtext.New("It is already first.")
 	case !ok:
-		return errtext.New("Trigger is already last.")
+		return errtext.New("It is already last.")
 	}
 	w.Triggers[at], w.Triggers[other] = w.Triggers[other], w.Triggers[at]
 	return nil

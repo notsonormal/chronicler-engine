@@ -153,7 +153,7 @@ func TestTheFormOfAnObjectiveShowsItsFields(t *testing.T) {
 		`name="remove_need" value="mall"`, `<option value="storm">The storm</option>`,
 		`name="remove_material" value="old_song"`,
 		`<option value="the_song">With the Event “The song”</option>`,
-		"Event · In Inner Keep", "It happens.", "Nudge · After 3 Narrations, then every 3 Narrations", "<p>Aria hums.</p>",
+		"Event · In Inner Keep", "It happens.", "Nudge · After 3 Narrations of the Objective, then every 3 Narrations", "<p>Aria hums.</p>",
 		"A model reads the story after each Narration and judges this.")
 	for _, wrong := range []string{`<option value="aria_hums">`, `<option value="dinner">`, `<option value="park">`} {
 		if strings.Contains(pane, wrong) {

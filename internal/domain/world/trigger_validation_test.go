@@ -76,23 +76,23 @@ func TestNudgeTriggerValidationAcceptsAndRefusesFields(t *testing.T) {
 	}
 	both := base
 	both.Narration = &world.TriggerNarration{Name: "Conflict", Direction: "Event text."}
-	if err := world.ValidateTriggerFields(both); err == nil || err.Error() != "Trigger cannot have both a narration and a nudge." {
+	if err := world.ValidateTriggerFields(both); err == nil || err.Error() != "It cannot be both an Event and a Nudge." {
 		t.Fatalf("both error = %v", err)
 	}
 	blank := base
 	blank.Nudge = "   "
-	if err := world.ValidateTriggerFields(blank); err == nil || err.Error() != "Trigger nudge cannot be empty." {
+	if err := world.ValidateTriggerFields(blank); err == nil || err.Error() != "Nudge text cannot be empty." {
 		t.Fatalf("blank error = %v", err)
 	}
 	zero := 0
 	zeroEvery := base
 	zeroEvery.Every = &zero
-	if err := world.ValidateTriggerFields(zeroEvery); err == nil || err.Error() != "Trigger 'every' must be at least 1." {
+	if err := world.ValidateTriggerFields(zeroEvery); err == nil || err.Error() != "The count of Narrations between two showings must be at least 1." {
 		t.Fatalf("zero every error = %v", err)
 	}
 	withoutNudge := base
 	withoutNudge.Nudge = ""
-	if err := world.ValidateTriggerFields(withoutNudge); err == nil || err.Error() != "Trigger 'every' needs a nudge." {
+	if err := world.ValidateTriggerFields(withoutNudge); err == nil || err.Error() != "Only a Nudge comes every few Narrations." {
 		t.Fatalf("every without nudge error = %v", err)
 	}
 }

@@ -106,8 +106,11 @@ var (
 	importWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not imported"}
 	createTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not created"}
 	saveTriggerWords       = httpkit.Words{Noun: "Trigger", Predicate: "was not saved"}
-	deleteTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not deleted"}
-	moveTriggerWords       = httpkit.Words{Noun: "Trigger", Predicate: "was not moved"}
+	createEventWords       = httpkit.Words{Noun: "Event", Predicate: "was not created"}
+	createNudgeWords       = httpkit.Words{Noun: "Nudge", Predicate: "was not created"}
+	saveEventWords         = httpkit.Words{Noun: "Event or Nudge", Predicate: "was not saved"}
+	deleteEventWords       = httpkit.Words{Noun: "Event or Nudge", Predicate: "was not deleted"}
+	moveEventWords         = httpkit.Words{Noun: "Event or Nudge", Predicate: "was not moved"}
 	createObjectiveWords   = httpkit.Words{Noun: "Objective", Predicate: "was not added"}
 	saveObjectiveWords     = httpkit.Words{Noun: "Objective", Predicate: "was not saved"}
 	deleteObjectiveWords   = httpkit.Words{Noun: "Objective", Predicate: "was not deleted"}
@@ -216,8 +219,13 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/worlds/{world_key}/triggers", "creates a Trigger in a World independent of the active Game", s.createTrigger, createTriggerWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/triggers/{trigger_key}/edit", "opens the Edit Trigger dialog independent of the active Game", s.editTriggerForm, formWords),
 		globalFunc("POST", "/worlds/{world_key}/triggers/{trigger_key}", "updates a Trigger in a World independent of the active Game", s.updateTrigger, saveTriggerWords),
-		globalFunc("POST", "/worlds/{world_key}/triggers/{trigger_key}/delete", "deletes a Trigger from a World independent of the active Game", s.deleteTrigger, deleteTriggerWords),
-		globalFunc("POST", "/worlds/{world_key}/triggers/{trigger_key}/move", "moves a Trigger up or down in its World's ordered list", s.moveTrigger, moveTriggerWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/events/new", "opens the + Event dialog independent of the active Game", s.newTriggerDialog(world.TriggerEvent), formWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/nudges/new", "opens the + Nudge dialog independent of the active Game", s.newTriggerDialog(world.TriggerNudge), formWords),
+		globalFunc("POST", "/worlds/{world_key}/events", "adds an Event to a World independent of the active Game", s.addPart(world.PartTrigger, createEventWords, s.addEvent), createEventWords),
+		globalFunc("POST", "/worlds/{world_key}/nudges", "adds a Nudge to a World independent of the active Game", s.addPart(world.PartTrigger, createNudgeWords, s.addNudge), createNudgeWords),
+		globalFunc("POST", "/worlds/{world_key}/events/{key}", "saves the posted fields of an Event or a Nudge independent of the active Game", s.editPart(saveEventWords, s.saveTrigger), saveEventWords),
+		globalFunc("POST", "/worlds/{world_key}/events/{key}/delete", "deletes an Event or a Nudge independent of the active Game", s.deletePart(deleteEventWords, triggerName, s.removeTrigger), deleteEventWords),
+		globalFunc("POST", "/worlds/{world_key}/events/{key}/move", "moves an Event or a Nudge up or down in the order of the World", s.moveTrigger, moveEventWords),
 		globalFunc("POST", "/worlds/{world_key}/undo", "takes back the last edit of a World independent of the active Game", s.undoWorld, undoWorldWords),
 		globalFunc("POST", "/worlds/{world_key}/redo", "makes the last undone edit of a World again independent of the active Game", s.redoWorld, redoWorldWords),
 		globalFunc("POST", "/worlds/{world_key}/settings", "saves the posted fields of the World settings independent of the active Game", s.saveWorldSettings, saveWorldWords),

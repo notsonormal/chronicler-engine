@@ -2,20 +2,20 @@ package worldeditor
 
 import (
 	"slices"
-	"strconv"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 // PartPage is the page of one part. A starting scenario, a Character, a World Persona and a Lore
-// entry have their fields. Any other part shows what is written of it, and the dialog that edits it.
+// entry, an Event and a Nudge have their fields. Any other part shows what is written of it, and the dialog that edits it.
 type PartPage struct {
 	Ref  world.PartRef
 	Noun string
 	Name string
 
 	Scenario *ScenarioFields
+	Event    *EventFields
 	Card     *CardFields
 	Lore     *LoreFields
 	// DeleteQuestion asks before the delete of a part with fields, and names what else changes. A
@@ -73,23 +73,19 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		}
 		t := w.Triggers[i]
 		page.Name, page.Noun = t.DisplayName(), t.Kind().String()
-		repeat := "once"
-		if t.Repeat || t.Every != nil && *t.Every > 0 {
-			repeat = "more than once"
-		}
-		page.Facts = []string{
-			TriggerWhen(w, c.CharacterList(), t) + ", " + repeat + ".",
-			"The first matching Trigger in the World’s order fires. This is " + strconv.Itoa(i+1) + " of " + strconv.Itoa(len(w.Triggers)) + ".",
-			"Key: " + string(t.Key),
-		}
+		page.Event = eventFields(c, t)
 		page.Flags = TriggerFlags(w, c.CharacterList(), t)
-		if t.Kind() == world.TriggerNudge {
-			text("Note to the narrator", t.Text())
-		} else {
-			text("Direction", t.Text())
-		}
+		page.Facts = []string{"Key: " + string(t.Key)}
 		_, _, page.CanMoveUp = w.TriggerNeighbour(t.Key, world.MoveUp)
 		_, _, page.CanMoveDown = w.TriggerNeighbour(t.Key, world.MoveDown)
+		// A refused delete says why itself, so the question then names nothing else.
+		after := w.Clone()
+		changes, err := after.DeleteTrigger(t.Key)
+		if err != nil {
+			changes = world.AlsoChanged{}
+		}
+		page.DeleteQuestion = DeleteQuestion(w, page.Noun, page.Name, changes) +
+			" Games keep the story that it already told."
 	case world.PartRegion:
 		i := slices.IndexFunc(w.Map.Regions, func(r world.Region) bool { return string(r.ID) == part.Key })
 		if i < 0 {

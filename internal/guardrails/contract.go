@@ -195,9 +195,12 @@ func DefaultFormContracts() []FormContract {
 			}}},
 		},
 		{
-			File:     tmpl + "world_editor.html",
-			Marker:   `data-new-part`,
-			Handlers: []HandlerContract{{Func: "addScenario"}},
+			File:   tmpl + "world_editor.html",
+			Marker: `data-new-part`,
+			Handlers: []HandlerContract{
+				{Func: "addScenario", IgnoredFormFields: []string{"text"}},
+				{Func: "addTrigger", IgnoredFormFields: []string{"room"}},
+			},
 		},
 		{
 			File:     tmpl + "world_editor.html",

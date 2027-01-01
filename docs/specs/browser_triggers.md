@@ -4,41 +4,23 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 1: Creating, editing, reordering, and deleting a Trigger in the editor of a World updates the list of parts and the page
+#### Scenario 1: Making an Event, giving it conditions, moving it and deleting it
 
 ```gherkin
 Given the editor of the test World is open and the client opens its Events and Nudges
-When the client activates New Trigger and types the name "Merchant Warning"
-Then the key field fills with "merchant_warning"
-When the client selects a Character, condition, Room, repeat state, and direction, and submits
-Then the edit dialog closes and "Merchant Warning" appears in the list of parts
-When the client opens Edit for "Merchant Warning"
-Then the key field is read-only
-When the client sets the condition to "fewer than" 0 times and submits
-Then the edit dialog stays open with an inline error and keeps the typed inputs
-When the client changes the condition to "at least" 1 times and submits
-Then the edit dialog closes and its page shows the updated condition
-When the client activates Move up on "Merchant Warning" on its page
-Then "Merchant Warning" moves before the previous Trigger and its Move up control becomes disabled at position 1
+When the client activates + Event, types the name "Merchant Warning" and its text, and adds it
+Then the page of the Event shows, says that it comes at once, and the list of parts holds it
+When the client opens "Place condition" and chooses nothing
+Then nothing is saved
+When the client chooses a Room and then adds a meeting condition for a Character
+Then the page says in one sentence when the Event comes
+When the client activates Move up on its page
+Then "Merchant Warning" moves before the Event above it
 When the client activates Delete on its page and confirms
 Then "Merchant Warning" leaves the list of parts and the World settings show
 ```
 
-#### Scenario 2: Typing a Trigger name auto-fills the key until the author edits it
-
-```gherkin
-Given the New Trigger dialog is open
-When the author types a name with accents
-Then the key field strips accents and fills a lowercase underscore slug
-When the author types a name starting with digits
-Then the key field strips leading non-letters and stays empty when no letter follows
-When the author types a name longer than 64 characters
-Then the key field caps the slug at 64 characters without a trailing underscore
-When the author edits the key field manually and then changes the name
-Then the key field keeps the edited key
-```
-
-#### Scenario 3: Manual ready-event buttons appear near the input, disable while busy, fire back-to-back, follow room changes, and hide when switching to Normal
+#### Scenario 2: Manual ready-event buttons appear near the input, disable while busy, fire back-to-back, follow room changes, and hide when switching to Normal
 
 ```gherkin
 Given a Game in a World with two ready Events in the starting Room and an Event in another Room
@@ -60,7 +42,7 @@ When the player moves back to the other Room and switches Events to "normal" in 
 Then the ready-event buttons disappear from the Game tab immediately
 ```
 
-#### Scenario 4: A stale ready-event button press shows a refusal notice and updates the buttons
+#### Scenario 3: A stale ready-event button press shows a refusal notice and updates the buttons
 
 ```gherkin
 Given a Game with Events set to "manual" showing a ready-event button in the Game tab

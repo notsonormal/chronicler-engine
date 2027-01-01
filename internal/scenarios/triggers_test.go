@@ -203,7 +203,8 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 
 	itemScreen := a.Get(editURI("keep", "trigger/hall_welcome"))
 	itemBody := itemScreen.Body.String()
-	for _, want := range []string{"Hall Welcome", "Great Hall", "Bram", "at least 1 time", "more than once", "Bram greets you.", "Key: hall_welcome"} {
+	for _, want := range []string{"Hall Welcome", "Great Hall", `<option value="bram" selected>Bram</option>`, `<option value="met" selected>has met before</option>`,
+		`name="repeat" value="true" checked`, "Bram greets you.", "Key: hall_welcome"} {
 		if !strings.Contains(itemBody, want) {
 			t.Errorf("trigger preview missing %q: %s", want, itemBody)
 		}
@@ -226,13 +227,13 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 	}
 
 	updatedScreen := a.Get(editURI("keep", "trigger/hall_welcome")).Body.String()
-	for _, want := range []string{"In Keep Gate, when the player has met Aria 2 times, once.", "Aria nods from the gate.", "Key: hall_welcome"} {
+	for _, want := range []string{"the player has met Aria 2 times", "It happens once.", `<option value="gate" selected>Keep Gate</option>`, "Aria nods from the gate.", "Key: hall_welcome"} {
 		if !strings.Contains(updatedScreen, want) {
 			t.Errorf("updated trigger preview missing %q: %s", want, updatedScreen)
 		}
 	}
 
-	delRec := a.Post("/worlds/keep/triggers/hall_welcome/delete", nil)
+	delRec := a.Post("/worlds/keep/events/hall_welcome/delete", nil)
 	if delRec.Code != http.StatusOK || !strings.Contains(delRec.Body.String(), "Updated Welcome” is deleted.") {
 		t.Fatalf("POST delete trigger = %d %q, want 200 with the note", delRec.Code, delRec.Body)
 	}
@@ -268,7 +269,7 @@ func TestMoveTriggerReordersWorldListAndUpdatesPreview(t *testing.T) {
 	assertMoveOff(t, a, "first_trigger", "up")
 	assertMoveOff(t, a, "second_trigger", "down")
 
-	upRec := a.Post("/worlds/keep/triggers/second_trigger/move", url.Values{"direction": {"up"}})
+	upRec := a.Post("/worlds/keep/events/second_trigger/move", url.Values{"direction": {"up"}})
 	if upRec.Code != http.StatusOK || upRec.Body.Len() != 0 {
 		t.Fatalf("move up = %d %q", upRec.Code, upRec.Body)
 	}
@@ -277,7 +278,7 @@ func TestMoveTriggerReordersWorldListAndUpdatesPreview(t *testing.T) {
 		t.Fatalf("expected second_trigger before first_trigger after move up: %s", afterUp)
 	}
 
-	downRec := a.Post("/worlds/keep/triggers/second_trigger/move", url.Values{"direction": {"down"}})
+	downRec := a.Post("/worlds/keep/events/second_trigger/move", url.Values{"direction": {"down"}})
 	if downRec.Code != http.StatusOK || downRec.Body.Len() != 0 {
 		t.Fatalf("move down = %d %q", downRec.Code, downRec.Body)
 	}
@@ -323,7 +324,7 @@ func TestTriggerValidationRefusesBadKeysFieldsOperatorsThresholdsAndFewerThanZer
 		want  string
 	}{
 		{"blank name", triggerFormValues("new_k", "   ", "aria", "Eq", "1", "", false, "Dir"), "name cannot be empty"},
-		{"blank direction", triggerFormValues("new_k", "Name", "aria", "Eq", "1", "", false, "   "), "direction cannot be empty"},
+		{"blank direction", triggerFormValues("new_k", "Name", "aria", "Eq", "1", "", false, "   "), "Event text cannot be empty"},
 		{"empty character", triggerFormValues("new_k", "Name", "", "Eq", "1", "", false, "Dir"), "Character cannot be empty"},
 		{"empty character fewer than 0", triggerFormValues("new_k", "Name", "", "Lt", "0", "", false, "Dir"), "Character cannot be empty"},
 		{"missing operator", triggerFormValues("new_k", "Name", "aria", "", "1", "", false, "Dir"), "operator is required"},
@@ -384,11 +385,11 @@ func TestMissingTriggerAnswers404AndInvalidMoveAnswers400(t *testing.T) {
 		form url.Values
 	}{
 		{"/worlds/keep/triggers/missing_trigger", validEdit},
-		{"/worlds/keep/triggers/missing_trigger/delete", nil},
-		{"/worlds/keep/triggers/missing_trigger/move", url.Values{"direction": {"up"}}},
+		{"/worlds/keep/events/missing_trigger/delete", nil},
+		{"/worlds/keep/events/missing_trigger/move", url.Values{"direction": {"up"}}},
 		{"/worlds/missing_world/triggers/first_trigger", validEdit},
-		{"/worlds/missing_world/triggers/first_trigger/delete", nil},
-		{"/worlds/missing_world/triggers/first_trigger/move", url.Values{"direction": {"up"}}},
+		{"/worlds/missing_world/events/first_trigger/delete", nil},
+		{"/worlds/missing_world/events/first_trigger/move", url.Values{"direction": {"up"}}},
 	} {
 		rec := a.Post(tc.uri, tc.form)
 		if rec.Code != http.StatusNotFound {
@@ -400,9 +401,9 @@ func TestMissingTriggerAnswers404AndInvalidMoveAnswers400(t *testing.T) {
 		uri string
 		dir string
 	}{
-		{"/worlds/keep/triggers/first_trigger/move", "up"},
-		{"/worlds/keep/triggers/second_trigger/move", "down"},
-		{"/worlds/keep/triggers/first_trigger/move", "sideways"},
+		{"/worlds/keep/events/first_trigger/move", "up"},
+		{"/worlds/keep/events/second_trigger/move", "down"},
+		{"/worlds/keep/events/first_trigger/move", "sideways"},
 	} {
 		rec := a.Post(tc.uri, url.Values{"direction": {tc.dir}})
 		if rec.Code != http.StatusBadRequest {
@@ -570,7 +571,7 @@ func TestMovingTriggerChangesWhichMatchingTriggerFiresInRunningGame(t *testing.T
 		t.Fatalf("first action event headers = %v, want [First Match]", headers)
 	}
 
-	moveRec := a.Post("/worlds/keep/triggers/second_match/move", url.Values{"direction": {"up"}})
+	moveRec := a.Post("/worlds/keep/events/second_match/move", url.Values{"direction": {"up"}})
 	if moveRec.Code != http.StatusOK || moveRec.Body.Len() != 0 {
 		t.Fatalf("POST move trigger = %d %q", moveRec.Code, moveRec.Body)
 	}
@@ -654,7 +655,7 @@ func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
 		assertMoveOff(t, a, key, disabled)
 	}
 
-	rec := a.Post("/worlds/keep/triggers/arrive_second/move", url.Values{"direction": {"up"}})
+	rec := a.Post("/worlds/keep/events/arrive_second/move", url.Values{"direction": {"up"}})
 	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Fatalf("move = %d %q, want empty 200", rec.Code, rec.Body)
 	}
@@ -662,7 +663,7 @@ func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
 	if got := order(); !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
-	rec = a.Post("/worlds/keep/triggers/arrive_hint/move", url.Values{"direction": {"up"}})
+	rec = a.Post("/worlds/keep/events/arrive_hint/move", url.Values{"direction": {"up"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("move of a Nudge = %d %q", rec.Code, rec.Body)
 	}
@@ -670,7 +671,7 @@ func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
 	if got := order(); !slices.Equal(got, want) {
 		t.Fatalf("order after the Nudge moved = %v, want %v", got, want)
 	}
-	rec = a.Post("/worlds/keep/triggers/free_first/move", url.Values{"direction": {"up"}})
+	rec = a.Post("/worlds/keep/events/free_first/move", url.Values{"direction": {"up"}})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("move past the end = %d %q, want 400", rec.Code, rec.Body)
 	}
@@ -706,7 +707,7 @@ func TestAfterCountWithoutAnObjectiveCountsTheNarrationsOfTheGame(t *testing.T) 
 func assertMoveOff(t *testing.T, a *harness.App, key, direction string) {
 	t.Helper()
 	page := a.Get(editURI("keep", "trigger/"+key)).Body.String()
-	_, button, found := strings.Cut(page, `id="trigger-`+direction+`-keep-`+key+`"`)
+	_, button, found := strings.Cut(page, `id="event-`+direction+`-keep-`+key+`"`)
 	button, _, _ = strings.Cut(button, "</button>")
 	if !found || !strings.Contains(button, " disabled>") {
 		t.Errorf("Move %s on %s is not disabled: %s", direction, key, button)

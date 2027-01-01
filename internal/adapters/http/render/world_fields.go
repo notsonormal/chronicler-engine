@@ -29,6 +29,17 @@ type block struct {
 	// Check is a setting that is on or off.
 	Check   *checkBlock
 	Heading string
+	// Sentences are what the engine does with the fields above them.
+	Sentences []string
+	// Draft is a condition that has no value yet. It saves when a value is chosen.
+	Draft *draftBlock
+}
+
+// draftBlock offers a condition that the part does not have. Open says that its field is shown,
+// with nothing chosen.
+type draftBlock struct {
+	ID, Label string
+	Choice    *choiceBlock
 }
 
 // blockForm is the form of a block: its id, where it saves and where a refusal shows.
@@ -43,12 +54,23 @@ type fieldBlock struct {
 	blockForm
 	Name, Input, Label, Hint, Value string
 	Rows                            int
+	// Number marks a count. Suffix says what is counted.
+	Number bool
+	Suffix string
 }
 
 type choiceBlock struct {
 	blockForm
 	Name, Input, Label, Hint string
 	Options                  []views.ChoiceOption
+	// Groups stand after Options. Prompt is shown while nothing is chosen.
+	Groups []optionGroup
+	Prompt string
+}
+
+type optionGroup struct {
+	Label   string
+	Options []views.ChoiceOption
 }
 
 // chipsBlock is a list of which each entry has a remove button, and a field that adds one: a box
@@ -224,6 +246,8 @@ func partBlocks(key ident.WorldKey, page worldeditor.PartPage, images []views.Pi
 			s.Fired, s.OtherFired, href(world.PartTrigger))
 	case page.Card != nil:
 		cardBlocks(f, page, images)
+	case page.Event != nil:
+		eventBlocks(f, page, href)
 	case page.Lore != nil:
 		f.text("name", "Name", "", page.Lore.Name, 0)
 		f.text("text", "Text", "Background facts for the narrator.", page.Lore.Text, 10)
@@ -282,4 +306,5 @@ var partPaths = map[world.PartKind]string{
 	world.PartCharacter: "characters",
 	world.PartPersona:   "personas",
 	world.PartLoreEntry: "lore",
+	world.PartTrigger:   "events",
 }

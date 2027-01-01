@@ -55,6 +55,9 @@
 <label>Name
 <input type="text" name="name" autocomplete="off" required />
 </label>
+{{with .TextLabel}}<label>{{.}}
+<textarea name="text" rows="4" required></textarea>
+</label>{{end}}
 {{if .WantsRoom}}<label>Starting Room
 <select name="room" required>{{template "world-options" .Rooms}}</select>
 </label>{{end}}
@@ -257,7 +260,7 @@
 {{define "world-choice"}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change" data-autosave>
 <label for="{{.Input}}">{{.Label}}</label>
 {{if .Hint}}<p class="form-field-hint" id="{{.Input}}-hint">{{.Hint}}</p>{{end}}
-<select id="{{.Input}}" name="{{.Name}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}}>{{template "world-options" .Options}}</select>
+<select id="{{.Input}}" name="{{.Name}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}}>{{if .Prompt}}<option value="" selected disabled hidden>{{.Prompt}}</option>{{end}}{{template "world-options" .Options}}{{range .Groups}}{{if .Label}}<optgroup label="{{.Label}}">{{template "world-options" .Options}}</optgroup>{{else}}{{template "world-options" .Options}}{{end}}{{end}}</select>
 {{template "world-slot" .}}
 </form>{{end}}
 {{define "world-blocks"}}{{range .}}
@@ -266,10 +269,13 @@
 {{if .Hint}}<p class="form-field-hint" id="{{.Input}}-hint">{{.Hint}}</p>{{end}}
 {{if .Rows}}<textarea id="{{.Input}}" name="{{.Name}}" rows="{{.Rows}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}}>
 {{.Value}}</textarea>
+{{else if .Number}}<span class="frame-number"><input type="number" min="0" step="1" inputmode="numeric" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} /> {{.Suffix}}</span>
 {{else}}<input type="text" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}" autocomplete="off"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} />
 {{end}}{{template "world-slot" .}}
 </form>{{end}}
 {{with .Choice}}{{template "world-choice" .}}{{end}}
+{{with .Draft}}<details class="frame-draft" id="{{.ID}}" data-keep="open"><summary class="btn-cyan">{{.Label}}</summary>{{template "world-choice" .Choice}}</details>{{end}}
+{{range .Sentences}}<p class="frame-sentence">{{.}}</p>{{end}}
 {{if .Row}}<div class="frame-row">{{range .Row}}{{template "world-choice" .}}{{end}}</div>{{end}}
 {{with .Check}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change" data-autosave>
 <input type="hidden" name="{{.Name}}" value="false" />

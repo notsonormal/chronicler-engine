@@ -233,7 +233,8 @@ func groupActions(key ident.WorldKey, kind world.PartKind) []partAction {
 	case world.PartObjective:
 		return add("objective-new-open", "New Objective", "objectives/new")
 	case world.PartTrigger:
-		return add("trigger-new-open", "New Trigger", "triggers/new")
+		return append(add("world-event-new-open", "+ Event", "events/new"),
+			add("world-nudge-new-open", "+ Nudge", "nudges/new")...)
 	case world.PartRegion:
 		return add("world-map-edit-open", "Edit Map JSON", "map")
 	case world.PartCharacter:
@@ -264,14 +265,14 @@ func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.Pick
 			Href: "#" + StoryAddress(key, ident.ObjectiveKey(page.Ref.Key)).String(),
 		}}
 	case world.PartTrigger:
-		base := "/worlds/" + wk + "/triggers/" + pk
-		data.Actions = []partAction{
-			dialog("trigger-edit-open-"+id, "Edit", fragment+"/triggers/"+pk+"/edit"),
-			{ID: "trigger-up-" + id, Label: "Move up", Class: "btn-cyan", Post: base + "/move", Move: "up", Off: !page.CanMoveUp},
-			{ID: "trigger-down-" + id, Label: "Move down", Class: "btn-cyan", Post: base + "/move", Move: "down", Off: !page.CanMoveDown},
-			remove("trigger-delete-"+id, base+"/delete", `Delete Trigger "`+page.Name+
-				`"? Games keep the story it already told. Its fired marks are ignored from now on.`),
+		base := "/worlds/" + wk + "/events/" + pk
+		if page.CanMoveUp || page.CanMoveDown {
+			data.Actions = []partAction{
+				{ID: "event-up-" + id, Label: "Move up", Class: "btn-cyan", Post: base + "/move", Move: "up", Off: !page.CanMoveUp},
+				{ID: "event-down-" + id, Label: "Move down", Class: "btn-cyan", Post: base + "/move", Move: "down", Off: !page.CanMoveDown},
+			}
 		}
+		data.Actions = append(data.Actions, remove("event-delete-"+id, base+"/delete", page.DeleteQuestion))
 	case world.PartRegion, world.PartRoom:
 		data.Actions = []partAction{dialog("world-map-edit-open-"+id, "Edit Map JSON", fragment+"/map")}
 	case world.PartCharacter:

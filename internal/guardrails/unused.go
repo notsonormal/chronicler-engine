@@ -40,9 +40,6 @@ var KeptUnused = map[string]string{
 	"internal/application/catalogue.Worlds.DeleteRoom":        NoPageYet,
 	"internal/application/catalogue.Worlds.EditRegion":        NoPageYet,
 	"internal/application/catalogue.Worlds.EditRoom":          NoPageYet,
-	"internal/application/catalogue.Triggers.Add":             NoPageYet,
-	"internal/application/catalogue.Triggers.Edit":            NoPageYet,
-	"internal/application/catalogue.Triggers.Switch":          NoPageYet,
 }
 
 func UnusedCode(root string) (map[string]string, error) {

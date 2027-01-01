@@ -179,8 +179,8 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (AlsoChanged, error) {
 			continue
 		}
 		if o, ok := w.endedBy(t.Key, key); ok {
-			return AlsoChanged{}, errtext.Errorf("“%s” cannot be deleted: its Trigger “%s” ends “%s”. Give “%s” another ending first.",
-				gone.DisplayName(), t.DisplayName(), o.DisplayName(), o.DisplayName())
+			return AlsoChanged{}, errtext.Errorf("“%s” cannot be deleted: its %s “%s” ends “%s”. Give “%s” another ending first.",
+				gone.DisplayName(), t.Kind(), t.DisplayName(), o.DisplayName(), o.DisplayName())
 		}
 		changes.Triggers = append(changes.Triggers, t)
 	}
@@ -313,7 +313,7 @@ func (w *World) checkEndsObjective(o Objective, key ident.TriggerKey) error {
 	}
 	i := slices.IndexFunc(w.Triggers, func(t Trigger) bool { return t.Key == key })
 	if i < 0 {
-		return errtext.Errorf("The World has no Trigger '%s'.", key)
+		return errtext.Errorf("The World has no Event '%s'.", key)
 	}
 	if w.Triggers[i].Nudge != "" {
 		return errtext.Errorf("“%s” is a nudge, and a nudge cannot end an Objective.", key)

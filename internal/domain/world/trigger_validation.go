@@ -9,39 +9,39 @@ import (
 func ValidateTriggerFields(tr Trigger) error {
 	if tr.Narration != nil {
 		if strings.TrimSpace(tr.Narration.Name) == "" {
-			return errtext.New("Trigger name cannot be empty.")
+			return errtext.New("Event name cannot be empty.")
 		}
 		if strings.TrimSpace(tr.Narration.Direction) == "" {
-			return errtext.New("Trigger direction cannot be empty.")
+			return errtext.New("Event text cannot be empty.")
 		}
 	}
 	if tr.Requirement != nil {
 		switch tr.Requirement.Operator {
 		case "":
-			return errtext.New("Trigger comparison operator is required.")
+			return errtext.New("A meeting condition needs a comparison.")
 		case OperatorEq, OperatorGte, OperatorLte, OperatorLt, OperatorGt:
 		default:
-			return errtext.Errorf("Unknown Trigger comparison operator '%s'.", tr.Requirement.Operator)
+			return errtext.Errorf("Unknown comparison '%s' in a meeting condition.", tr.Requirement.Operator)
 		}
 		if tr.Requirement.Threshold < 0 {
-			return errtext.New("Trigger meeting count must be a whole number of at least 0.")
+			return errtext.New("The count of meetings must be a whole number of at least 0.")
 		}
 		if tr.Requirement.Operator == OperatorLt && tr.Requirement.Threshold == 0 {
-			return errtext.New("Trigger condition 'fewer than 0 times' can never be true.")
+			return errtext.New("Nobody can be met fewer than 0 times, so the condition can never be true.")
 		}
 	}
 	if tr.Narration != nil && tr.Nudge != "" {
-		return errtext.New("Trigger cannot have both a narration and a nudge.")
+		return errtext.New("It cannot be both an Event and a Nudge.")
 	}
 	if tr.Nudge != "" && strings.TrimSpace(tr.Nudge) == "" {
-		return errtext.New("Trigger nudge cannot be empty.")
+		return errtext.New("Nudge text cannot be empty.")
 	}
 	if tr.Every != nil {
 		if tr.Nudge == "" {
-			return errtext.New("Trigger 'every' needs a nudge.")
+			return errtext.New("Only a Nudge comes every few Narrations.")
 		}
 		if *tr.Every < 1 {
-			return errtext.New("Trigger 'every' must be at least 1.")
+			return errtext.New("The count of Narrations between two showings must be at least 1.")
 		}
 	}
 	return nil

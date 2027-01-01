@@ -898,8 +898,8 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 			return "/games/" + gameID + "/delete", true
 		case "/worlds/{key}/delete":
 			return "/worlds/tower/delete", true
-		case "/worlds/{world_key}/triggers/{trigger_key}/delete":
-			return "/worlds/tower/triggers/t1/delete", true
+		case "/worlds/{world_key}/events/{key}/delete":
+			return "/worlds/tower/events/t1/delete", true
 		case "/worlds/{world_key}/objectives/{objective_key}/delete":
 			return "/worlds/tower/objectives/obj_1/delete", true
 		case "/worlds/{world_key}/characters/{key}/delete":
@@ -942,6 +942,7 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 			"{trigger_key}", "t1",
 			"/scenarios/{key}", "/scenarios/test_intro",
 			"/lore/{key}", "/lore/bell",
+			"/events/{key}", "/events/t1",
 			"{number}", "1",
 			"{objective_key}", "obj_1",
 			"{hash}", imgHash,

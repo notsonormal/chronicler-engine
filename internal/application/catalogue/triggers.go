@@ -172,6 +172,11 @@ func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerK
 	})
 }
 
+// SetEnds makes the Event the ending of its Objective, or takes that ending away.
+func (s *Triggers) SetEnds(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, ends bool) (world.AlsoChanged, error) {
+	return s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (world.AlsoChanged, error) { return w.SetEnds(triggerKey, ends) })
+}
+
 func (s *Triggers) Move(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, dir world.MoveDirection) error {
 	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, _ int) error {
 		return refused(w.MoveTrigger(triggerKey, dir))
