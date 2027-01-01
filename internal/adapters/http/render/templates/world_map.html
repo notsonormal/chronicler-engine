@@ -23,7 +23,7 @@
 <ul hidden>{{range .Ways}}<li class="room-map-way" data-way-from="{{.From}}" data-way-to="{{.To}}"{{if .OneWay}} data-way-oneway{{end}}></li>{{end}}</ul></div>
 </section>{{else}}{{if not .Player}}<p class="frame-empty">This World has no Room yet.</p>{{end}}{{end}}
 </div>
-<p class="map-legend">{{if .Player}}The picture has only what the player knows at that moment.{{else}}A dashed box is hidden from the player at first. An arrow is an exit without a way back. Select a Room for the + signs that add a Room beside it.{{end}}</p>
+{{if or .Player .Areas}}<p class="map-legend">{{if .Player}}The picture has only what the player knows at that moment.{{else}}A dashed box is hidden from the player at first. An arrow is an exit without a way back. Select a Room for the + signs that add a Room beside it.{{end}}</p>{{end}}
 </div>
 {{with .Drawer}}<aside class="map-drawer" id="world-map-drawer" aria-label="Selected {{.Part.Noun}}">
 <a class="map-close" href="{{.Close}}" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></a>
