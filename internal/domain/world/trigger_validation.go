@@ -44,8 +44,5 @@ func ValidateTriggerFields(tr Trigger) error {
 			return errtext.New("Trigger 'every' must be at least 1.")
 		}
 	}
-	if tr.After != nil && tr.Objective == "" {
-		return errtext.New("Trigger 'after' needs an Objective.")
-	}
 	return nil
 }

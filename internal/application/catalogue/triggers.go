@@ -10,13 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-type TriggerMoveDirection int
-
-const (
-	MoveUp TriggerMoveDirection = iota + 1
-	MoveDown
-)
-
+// TriggerEdit is the input of the dialog that saves a whole Trigger at once.
 type TriggerEdit struct {
 	CharacterID ident.CharacterID
 	Operator    world.RequirementOperator
@@ -119,6 +113,7 @@ func (s *Triggers) Update(ctx context.Context, worldKey ident.WorldKey, triggerK
 		}
 		updated := world.Trigger{
 			Key:         triggerKey,
+			Name:        stored.Name,
 			CharacterID: edit.CharacterID,
 			Requirement: &world.TriggerRequirement{
 				Operator:  edit.Operator,
@@ -142,34 +137,46 @@ func (s *Triggers) Update(ctx context.Context, worldKey ident.WorldKey, triggerK
 	})
 }
 
-func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) error {
-	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, idx int) error {
-		if err := w.DeleteTrigger(w.Triggers[idx].Key); err != nil {
-			return invalid(err.Error())
-		}
-		return nil
+// Add puts a new Event or Nudge into the World and returns its key.
+func (s *Triggers) Add(ctx context.Context, worldKey ident.WorldKey, draft world.NewTrigger) (ident.TriggerKey, error) {
+	tag := newKeyTag()
+	var key ident.TriggerKey
+	err := s.worlds.edit(ctx, worldKey, func(w *world.World) (err error) {
+		key, err = w.AddTrigger(draft, tag)
+		return refused(err)
+	})
+	if err != nil {
+		return "", err
+	}
+	return key, nil
+}
+
+// Edit changes the fields that edit names.
+func (s *Triggers) Edit(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, edit world.TriggerEdit) error {
+	// An edit of a World must not call the store, so the Characters are read first.
+	details, err := s.worlds.Details(ctx, worldKey)
+	if err != nil {
+		return err
+	}
+	return s.worlds.edit(ctx, worldKey, func(w *world.World) error {
+		return refused(w.EditTrigger(triggerKey, edit, details.Characters))
 	})
 }
 
-func (s *Triggers) Move(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, dir TriggerMoveDirection) error {
-	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, idx int) error {
-		var target int
-		switch dir {
-		case MoveUp:
-			if idx == 0 {
-				return invalid("Trigger is already first.")
-			}
-			target = idx - 1
-		case MoveDown:
-			if idx+1 >= len(w.Triggers) {
-				return invalid("Trigger is already last.")
-			}
-			target = idx + 1
-		default:
-			return invalid("Move direction must be 'up' or 'down'.")
-		}
-		w.Triggers[idx], w.Triggers[target] = w.Triggers[target], w.Triggers[idx]
-		return nil
+// Switch makes the Trigger an Event or a Nudge.
+func (s *Triggers) Switch(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, to world.TriggerKind) error {
+	return s.worlds.edit(ctx, worldKey, func(w *world.World) error { return refused(w.SwitchTrigger(triggerKey, to)) })
+}
+
+func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) error {
+	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, _ int) error {
+		return refused(w.DeleteTrigger(triggerKey))
+	})
+}
+
+func (s *Triggers) Move(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, dir world.MoveDirection) error {
+	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, _ int) error {
+		return refused(w.MoveTrigger(triggerKey, dir))
 	})
 }
 
