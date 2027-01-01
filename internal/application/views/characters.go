@@ -73,6 +73,7 @@ type CharacterDeleteConfirm struct {
 	ScenarioNames      []string
 	TriggerNames       []string
 	UnloadedNames      []string
+	LoadRule           bool
 	DeletedNames       []string
 	RelationshipOwners []string
 	DeleteAction       string
@@ -189,6 +190,7 @@ func BuildCharacterDeleteConfirm(impact catalogue.CharacterDeleteImpact) Charact
 		ScenarioNames:      impact.ScenarioNames,
 		TriggerNames:       impact.TriggerNames,
 		UnloadedNames:      impact.UnloadedNames,
+		LoadRule:           impact.LoadRule,
 		DeletedNames:       impact.DeletedNames,
 		RelationshipOwners: impact.RelationshipOwners,
 		DeleteAction:       "/worlds/" + wk + "/characters/" + ck + "/delete",

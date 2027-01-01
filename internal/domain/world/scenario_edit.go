@@ -33,7 +33,7 @@ func (w *World) AddScenario(name string, room ident.RoomID, tag string) (ident.S
 	if err != nil {
 		return "", err
 	}
-	if err := w.checkStartingRoom(room); err != nil {
+	if err := w.checkRoom(room); err != nil {
 		return "", err
 	}
 	if w.scenarioIndex(ident.ScenarioID(key)) >= 0 {
@@ -59,7 +59,7 @@ func (w *World) EditScenario(id ident.ScenarioID, edit ScenarioEdit, cast []Char
 	setText(&s.Text, edit.Text)
 	setText(&s.StartPremise, edit.Premise)
 	if room := edit.StartingRoom; room != nil && *room != s.StartingRoomID {
-		if err := w.checkStartingRoom(*room); err != nil {
+		if err := w.checkRoom(*room); err != nil {
 			return AlsoChanged{}, err
 		}
 		s.StartingRoomID = *room
@@ -116,11 +116,15 @@ func (w World) scenarioIndex(id ident.ScenarioID) int {
 	return slices.IndexFunc(w.Scenarios, func(s Scenario) bool { return s.ID == id })
 }
 
-func (w World) checkStartingRoom(room ident.RoomID) error {
+func (w World) checkRoom(room ident.RoomID) error {
 	if _, ok := w.Map.Room(room); !ok {
-		return errtext.Errorf("The map has no Room '%s'.", room)
+		return noRoom(room)
 	}
 	return nil
+}
+
+func noRoom(room ident.RoomID) error {
+	return errtext.Errorf("The map has no Room '%s'.", room)
 }
 
 // checkStartsWith refuses an Objective that a scenario, which starts with listed, cannot also

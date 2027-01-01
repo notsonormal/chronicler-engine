@@ -163,9 +163,12 @@ func (s *Triggers) Switch(ctx context.Context, worldKey ident.WorldKey, triggerK
 	return s.worlds.edit(ctx, worldKey, func(w *world.World) error { return refused(w.SwitchTrigger(triggerKey, to)) })
 }
 
-func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) error {
-	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, _ int) error {
-		return refused(w.DeleteTrigger(triggerKey))
+func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) (world.AlsoChanged, error) {
+	return s.worlds.changeWorld(ctx, worldKey, func(w *world.World) (world.AlsoChanged, error) {
+		if !slices.ContainsFunc(w.Triggers, func(tr world.Trigger) bool { return tr.Key == triggerKey }) {
+			return world.AlsoChanged{}, triggerNotFound(triggerKey)
+		}
+		return w.DeleteTrigger(triggerKey)
 	})
 }
 

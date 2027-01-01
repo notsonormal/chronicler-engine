@@ -13,8 +13,10 @@ type AlsoChanged struct {
 	Needs []ident.ObjectiveKey
 	// Objectives lost a place, a Room that they show, or a Lore entry.
 	Objectives []ident.ObjectiveKey
-	// Scenarios are the starting scenarios that now start with something else.
+	// Scenarios are the starting scenarios that changed, each once.
 	Scenarios []ident.ScenarioID
+	// Starts are those of Scenarios that now start with other Objectives.
+	Starts []ident.ScenarioID
 	// DefaultScenario says that the World no longer has a chosen default starting scenario.
 	DefaultScenario bool
 	// Triggers are the deleted ones.

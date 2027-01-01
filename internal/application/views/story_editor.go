@@ -450,7 +450,11 @@ func AddedNote(w world.World, key ident.ObjectiveKey, changes world.AlsoChanged)
 }
 
 func EditedNote(w world.World, changes world.AlsoChanged) string {
-	return strings.TrimSpace(needsNote(w, changes) + startsNote(w, changes))
+	gone := ""
+	for _, tr := range changes.Triggers {
+		gone += " “" + tr.DisplayName() + "” is deleted, because it did nothing any more."
+	}
+	return strings.TrimSpace(gone + needsNote(w, changes) + startsNote(w, changes))
 }
 
 func UndoneNote(edited, restored world.World) string {
@@ -508,7 +512,7 @@ func needsNote(w world.World, changes world.AlsoChanged) string {
 func startsNote(w world.World, changes world.AlsoChanged) string {
 	var note strings.Builder
 	for _, sc := range w.Scenarios {
-		if !slices.Contains(changes.Scenarios, sc.ID) {
+		if !slices.Contains(changes.Starts, sc.ID) {
 			continue
 		}
 		var starts []ident.ObjectiveKey

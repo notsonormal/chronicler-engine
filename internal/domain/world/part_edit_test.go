@@ -303,6 +303,79 @@ func TestADeletedRegionLeavesTheTravelDirectionsAndTheObjectives(t *testing.T) {
 	})
 }
 
+func TestAPlaceStaysWhileTheMapStillHasItsID(t *testing.T) {
+	t.Parallel()
+	twin := func() world.Contents {
+		c := house()
+		c.World.Map.Regions = append(c.World.Map.Regions, world.Region{ID: "cellar", Name: "Vaults"})
+		return c
+	}
+
+	c := twin()
+	changes := ok[world.AlsoChanged](t)(c.World.DeleteRegion("cellar"))
+	want(t, "Place after the Region", c.World.Objectives[0].Place, "cellar")
+	want(t, "Shows after the Region", c.World.Objectives[0].Shows, []ident.RoomID{"cellar", "yard"})
+	want(t, "changed Objectives", len(changes.Objectives), 0)
+
+	c = twin()
+	ok[world.AlsoChanged](t)(c.World.DeleteRoom("cellar"))
+	want(t, "Place after the Room", c.World.Objectives[0].Place, "cellar")
+	want(t, "Shows after the Room", c.World.Objectives[0].Shows, []ident.RoomID{"yard"})
+}
+
+func TestAnEmptyTriggerGoesWhenItsObjectiveGetsAnotherEnding(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]func(*world.World) (world.AlsoChanged, error){
+		"a text": func(w *world.World) (world.AlsoChanged, error) {
+			return w.EditObjective("leave", world.ObjectiveEdit{DoneWhen: text("They are out.")})
+		},
+		"another Event": func(w *world.World) (world.AlsoChanged, error) {
+			by := ident.TriggerKey("drip")
+			w.Triggers[0].Objective = ""
+			return w.EditObjective("leave", world.ObjectiveEdit{DoneBy: &by})
+		},
+		"its Objective is deleted and it is loose": func(w *world.World) (world.AlsoChanged, error) {
+			w.Triggers[len(w.Triggers)-1].Objective = ""
+			return w.DeleteObjective("leave")
+		},
+	} {
+		c := house()
+		ok[world.AlsoChanged](t)(c.World.DeleteLoreEntry("rats"))
+		door := c.World.Triggers[len(c.World.Triggers)-1]
+		want(t, name+": the empty Trigger that ends an Objective stays", door.Key, ident.TriggerKey("door"))
+		c.World.Scenarios[0].FiredTriggers = []ident.TriggerKey{"door"}
+
+		changes, err := end(&c.World)
+
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if slices.ContainsFunc(c.World.Triggers, func(tr world.Trigger) bool { return tr.Key == "door" }) {
+			t.Errorf("%s: the empty Trigger is still there", name)
+		}
+		if len(changes.Triggers) != 1 || changes.Triggers[0].Key != "door" {
+			t.Errorf("%s: deleted = %+v", name, changes.Triggers)
+		}
+		want(t, name+": fired", len(c.World.Scenarios[0].FiredTriggers), 0)
+		want(t, name+": scenarios", changes.Scenarios, []ident.ScenarioID{"morning"})
+		want(t, name+": starts", len(changes.Starts), 0)
+	}
+}
+
+func TestADeletedEventOrObjectiveReportsTheScenariosThatCountedItAsFired(t *testing.T) {
+	t.Parallel()
+	c := house()
+	c.World.Scenarios[0].FiredTriggers = []ident.TriggerKey{"drip", "door"}
+
+	changes := ok[world.AlsoChanged](t)(c.World.DeleteTrigger("drip"))
+	want(t, "Event", changes, world.AlsoChanged{Scenarios: []ident.ScenarioID{"morning"}})
+
+	changes = ok[world.AlsoChanged](t)(c.World.DeleteObjective("leave"))
+	want(t, "Objective", changes.Scenarios, []ident.ScenarioID{"morning"})
+	want(t, "starts", len(changes.Starts), 0)
+	want(t, "fired", len(c.World.Scenarios[0].FiredTriggers), 0)
+}
+
 func TestAStartingScenarioIsAddedAndChangedOnePartAtATime(t *testing.T) {
 	t.Parallel()
 	c := house()
@@ -386,6 +459,7 @@ func TestADeletedLoreEntryLeavesTheObjectivesAndTheTriggers(t *testing.T) {
 		Objectives: []ident.ObjectiveKey{"wake"},
 		Loads:      []ident.TriggerKey{"drip", "door"},
 		Triggers:   []world.Trigger{squeak},
+		Scenarios:  []ident.ScenarioID{"morning"},
 	})
 }
 

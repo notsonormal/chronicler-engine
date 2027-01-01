@@ -76,8 +76,9 @@
 {{if eq .GameCount 0}}<li>No Games in {{.WorldName}} yet.</li>
 {{else if eq .GameCount 1}}<li><strong>1 Game</strong> in {{.WorldName}} keeps playing without {{.CharacterName}}.</li>
 {{else}}<li><strong>{{.GameCount}} Games</strong> in {{.WorldName}} keep playing without {{.CharacterName}}.</li>{{end}}
-{{if and (not .ScenarioNames) (not .TriggerNames) (not .UnloadedNames) (not .DeletedNames) (not .RelationshipOwners)}}<li>Nothing else names this Character.</li>
+{{if and (not .ScenarioNames) (not .TriggerNames) (not .UnloadedNames) (not .DeletedNames) (not .RelationshipOwners) (not .LoadRule)}}<li>Nothing else names this Character.</li>
 {{else}}{{if .ScenarioNames}}<li>{{.CharacterName}} is taken out of these starting scenarios: {{range $i, $s := .ScenarioNames}}{{if $i}}, {{end}}<strong>{{$s}}</strong>{{end}}.</li>{{end}}
+{{if .LoadRule}}<li>The loading mode and key words of {{.CharacterName}} are deleted from the Lorebook.</li>{{end}}
 {{if .UnloadedNames}}<li>These Triggers stay and no longer bring {{.CharacterName}} in: {{range $i, $t := .UnloadedNames}}{{if $i}}, {{end}}<strong>{{$t}}</strong>{{end}}.</li>{{end}}
 {{if .DeletedNames}}<li>These Triggers are deleted, because they only brought {{.CharacterName}} in: {{range $i, $t := .DeletedNames}}{{if $i}}, {{end}}<strong>{{$t}}</strong>{{end}}.</li>{{end}}
 {{if .TriggerNames}}<li>These Triggers stay and will no longer fire: {{range $i, $t := .TriggerNames}}{{if $i}}, {{end}}<strong>{{$t}}</strong>{{end}}.</li>{{end}}

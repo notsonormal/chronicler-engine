@@ -33,6 +33,7 @@ type CharacterDeleteImpact struct {
 	// TriggerNames are the Triggers that stay and wait for her, so they never come.
 	TriggerNames []string
 	// UnloadedNames are the Triggers that stay and no longer bring her in.
+	LoadRule      bool
 	UnloadedNames []string
 	// DeletedNames are the Triggers that go, because they did nothing but bring her in.
 	DeletedNames       []string
@@ -274,10 +275,21 @@ func (s *Characters) Edit(
 	if uploaded.HeadshotImage != "" {
 		edit.HeadshotImage = &uploaded.HeadshotImage
 	}
-	return s.worlds.changeContents(ctx, worldKey, func(c *world.Contents) (world.AlsoChanged, error) {
+	changes, err := s.worlds.changeContents(ctx, worldKey, func(c *world.Contents) (world.AlsoChanged, error) {
 		c.NewImages = images
 		return c.EditCharacter(key, edit)
 	})
+	if err != nil {
+		var named world.CardSheet
+		if edit.ProfileImage != nil {
+			named.ProfileImage = *edit.ProfileImage
+		}
+		if edit.HeadshotImage != nil {
+			named.HeadshotImage = *edit.HeadshotImage
+		}
+		return world.AlsoChanged{}, mapUnknownImageError(named, err)
+	}
+	return changes, nil
 }
 
 func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) (CharacterDeleteImpact, error) {
@@ -323,7 +335,8 @@ func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, 
 	}
 	var scenarioNames, unloaded, deleted []string
 	for _, sc := range w.Scenarios {
-		if slices.Contains(changes.Scenarios, sc.ID) {
+		// A Scenario can change for another reason, so only those that name the Character count.
+		if slices.Contains(changes.Scenarios, sc.ID) && slices.Contains(sc.Characters, key) {
 			scenarioNames = append(scenarioNames, sc.Name)
 		}
 	}
@@ -343,6 +356,7 @@ func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, 
 	return CharacterDeleteImpact{
 		ScenarioNames:      scenarioNames,
 		UnloadedNames:      unloaded,
+		LoadRule:           hasLoadRule(w.Lorebook, key),
 		DeletedNames:       deleted,
 		WorldKey:           w.Key,
 		WorldName:          w.Name,
@@ -423,6 +437,14 @@ func sortedOtherCharacters(chars []world.Character, exceptKey ident.CharacterID)
 	}
 	world.SortByNameThenKey(others, func(c world.NamedCard) (string, string) { return c.Name, c.Key })
 	return others
+}
+
+// hasLoadRule says that the Lorebook holds a loading mode or key words of the Character that are
+// not what every Character has.
+func hasLoadRule(lorebook world.Lorebook, key ident.CharacterID) bool {
+	return slices.ContainsFunc(lorebook.CharacterModes, func(r world.CharacterLoadRule) bool {
+		return r.CharacterID == key && (r.Mode != world.LoadAlwaysOn || len(r.Keys) > 0)
+	})
 }
 
 func triggerNamesFor(w world.World, characterKey ident.CharacterID) []string {

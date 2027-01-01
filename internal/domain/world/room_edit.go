@@ -15,8 +15,19 @@ type Exit struct {
 	To   ident.RoomID
 }
 
+// The sides of the compass.
+const (
+	North = "north"
+	South = "south"
+	East  = "east"
+	West  = "west"
+)
+
+// CompassSides are the sides on which a Region can lie, and four of the sides of an exit.
+var CompassSides = []string{North, South, East, West}
+
 var oppositeSides = map[string]string{
-	"north": "south", "south": "north", "east": "west", "west": "east", "up": "down", "down": "up",
+	North: South, South: North, East: West, West: East, "up": "down", "down": "up",
 }
 
 // OppositeSide is the side of the way back, or "" for a side that has none.
@@ -125,7 +136,7 @@ func (w *World) DeleteRoom(id ident.RoomID) (AlsoChanged, error) {
 		}
 	}
 	w.Map = next
-	w.forgetPlace(string(id), &changes)
+	w.forgetPlace(string(id), id, &changes)
 	for _, t := range w.Triggers {
 		if t.RoomID == id {
 			changes.Stranded = append(changes.Stranded, t.Key)
@@ -134,15 +145,19 @@ func (w *World) DeleteRoom(id ident.RoomID) (AlsoChanged, error) {
 	return changes, nil
 }
 
-// forgetPlace takes a deleted Room or Region out of what the Objectives say of the map.
-func (w *World) forgetPlace(id string, changes *AlsoChanged) {
+// forgetPlace takes a deleted Room or Region out of what the Objectives say of the map. goneRoom is
+// the deleted Room, and "" when a Region went, because Shows names only Rooms. A place stays while
+// the map still has a Room or a Region with its id.
+func (w *World) forgetPlace(id string, goneRoom ident.RoomID, changes *AlsoChanged) {
+	lost := !w.hasPlace(id)
 	objectives := slices.Clone(w.Objectives)
 	for i, o := range objectives {
-		shows := without(o.Shows, ident.RoomID(id))
-		if o.Place != id && len(shows) == len(o.Shows) {
+		shows := without(o.Shows, goneRoom)
+		placeGone := lost && o.Place == id
+		if !placeGone && len(shows) == len(o.Shows) {
 			continue
 		}
-		if o.Place == id {
+		if placeGone {
 			objectives[i].Place = ""
 		}
 		objectives[i].Shows = shows
@@ -172,7 +187,7 @@ func setExit(m Map, room *Room, exit RoomExit, changes *AlsoChanged) error {
 	case OppositeSide(exit.Side) == "":
 		return errtext.Errorf("An exit leads north, south, east, west, up or down, not “%s”.", exit.Side)
 	case target == nil:
-		return errtext.Errorf("The map has no Room '%s'.", exit.To)
+		return noRoom(exit.To)
 	case target == room:
 		return errtext.Errorf("An exit of “%s” cannot lead back into it.", room.Name)
 	}

@@ -67,17 +67,18 @@ func (w *World) AddObjective(name, tag string, spot ObjectiveSpot) (ident.Object
 		}
 		at = i + 1
 		added.Needs = slices.Clone(w.Objectives[i].Needs)
-		changes.Scenarios = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
+		changes.Starts = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
 			return slices.Contains(listed, spot.Beside)
 		})
 	default:
-		changes.Scenarios = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
+		changes.Starts = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
 			return len(listed) > 0 && !slices.ContainsFunc(listed, func(key ident.ObjectiveKey) bool {
 				o, ok := w.Objective(key)
 				return !ok || len(o.Needs) > 0
 			})
 		})
 	}
+	changes.Scenarios = slices.Clone(changes.Starts)
 	w.Objectives = slices.Insert(w.Objectives, at, added)
 	return added.Key, changes, nil
 }
@@ -121,8 +122,8 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoC
 	}
 	o.Material = without(o.Material, edit.RemoveMaterial)
 	if room := edit.AddShows; room != "" && !slices.Contains(o.Shows, room) {
-		if _, ok := w.Map.Room(room); !ok {
-			return AlsoChanged{}, errtext.Errorf("The map has no Room '%s'.", room)
+		if err := w.checkRoom(room); err != nil {
+			return AlsoChanged{}, err
 		}
 		o.Shows = with(o.Shows, room)
 	}
@@ -150,11 +151,16 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoC
 				return slices.Contains(early, k) && !slices.Contains(before[s], k)
 			})
 			if len(sc.Objectives) != listed {
-				changes.Scenarios = append(changes.Scenarios, sc.ID)
+				changes.Starts = append(changes.Starts, sc.ID)
+				changes.Scenarios = with(changes.Scenarios, sc.ID)
 			}
 		}
 	}
+	ended := w.Objectives[i].DoneBy
 	w.Objectives[i] = o
+	if o.DoneBy != ended {
+		w.dropIdle(ended, &changes)
+	}
 	return changes, nil
 }
 
@@ -184,8 +190,9 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (AlsoChanged, error) {
 	w.Objectives = slices.Delete(w.Objectives, i, i+1)
 	changes.Needs = w.replaceNeed(key, gone.Needs)
 	for _, t := range changes.Triggers {
-		w.unfire(t.Key)
+		w.unfire(t.Key, &changes)
 	}
+	w.dropIdle(gone.DoneBy, &changes)
 	for s := range w.Scenarios {
 		sc := &w.Scenarios[s]
 		if !slices.Contains(sc.Objectives, key) {
@@ -193,7 +200,8 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (AlsoChanged, error) {
 		}
 		over := ObjectiveNeeds(before, sc.Objectives...)
 		sc.Objectives = w.startsWithout(gone, sc.Objectives, over, changes.Needs)
-		changes.Scenarios = append(changes.Scenarios, sc.ID)
+		changes.Starts = append(changes.Starts, sc.ID)
+		changes.Scenarios = with(changes.Scenarios, sc.ID)
 	}
 	return changes, nil
 }

@@ -70,13 +70,17 @@ func StartingState(scenario *world.Scenario, w world.World, room ident.RoomID) S
 			state.LoadedEntries.RecordIfAbsent(world.CharacterEntryKey(id), 0)
 		}
 	}
+	state.Objectives = StartingObjectives(w.Objectives, scenario.Objectives)
 	for _, key := range scenario.FiredTriggers {
 		known := slices.ContainsFunc(w.Triggers, func(t world.Trigger) bool { return t.Key == key })
-		if known && !slices.Contains(state.FiredTriggers, key) {
+		// A Trigger that still has an Objective to end has not fired, or that Objective could never end.
+		toEnd := slices.ContainsFunc(w.Objectives, func(o world.Objective) bool {
+			return o.DoneBy == key && state.Objectives[o.Key].Status != ObjectiveDone
+		})
+		if known && !toEnd && !slices.Contains(state.FiredTriggers, key) {
 			state.FiredTriggers = append(state.FiredTriggers, key)
 		}
 	}
-	state.Objectives = StartingObjectives(w.Objectives, scenario.Objectives)
 	return state
 }
 

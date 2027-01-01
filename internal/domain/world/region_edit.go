@@ -52,8 +52,10 @@ func (w *World) EditRegion(id ident.RegionID, edit RegionEdit) (AlsoChanged, err
 		region.Hidden = *edit.Hidden
 	}
 	if room := edit.TravelRoom; room != nil && *room != region.TravelRoom {
-		if _, ok := w.Map.Room(*room); !ok && *room != "" {
-			return AlsoChanged{}, errtext.Errorf("The map has no Room '%s'.", *room)
+		if *room != "" {
+			if err := w.checkRoom(*room); err != nil {
+				return AlsoChanged{}, err
+			}
 		}
 		region.TravelRoom = *room
 	}
@@ -62,7 +64,7 @@ func (w *World) EditRegion(id ident.RegionID, edit RegionEdit) (AlsoChanged, err
 		switch {
 		case d.To == id || !w.Map.HasRegion(d.To):
 			return AlsoChanged{}, errtext.Errorf("A travel direction names another Region, and '%s' is none.", d.To)
-		case d.Side != "north" && d.Side != "south" && d.Side != "east" && d.Side != "west":
+		case !slices.Contains(CompassSides, d.Side):
 			return AlsoChanged{}, errtext.Errorf("A travel direction is north, south, east or west, not “%s”.", d.Side)
 		}
 		region.TravelDirections[d.To] = d.Side
@@ -92,7 +94,7 @@ func (w *World) DeleteRegion(id ident.RegionID) (AlsoChanged, error) {
 		}
 	}
 	w.Map = next
-	w.forgetPlace(string(id), &changes)
+	w.forgetPlace(string(id), "", &changes)
 	for _, t := range w.Triggers {
 		if t.RegionID == id {
 			changes.Stranded = append(changes.Stranded, t.Key)

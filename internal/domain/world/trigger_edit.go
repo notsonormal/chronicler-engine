@@ -382,13 +382,14 @@ func (w *World) MoveTrigger(key ident.TriggerKey, dir MoveDirection) error {
 
 // DeleteTrigger takes a Trigger out of the World. An Objective that it ends could never end
 // without it.
-func (w *World) DeleteTrigger(key ident.TriggerKey) error {
+func (w *World) DeleteTrigger(key ident.TriggerKey) (AlsoChanged, error) {
 	if o, ok := w.endedBy(key, ""); ok {
-		return errtext.Errorf("It ends the Objective “%s”. Give “%s” another ending first.", o.DisplayName(), o.DisplayName())
+		return AlsoChanged{}, errtext.Errorf("It ends the Objective “%s”. Give “%s” another ending first.", o.DisplayName(), o.DisplayName())
 	}
 	w.Triggers = slices.DeleteFunc(w.Triggers, func(t Trigger) bool { return t.Key == key })
-	w.unfire(key)
-	return nil
+	var changes AlsoChanged
+	w.unfire(key, &changes)
+	return changes, nil
 }
 
 // unload takes what drop names out of what each Trigger loads. A Trigger that only brought that in
@@ -403,8 +404,7 @@ func (w *World) unload(drop func(*TriggerLoads), changes *AlsoChanged) {
 			continue
 		}
 		triggers[i].Loads = loads
-		_, ends := w.endedBy(t.Key, "")
-		if len(loads.Lore)+len(loads.Characters) == 0 && t.Nudge == "" && t.Narration == nil && !ends {
+		if _, ends := w.endedBy(t.Key, ""); triggers[i].idle() && !ends {
 			emptied = append(emptied, t)
 			continue
 		}
@@ -416,15 +416,35 @@ func (w *World) unload(drop func(*TriggerLoads), changes *AlsoChanged) {
 	w.Triggers = triggers
 	for _, t := range emptied {
 		changes.Triggers = append(changes.Triggers, t)
-		w.unfire(t.Key)
+		w.unfire(t.Key, changes)
 	}
 }
 
+// idle says that the Trigger does nothing when it comes: it can only end an Objective.
+func (t Trigger) idle() bool {
+	return len(t.Loads.Lore)+len(t.Loads.Characters) == 0 && t.Nudge == "" && t.Narration == nil
+}
+
+// dropIdle deletes the Trigger key when it was only there to end an Objective and ends none now.
+func (w *World) dropIdle(key ident.TriggerKey, changes *AlsoChanged) {
+	i := w.triggerIndex(key)
+	if _, ends := w.endedBy(key, ""); i < 0 || ends || !w.Triggers[i].idle() {
+		return
+	}
+	changes.Triggers = append(changes.Triggers, w.Triggers[i])
+	w.Triggers = slices.Delete(slices.Clone(w.Triggers), i, i+1)
+	w.unfire(key, changes)
+}
+
 // unfire takes a deleted Trigger out of what each Scenario counts as already fired.
-func (w *World) unfire(key ident.TriggerKey) {
+func (w *World) unfire(key ident.TriggerKey, changes *AlsoChanged) {
 	for s := range w.Scenarios {
 		sc := &w.Scenarios[s]
+		if !slices.Contains(sc.FiredTriggers, key) {
+			continue
+		}
 		sc.FiredTriggers = slices.DeleteFunc(sc.FiredTriggers, func(k ident.TriggerKey) bool { return k == key })
+		changes.Scenarios = with(changes.Scenarios, sc.ID)
 	}
 }
 

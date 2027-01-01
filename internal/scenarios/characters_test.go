@@ -1391,6 +1391,11 @@ func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) 
 		},
 		{Key: "quiet_arrival", Loads: world.TriggerLoads{Characters: []ident.CharacterID{"gabriella"}}},
 	}
+	// A starting scenario without her, which only counts the deleted Trigger as fired.
+	other := w.Scenarios[0]
+	other.ID, other.Name, other.Characters = "other", "Other start", nil
+	other.FiredTriggers = []ident.TriggerKey{"quiet_arrival"}
+	w.Scenarios = append(w.Scenarios, other)
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Characters = []world.Character{makeChar(w.Key, "gabriella", "Gabriella"), makeChar(w.Key, "carla", "Carla")}
 	})
@@ -1401,6 +1406,7 @@ func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) 
 	}
 	for _, want := range []string{
 		`Gabriella is taken out of these starting scenarios: <strong>Test Intro</strong>.`,
+		`The loading mode and key words of Gabriella are deleted from the Lorebook.`,
 		`no longer bring Gabriella in: <strong>Gabriella Introduction</strong>.`,
 		`are deleted, because they only brought Gabriella in: <strong>Quiet arrival</strong>.`,
 	} {
@@ -1416,6 +1422,9 @@ func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) 
 	stored := storedWorld(t, a, "redmist_estate")
 	if got := stored.Scenarios[0].Characters; !reflect.DeepEqual(got, []ident.CharacterID{"carla"}) {
 		t.Errorf("starting Characters = %v", got)
+	}
+	if got := stored.Scenarios[1].FiredTriggers; len(got) != 0 {
+		t.Errorf("fired = %v", got)
 	}
 	if got := stored.Lorebook.CharacterModes; len(got) != 0 {
 		t.Errorf("Lorebook rules = %+v", got)
