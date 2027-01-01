@@ -22,20 +22,6 @@ type Hit struct {
 	After  string
 }
 
-var hitGroups = []struct {
-	title string
-	kind  world.PartKind
-}{
-	{"Starting scenarios", world.PartScenario},
-	{"Objectives", world.PartObjective},
-	{"Events and Nudges", world.PartTrigger},
-	{"Regions", world.PartRegion},
-	{"Rooms", world.PartRoom},
-	{"Characters", world.PartCharacter},
-	{"World Personas", world.PartPersona},
-	{"Lore entries", world.PartLoreEntry},
-}
-
 // search finds query in the name and the written fields of every part. In each group the parts whose
 // name has it come first.
 func search(c world.Contents, query string) []HitGroup {
@@ -47,7 +33,7 @@ func search(c world.Contents, query string) []HitGroup {
 		out = append(out, HitGroup{Title: "World", Hits: []Hit{hit}})
 	}
 	items := flatten(groups(c))
-	for _, g := range hitGroups {
+	for _, g := range partGroups {
 		var named, written []Hit
 		for _, item := range items {
 			if item.Ref.Kind != g.kind {

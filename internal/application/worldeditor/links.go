@@ -20,7 +20,9 @@ type Link struct {
 	Note string
 }
 
-var linkGroups = []struct {
+// partGroups are the kinds of part and the title of each, in the order in which Find and the links
+// of a page show them.
+var partGroups = []struct {
 	kind  world.PartKind
 	title string
 }{
@@ -30,6 +32,7 @@ var linkGroups = []struct {
 	{world.PartRegion, "Regions"},
 	{world.PartRoom, "Rooms"},
 	{world.PartCharacter, "Characters"},
+	{world.PartPersona, "World Personas"},
 	{world.PartLoreEntry, "Lore entries"},
 }
 
@@ -49,7 +52,7 @@ func links(c world.Contents, part world.PartRef) []LinkGroup {
 	delete(connected, part)
 
 	var out []LinkGroup
-	for _, g := range linkGroups {
+	for _, g := range partGroups {
 		group := LinkGroup{Title: g.title}
 		for _, item := range flatten(groups(c)) {
 			if item.Ref.Kind != g.kind || !connected[item.Ref] {

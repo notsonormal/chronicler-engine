@@ -152,11 +152,7 @@ func spoilersOf(whole, safe world.Contents) *Spoilers {
 	events := func(objective ident.ObjectiveKey) []PageEvent {
 		var list []PageEvent
 		for _, trigger := range w.Triggers {
-			owner := trigger.Objective
-			if _, ok := w.Objective(owner); !ok {
-				owner = ""
-			}
-			if owner != objective {
+			if ownerOf(w, trigger) != objective {
 				continue
 			}
 			list = append(list, PageEvent{
