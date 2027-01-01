@@ -28,7 +28,7 @@ func through(cell, a, z point) bool {
 
 // closeTo is true when the line from a to z touches the box that a Room fills in its cell:
 // 0.4 of a column and 0.35 of a row to each side of the middle, which follow from the
-// padding and the gaps in assets/dashboard-room-map.js.
+// padding and the gaps in assets/dashboard-room-draw.js.
 func closeTo(cell, a, z point) bool {
 	from, to := 0.0, 1.0
 	for _, axis := range [2]struct{ start, step, half float64 }{
