@@ -189,7 +189,7 @@ func TestSaveOptionsFailureLogsOnlyWhenSetDockFails(t *testing.T) {
 			defer w.Finish()
 
 			w.Model.Next(jobspec.RoleOptions, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallTimedOut}}})
-			w.Store.Fail(jobsuite.OpSetDock, jobsuite.Once())
+			w.FailStore(jobsuite.OpSetDock, jobsuite.Once())
 			if r := w.Typed("go"); r.Refusal != nil {
 				t.Fatalf("Typed refused: %+v", r.Refusal)
 			}

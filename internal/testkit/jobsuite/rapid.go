@@ -165,7 +165,7 @@ func (s *sequence) full() bool {
 		return true
 	}
 	for _, g := range s.w.Games {
-		if n := len(s.w.Store.Peek(g).Story()); n >= maxMessages {
+		if msgs, err := s.w.Mem.Story(s.bubbleT.Context(), g); err == nil && len(msgs) >= maxMessages {
 			return true
 		}
 	}
@@ -245,7 +245,7 @@ func (s *sequence) act(name string) {
 	case "storeFault":
 		// Faults the model handles at any step; an unmet fault remains active for the next Job.
 		op := rapid.SampledFrom([]Op{OpSaveText, OpSaveQuantifierResult}).Draw(s.rt, "write")
-		w.Store.Fail(op, Once(), ForGame(s.game()))
+		w.FailStore(op, Once(), ForGame(s.game()))
 	case "sendReadFault":
 		s.sendWithReadFault()
 	case "advance":
@@ -257,7 +257,7 @@ func (s *sequence) act(name string) {
 
 func (s *sequence) holdRun() {
 	g := s.w.PageGame()
-	if s.w.Store.Peek(g) == nil {
+	if _, err := s.w.Mem.Game(s.bubbleT.Context(), g); err != nil {
 		g = s.game()
 	}
 	if prev := s.armed[g]; prev != nil {
@@ -287,7 +287,7 @@ func (s *sequence) releaseRun() {
 func (s *sequence) busyRequest() {
 	w := s.w
 	g := w.PageGame()
-	if w.Store.Peek(g) != nil && !w.Eng.Status(s.bubbleT.Context(), g).Busy {
+	if _, err := w.Mem.Game(s.bubbleT.Context(), g); err == nil && !w.Eng.Status(s.bubbleT.Context(), g).Busy {
 		role := rapid.SampledFrom(busyStepRoles).Draw(s.rt, "busy role")
 		w.Model.Next(role, Plan{Hold: true, IgnoreCancel: rapid.Bool().Draw(s.rt, "ignore cancel")})
 		starter := rapid.SampledFrom([]string{"type", "impersonate", "options", "autoplay"}).Draw(s.rt, "starter")
@@ -321,7 +321,7 @@ func (s *sequence) release() {
 // Clears any unmet fault after Typed because the model only covers read faults during accept.
 func (s *sequence) sendWithReadFault() {
 	rec := rapid.SampledFrom([]jobspec.Record{jobspec.RecordSettings, jobspec.RecordStartState, jobspec.RecordGame}).Draw(s.rt, "record")
-	f := s.w.Store.Fail(ReadOp(rec), Once())
+	f := s.w.FailStore(ReadOp(rec), Once())
 	s.w.Typed("hello")
 	f.Clear()
 }
@@ -374,14 +374,15 @@ func (s *sequence) request(name string) func() jobspec.Reply {
 		n := rapid.IntRange(1, 3).Draw(rt, "swipe")
 		return func() jobspec.Reply {
 			// R19 leaves other swipe-switch requests unspecified, so the model only picks an existing Swipe.
-			snap := w.Store.Peek(w.PageGame())
-			if snap == nil || snap.Last().Swipes < 2 {
+			msgs, err := w.Mem.Story(s.bubbleT.Context(), w.PageGame())
+			if err != nil || len(msgs) == 0 || len(msgs[len(msgs)-1].Swipes) < 2 {
 				return jobspec.Reply{}
 			}
-			return w.SwitchSwipe((n-1)%snap.Last().Swipes + 1)
+			return w.SwitchSwipe((n-1)%len(msgs[len(msgs)-1].Swipes) + 1)
 		}
 	case "room":
-		return func() jobspec.Reply { return w.ChangeRoom("cellar") }
+		room := rapid.SampledFrom([]jobspec.RoomID{"yard", "hall"}).Draw(rt, "room")
+		return func() jobspec.Reply { return w.ChangeRoom(room) }
 	case "save":
 		name, toggle := rapid.SampledFrom([]string{"Renamed", ""}).Draw(rt, "name"), rapid.Bool().Draw(rt, "toggle")
 		return func() jobspec.Reply { return w.Save(name, toggle) }
@@ -413,7 +414,11 @@ func (s *sequence) request(name string) func() jobspec.Reply {
 }
 
 func (s *sequence) someDraft(pick int) jobspec.DraftID {
-	chat := s.w.Store.Peek(s.w.PageGame()).Last().Chat
+	msgs, err := s.w.Real.inner.Story(s.bubbleT.Context(), s.w.PageGame())
+	if err != nil || len(msgs) == 0 {
+		return 999999
+	}
+	chat := msgs[len(msgs)-1].Chat
 	if len(chat) == 0 || len(chat[len(chat)-1].Drafts) == 0 || pick == 3 {
 		return 999999
 	}
@@ -448,7 +453,7 @@ func (s *sequence) pair() {
 
 func (s *sequence) liveGames() []jobspec.GameID {
 	games := append([]jobspec.GameID(nil), s.w.Games[:]...)
-	if active, ok, _ := s.w.Store.Initial(s.bubbleT.Context()); ok && active != games[0] && active != games[1] {
+	if active, ok, _ := s.w.Mem.InitialGame(s.bubbleT.Context()); ok && active != games[0] && active != games[1] {
 		games = append(games, active)
 	}
 	return games
@@ -463,10 +468,11 @@ func (s *sequence) invariants() {
 	}
 	s.last = rev
 	for _, g := range s.liveGames() {
-		if s.removed[g] && w.Store.Peek(g) != nil {
+		_, err := w.Mem.Game(ctx, g)
+		if s.removed[g] && err == nil {
 			rt.Fatalf("the deleted Game %s is stored again", g)
 		}
-		if w.Store.Peek(g) == nil {
+		if err != nil {
 			continue
 		}
 		st := w.Eng.Status(ctx, g)
@@ -491,7 +497,7 @@ func (s *sequence) invariants() {
 		if st.SendHeld && !st.Busy {
 			rt.Fatalf("%s holds Send but is not busy: %+v", g, st)
 		}
-		if len(w.Store.Peek(g).Story()) == 0 {
+		if msgs, err := w.Mem.Story(ctx, g); err != nil || len(msgs) == 0 {
 			rt.Fatalf("%s has an empty story", g)
 		}
 	}

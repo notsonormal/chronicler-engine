@@ -63,7 +63,7 @@ func runScenario(t *testing.T, ctor Constructor, batch *tlc.Batch, name string, 
 	var problems []string
 	var world atomic.Pointer[World]
 	hung := inBubble(t, timeout, &world, func(t *testing.T) {
-		w := newRealWorld(t, ctor, sc.Opts...)
+		w := NewWorld(t, ctor, sc.Opts...)
 		world.Store(w)
 		c := &check{World: w, T: t}
 		// synctest.Test ends the calling test when the test inside it failed, so the log is taken

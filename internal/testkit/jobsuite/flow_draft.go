@@ -293,7 +293,7 @@ func draftScenarios() []scenario {
 
 func writeAheadDraftScenarios() []scenario {
 	return []scenario{
-		{Name: "use_of_a_draft_on_a_typed_input_holds_send_through_a_write_ahead", Covers: "R7, R21, R24, G35", Opts: []Option{withSmallHistory()}, Run: func(c *check) {
+		{Name: "use_of_a_draft_on_a_typed_input_holds_send_through_a_write_ahead", Covers: "R7, R21, R24, G35", Opts: []Option{WithSmallHistory()}, Run: func(c *check) {
 			g := c.A()
 			if !c.UseOnTypedInputWithWriteAhead(g) {
 				c.T.Skip("the design never writes ahead for the use of a Draft on a typed Input")

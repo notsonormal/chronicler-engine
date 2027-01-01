@@ -33,18 +33,6 @@ func (c *check) OptionsAnswer(opts ...string) {
 	c.Model.Next(jobspec.RoleOptions, Plan{Answer: ptr(Answer{Options: opts})})
 }
 
-func (c *check) FailStore(op Op, opts ...FaultOpt) *Fault {
-	return c.failStore(op, opts...)
-}
-
-func (c *check) JobStore() jobspec.Store {
-	return c.jobStore()
-}
-
-func (c *check) FireTrigger() {
-	c.Model.Next(jobspec.RoleQuantifier, Plan{Answer: &Answer{QuantifierResult: jobspec.QuantifierResult{Room: "vault"}}})
-}
-
 func (c *check) HoldNext(role jobspec.Role) { c.Model.HoldNext(role) }
 
 func (c *check) SendTyped(text string) {
@@ -175,12 +163,6 @@ func (c *check) FailureKind(g jobspec.GameID, kind jobspec.FailKind) {
 		c.T.Errorf("failure line of %d: want kind %s, got none", g, kind)
 		return
 	}
-	if c.Mem == nil {
-		if line.Kind != kind {
-			c.T.Errorf("failure line of %d: want kind %s, got %s (%v)", g, kind, line.Kind, ok)
-		}
-		return
-	}
 	got, accept500, recOK := c.Rec.lastFailureKind(g)
 	if !recOK {
 		c.T.Errorf("failure line of %d: want kind %s, no failure recorded in Observer", g, kind)
@@ -207,28 +189,6 @@ func (c *check) NoLine(g jobspec.GameID) {
 	if line, ok := c.Eng.Failure(c.T.Context(), g); ok {
 		c.T.Errorf("failure line of %d: want none, got %q", g, line.Line)
 	}
-}
-
-func (c *check) StoryKinds(g jobspec.GameID) string {
-	c.T.Helper()
-	if c.Mem != nil {
-		msgs, err := c.Mem.Story(c.T.Context(), g)
-		if err != nil {
-			c.T.Errorf("story of %s: %v", g, err)
-			return ""
-		}
-		parts := make([]string, len(msgs))
-		for i, m := range msgs {
-			parts[i] = shortKind(m.Kind)
-		}
-		return strings.Join(parts, " ")
-	}
-	snap := c.Store.Peek(g)
-	if snap == nil {
-		c.T.Errorf("%s is not stored", g)
-		return ""
-	}
-	return snap.Kinds()
 }
 
 func (c *check) Kinds(g jobspec.GameID, want string) {
@@ -272,9 +232,6 @@ func (c *check) DockFailure(g jobspec.GameID, want bool) {
 
 func (c *check) StateDigest() string {
 	c.T.Helper()
-	if c.Mem == nil {
-		return c.Store.Digest()
-	}
 	ctx := c.T.Context()
 	initID, hasInit, err := c.Mem.InitialGame(ctx)
 	if err != nil {
@@ -338,52 +295,24 @@ func (c *check) RevisionAbove(what string, floor jobspec.Revision) {
 
 func (c *check) Degraded(role jobspec.Role, want bool) {
 	c.T.Helper()
-	if c.Mem != nil {
-		newest, err := c.Mem.NewestPerRole(c.T.Context())
-		if err != nil {
-			c.T.Errorf("NewestPerRole: %v", err)
-			return
-		}
-		got := newest[role].Error != ""
-		if got != want {
-			c.T.Errorf("the newest call of %s failed: %v, want %v", role, got, want)
-		}
+	newest, err := c.Mem.NewestPerRole(c.T.Context())
+	if err != nil {
+		c.T.Errorf("NewestPerRole: %v", err)
 		return
 	}
-	if got := c.Store.NewestCallFailed(role); got != want {
+	got := newest[role].Error != ""
+	if got != want {
 		c.T.Errorf("the newest call of %s failed: %v, want %v", role, got, want)
 	}
 }
 
 func (c *check) RecordedCallCount() int {
 	c.T.Helper()
-	if c.Mem != nil {
-		msgs, err := c.Mem.ListAllLLMMessages(c.T.Context())
-		if err != nil {
-			c.T.Fatalf("ListAllLLMMessages: %v", err)
-		}
-		return len(msgs)
+	msgs, err := c.Mem.ListAllLLMMessages(c.T.Context())
+	if err != nil {
+		c.T.Fatalf("ListAllLLMMessages: %v", err)
 	}
-	return len(c.Store.Calls())
-}
-
-func (c *check) LastMessage(g jobspec.GameID) jobspec.Message {
-	c.T.Helper()
-	if c.Real != nil {
-		st, err := c.Real.inner.Story(c.T.Context(), g)
-		if err != nil {
-			c.T.Fatalf("story of %s: %v", g, err)
-		}
-		if len(st) == 0 {
-			c.T.Fatalf("%s has no Messages", g)
-		}
-		return st[len(st)-1]
-	}
-	snap := c.Store.Peek(g)
-	if snap == nil {
-		c.T.Fatalf("%s is not stored", g)
-	}
-	return snap.Last()
+	return len(msgs)
 }
 
 func (c *check) activeSwipe(g jobspec.GameID, i int) (story.Swipe, bool) {
@@ -400,52 +329,40 @@ func (c *check) activeSwipe(g jobspec.GameID, i int) (story.Swipe, bool) {
 
 func (c *check) Text(g jobspec.GameID, i int) string {
 	c.T.Helper()
-	if c.Mem != nil {
-		sw, _ := c.activeSwipe(g, i)
-		return sw.Text
-	}
-	return c.Store.Peek(g).Text(i)
+	sw, _ := c.activeSwipe(g, i)
+	return sw.Text
 }
 
 func (c *check) Room(g jobspec.GameID, i int) jobspec.RoomID {
 	c.T.Helper()
-	if c.Mem != nil {
-		sw, _ := c.activeSwipe(g, i)
-		return sw.State.CurrentRoomID
-	}
-	return c.Store.Peek(g).Room(i)
+	sw, _ := c.activeSwipe(g, i)
+	return sw.State.CurrentRoomID
 }
 
 func (c *check) Present(g jobspec.GameID, i int) []string {
 	c.T.Helper()
-	if c.Mem != nil {
-		sw, ok := c.activeSwipe(g, i)
-		if !ok {
-			return nil
-		}
-		out := make([]string, len(sw.State.CharactersPresent))
-		for idx, ch := range sw.State.CharactersPresent {
-			out[idx] = string(ch)
-		}
-		return out
+	sw, ok := c.activeSwipe(g, i)
+	if !ok {
+		return nil
 	}
-	return c.Store.Peek(g).Present(i)
+	out := make([]string, len(sw.State.CharactersPresent))
+	for idx, ch := range sw.State.CharactersPresent {
+		out[idx] = string(ch)
+	}
+	return out
 }
 
 func (c *check) Analysed(g jobspec.GameID, i int) bool {
 	c.T.Helper()
-	if c.Mem != nil {
-		sw, ok := c.activeSwipe(g, i)
-		if !ok {
-			return false
-		}
-		if i == 0 {
-			return sw.State.NarrationCount > 0
-		}
-		prev, ok := c.activeSwipe(g, i-1)
-		return ok && sw.State.NarrationCount > prev.State.NarrationCount
+	sw, ok := c.activeSwipe(g, i)
+	if !ok {
+		return false
 	}
-	return c.Store.Peek(g).Analysed(i)
+	if i == 0 {
+		return sw.State.NarrationCount > 0
+	}
+	prev, ok := c.activeSwipe(g, i-1)
+	return ok && sw.State.NarrationCount > prev.State.NarrationCount
 }
 
 func (c *check) Held(role jobspec.Role) *Held {
@@ -553,15 +470,9 @@ func (c *check) DraftOf(m jobspec.Message) jobspec.Draft {
 
 func (c *check) Msg(g jobspec.GameID, i int) jobspec.Message {
 	c.T.Helper()
-	var st jobspec.Story
-	if c.Real != nil {
-		var err error
-		st, err = c.Real.inner.Story(c.T.Context(), g)
-		if err != nil {
-			c.T.Fatalf("story of %s: %v", g, err)
-		}
-	} else {
-		st = c.Store.Peek(g).Story()
+	st, err := c.Real.inner.Story(c.T.Context(), g)
+	if err != nil {
+		c.T.Fatalf("story of %s: %v", g, err)
 	}
 	if i >= len(st) {
 		c.T.Fatalf("%s: the story has %d Messages, want a Message %d", g, len(st), i)

@@ -128,24 +128,27 @@ func (m *blockingMemory) Cut(ctx context.Context, _ jobspec.Call, _ jobspec.Stor
 func TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls(t *testing.T) {
 	t.Run("narrator_in_flight", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			base := jobsuite.NewStore()
-			g := base.AddGame("First", false)
-			ts := &trackingStore{Store: base}
+			var ts *trackingStore
 			entered := make(chan struct{})
-			mdl := &blockingModel{
-				Model: jobsuite.NewModel(),
-				narrator: func(ctx context.Context, _ jobspec.Call) (jobspec.NarratorResult, error) {
-					close(entered)
-					<-ctx.Done()
-					return jobspec.NarratorResult{}, ctx.Err()
-				},
-			}
-			eng := jobs.New(jobspec.Deps{Store: ts, Model: mdl, Clock: jobsuite.NewClock()})
-			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "look"}); r.Refusal != nil {
+			w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+				ts = &trackingStore{Store: d.Store}
+				d.Store = ts
+				d.Model = &blockingModel{
+					Model: d.Model,
+					narrator: func(ctx context.Context, _ jobspec.Call) (jobspec.NarratorResult, error) {
+						close(entered)
+						<-ctx.Done()
+						return jobspec.NarratorResult{}, ctx.Err()
+					},
+				}
+				return jobs.New(d)
+			})
+			defer func() { _ = w.Mem.Close() }()
+			if r := w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: "look"}); r.Refusal != nil {
 				t.Fatalf("Send refused: %+v", r.Refusal)
 			}
 			<-entered
-			eng.Close()
+			w.Eng.Close()
 			ts.isClosed.Store(true)
 			synctest.Wait()
 			if got := ts.closedCalls.Load(); got != 0 {
@@ -156,31 +159,35 @@ func TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls(t *testing.T) {
 
 	t.Run("write_ahead_and_retry_loop", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			base := jobsuite.NewStore()
-			g := base.AddGame("First", false)
-			ts := &trackingStore{Store: base}
+			var ts *trackingStore
 			entered := make(chan struct{})
 			var attempts atomic.Int64
-			mdl := &blockingModel{
-				Model: jobsuite.NewModel(),
-				memWrite: func(ctx context.Context, _ jobspec.Call) (jobspec.MemoryWriteResult, error) {
-					attempts.Add(1)
-					close(entered)
-					<-ctx.Done()
-					return jobspec.MemoryWriteResult{}, ctx.Err()
-				},
-			}
 			mem := &blockingMemory{
 				writeAhead: func(context.Context) (jobspec.MemoryPlan, error) {
 					return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}}, nil
 				},
 			}
-			eng := jobs.New(jobspec.Deps{Store: ts, Model: mdl, Clock: jobsuite.NewClock(), StoryMemory: mem})
-			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "wait"}); r.Refusal != nil {
+			w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+				ts = &trackingStore{Store: d.Store}
+				d.Store = ts
+				d.Model = &blockingModel{
+					Model: d.Model,
+					memWrite: func(ctx context.Context, _ jobspec.Call) (jobspec.MemoryWriteResult, error) {
+						attempts.Add(1)
+						close(entered)
+						<-ctx.Done()
+						return jobspec.MemoryWriteResult{}, ctx.Err()
+					},
+				}
+				d.StoryMemory = mem
+				return jobs.New(d)
+			})
+			defer func() { _ = w.Mem.Close() }()
+			if r := w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: "wait"}); r.Refusal != nil {
 				t.Fatalf("Send refused: %+v", r.Refusal)
 			}
 			<-entered
-			eng.Close()
+			w.Eng.Close()
 			ts.isClosed.Store(true)
 			synctest.Wait()
 			if got := attempts.Load(); got != 1 {
@@ -194,18 +201,9 @@ func TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls(t *testing.T) {
 
 	t.Run("memory_cut_error_after_close_skips_narrator", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			base := jobsuite.NewStore()
-			g := base.AddGame("First", false)
-			ts := &trackingStore{Store: base}
+			var ts *trackingStore
 			entered := make(chan struct{})
 			var narratorCalls atomic.Int64
-			mdl := &blockingModel{
-				Model: jobsuite.NewModel(),
-				narrator: func(context.Context, jobspec.Call) (jobspec.NarratorResult, error) {
-					narratorCalls.Add(1)
-					return jobspec.NarratorResult{Text: "should not run"}, nil
-				},
-			}
 			mem := &blockingMemory{
 				cut: func(ctx context.Context) (jobspec.MemoryPlan, error) {
 					close(entered)
@@ -213,12 +211,25 @@ func TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls(t *testing.T) {
 					return jobspec.MemoryPlan{}, errors.New("cut cancelled")
 				},
 			}
-			eng := jobs.New(jobspec.Deps{Store: ts, Model: mdl, Clock: jobsuite.NewClock(), StoryMemory: mem})
-			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "look"}); r.Refusal != nil {
+			w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+				ts = &trackingStore{Store: d.Store}
+				d.Store = ts
+				d.Model = &blockingModel{
+					Model: d.Model,
+					narrator: func(context.Context, jobspec.Call) (jobspec.NarratorResult, error) {
+						narratorCalls.Add(1)
+						return jobspec.NarratorResult{Text: "should not run"}, nil
+					},
+				}
+				d.StoryMemory = mem
+				return jobs.New(d)
+			})
+			defer func() { _ = w.Mem.Close() }()
+			if r := w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: "look"}); r.Refusal != nil {
 				t.Fatalf("Send refused: %+v", r.Refusal)
 			}
 			<-entered
-			eng.Close()
+			w.Eng.Close()
 			ts.isClosed.Store(true)
 			synctest.Wait()
 			if got := narratorCalls.Load(); got != 0 {
@@ -232,29 +243,32 @@ func TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls(t *testing.T) {
 
 	t.Run("autoplay_read_run_plan_cancels_on_close", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			base := jobsuite.NewStore()
-			g := base.AddGame("First", false)
+			var ts *trackingStore
 			entered := make(chan struct{})
 			var seen int
-			ts := &trackingStore{
-				Store: base,
-				onStory: func(ctx context.Context) error {
-					seen++
-					if seen == 1 {
-						return nil
-					}
-					close(entered)
-					<-ctx.Done()
-					return ctx.Err()
-				},
-			}
-			eng := jobs.New(jobspec.Deps{Store: ts, Model: jobsuite.NewModel(), Clock: jobsuite.NewClock()})
+			w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+				ts = &trackingStore{
+					Store: d.Store,
+					onStory: func(ctx context.Context) error {
+						seen++
+						if seen == 1 {
+							return nil
+						}
+						close(entered)
+						<-ctx.Done()
+						return ctx.Err()
+					},
+				}
+				d.Store = ts
+				return jobs.New(d)
+			})
+			defer func() { _ = w.Mem.Close() }()
 			one := 1
-			if r := eng.StartAutoplay(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, &one); r.Refusal != nil {
+			if r := w.Eng.StartAutoplay(t.Context(), w.Ref(), &one); r.Refusal != nil {
 				t.Fatalf("StartAutoplay refused: %+v", r.Refusal)
 			}
 			<-entered
-			eng.Close()
+			w.Eng.Close()
 			ts.isClosed.Store(true)
 			synctest.Wait()
 			if got := ts.closedCalls.Load(); got != 0 {
@@ -266,30 +280,31 @@ func TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls(t *testing.T) {
 
 func TestSnapshotClearsPendingOnGameReadError(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		base := jobsuite.NewStore()
-		g := base.AddGame("First", false)
-		mdl := &blockingModel{
-			Model: jobsuite.NewModel(),
-			narrator: func(ctx context.Context, _ jobspec.Call) (jobspec.NarratorResult, error) {
-				<-ctx.Done()
-				return jobspec.NarratorResult{}, ctx.Err()
-			},
-		}
-		eng := jobs.New(jobspec.Deps{Store: base, Model: mdl, Clock: jobsuite.NewClock()})
-		defer eng.Close()
+		w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+			d.Model = &blockingModel{
+				Model: d.Model,
+				narrator: func(ctx context.Context, _ jobspec.Call) (jobspec.NarratorResult, error) {
+					<-ctx.Done()
+					return jobspec.NarratorResult{}, ctx.Err()
+				},
+			}
+			return jobs.New(d)
+		})
+		defer w.Finish()
 
-		if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "look"}); r.Refusal != nil {
+		g := w.A()
+		if r := w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: "look"}); r.Refusal != nil {
 			t.Fatalf("Send refused: %+v", r.Refusal)
 		}
 		synctest.Wait()
 
-		okSnap := eng.Snapshot(context.Background(), g)
+		okSnap := w.Eng.Snapshot(context.Background(), g)
 		if !okSnap.HasPending || okSnap.Pending != "look" || okSnap.Status.State != jobspec.StatusThinking {
 			t.Fatalf("busy snapshot = %+v, want Thinking with pending 'look'", okSnap)
 		}
 
-		base.Fail(jobsuite.ReadOp(jobspec.RecordGame), jobsuite.Once())
-		errSnap := eng.Snapshot(context.Background(), g)
+		w.FailStore(jobsuite.ReadOp(jobspec.RecordGame), jobsuite.Once())
+		errSnap := w.Eng.Snapshot(context.Background(), g)
 		if errSnap.Status.State != jobspec.StatusFailed || errSnap.HasPending {
 			t.Fatalf("failed-read snapshot = %+v, want StatusFailed with HasPending=false", errSnap)
 		}

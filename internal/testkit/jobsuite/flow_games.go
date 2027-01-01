@@ -106,7 +106,7 @@ func gameOther() []scenario {
 			c.Accepted("Action", c.Typed("go"))
 			c.Settle()
 			create := func() (jobspec.GameID, error) {
-				id, err := c.createGame("New Game", false)
+				id, err := c.CreateGame(c.T.Context(), "New Game", false)
 				if err != nil {
 					return 0, err
 				}

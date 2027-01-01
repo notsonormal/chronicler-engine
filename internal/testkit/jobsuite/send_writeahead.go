@@ -10,7 +10,7 @@ import (
 // play Jobs until the design says that one is due, and skip when it never is.
 func writeAheadScenarios() []scenario {
 	return []scenario{
-		{Name: "an_impersonate_job_holds_send_through_its_write_ahead", Covers: "R7, R13, R24, G39", Opts: []Option{withSmallHistory()}, Run: func(c *check) {
+		{Name: "an_impersonate_job_holds_send_through_its_write_ahead", Covers: "R7, R13, R24, G39", Opts: []Option{WithSmallHistory()}, Run: func(c *check) {
 			g := c.A()
 			if !c.ImpersonateWithWriteAhead(false) {
 				c.T.Skip("the design never writes ahead for an Impersonate Job")
@@ -24,7 +24,7 @@ func writeAheadScenarios() []scenario {
 			c.Settle()
 			c.Idle(g)
 		}},
-		{Name: "an_impersonate_job_whose_trigger_fired_frees_send_before_its_write_ahead", Covers: "R4, R13, R24, G39", Opts: []Option{withSmallHistory()}, Run: func(c *check) {
+		{Name: "an_impersonate_job_whose_trigger_fired_frees_send_before_its_write_ahead", Covers: "R4, R13, R24, G39", Opts: []Option{WithSmallHistory()}, Run: func(c *check) {
 			g := c.A()
 			if !c.ImpersonateWithWriteAhead(true) {
 				c.T.Skip("the design never writes ahead for an Impersonate Job")
@@ -41,7 +41,7 @@ func writeAheadScenarios() []scenario {
 			c.Settle()
 			c.Idle(g)
 		}},
-		{Name: "a_stop_during_the_write_ahead_of_an_impersonate_job_keeps_its_input", Covers: "R13, R27, R28, G39", Opts: []Option{withSmallHistory()}, Run: func(c *check) {
+		{Name: "a_stop_during_the_write_ahead_of_an_impersonate_job_keeps_its_input", Covers: "R13, R27, R28, G39", Opts: []Option{WithSmallHistory()}, Run: func(c *check) {
 			g := c.A()
 			if !c.ImpersonateWithWriteAhead(false) {
 				c.T.Skip("the design never writes ahead for an Impersonate Job")
