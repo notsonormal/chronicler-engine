@@ -4,7 +4,9 @@
     scripts/gate.py            check a change while you work: tools, public check, format, lint,
                                diagram check and the Go tests without the race detector
     scripts/gate.py --merge    the full gate: adds the race detector, rapid suites, trace
-                               validation and all browser tests; records the passed tree
+                               validation and all browser tests
+    scripts/gate.py --merge --changed-since <rev>
+                               the merge gate with steps skipped when no change since <rev> affects them
     scripts/gate.py --release  merge gate with fresh runs (-count=1, no reuse, forced traces,
                                Chromium only, Windows build)
 
@@ -27,7 +29,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_reuse  # noqa: E402
 import gate_slot  # noqa: E402
-import gate_tree_pass  # noqa: E402
 import trim_go_cache  # noqa: E402
 from lib import ROOT, die, setup_env  # noqa: E402
 
@@ -274,53 +275,74 @@ def _quick_checks(merge: bool) -> None:
     _step("gofmt", _format_check)
 
 
-def _steps(test_flags: list[str], merge: bool, release: bool) -> None:
+def _changed_files(rev: str) -> list[str]:
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=False)
+    if status.returncode != 0:
+        die(f"cannot read checkout state: {status.stderr.strip()}")
+    if status.stdout.strip():
+        die("--changed-since needs a committed checkout: the checkout has changes")
+    done = subprocess.run(
+        ["git", "diff", "--name-only", "--no-renames", "-z", rev, "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        die(f"cannot list files changed since {rev}: {done.stderr.decode(errors='replace').strip()}")
+    return [path for path in done.stdout.decode().split("\0") if path]
+
+
+LINT_INPUT_FILES = ("go.mod", "go.sum", ".golangci.yml", "mise.toml", "scripts/gate.py")
+
+
+def _lint_inputs_changed(changed: list[str]) -> bool:
+    return any(path.endswith(".go") or path in LINT_INPUT_FILES for path in changed)
+
+
+def _steps(test_flags: list[str], merge: bool, release: bool, changed: list[str] | None = None) -> None:
     steps = []
+
+    def add(name: str, fn) -> None:
+        steps.append((name, fn))
+
+    def skipped(name: str) -> None:
+        print(f"gate: skipped {name}: no changed file it reads", flush=True)
+
+    def add_reused(name: str, step: str, command: list[str], fn) -> None:
+        if changed is not None and gate_reuse.unaffected(step, changed):
+            skipped(name)
+            return
+        steps.append((name, lambda: gate_reuse.run_with_reuse(step, command, fn)))
+
     if merge:
-        steps.append(("trim the Go build cache", trim_go_cache.main))
-    steps.append(("golangci-lint", _lint))
-    if release:
-        steps.append(
-            (
-                "build for Windows",
-                lambda: _run_cmd(
-                    ["go", "build", "./..."],
-                    env={**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"},
-                ),
-            )
-        )
-    if merge:
-        steps.append(("guardrails", lambda: _guardrails_tests(test_flags)))
-        steps.append(
-            (
-                "go test -race",
-                lambda: gate_reuse.run_with_reuse("race", ["go_test_race"], lambda: _race_tests(test_flags)),
-            )
-        )
-        steps.append(
-            (
-                "rapid property suites",
-                lambda: gate_reuse.run_with_reuse("rapid", ["rapid_suites"], lambda: rapid_suites(test_flags)),
-            )
-        )
+        add("trim the Go build cache", trim_go_cache.main)
+    if changed is None or _lint_inputs_changed(changed):
+        add("golangci-lint", _lint)
     else:
-        steps.append(("go test", lambda: _run_cmd(["go", "test", *test_flags, "./..."])))
-    steps.append(("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"])))
+        print("gate: skipped golangci-lint: no changed lint input", flush=True)
+    if release:
+        add(
+            "build for Windows",
+            lambda: _run_cmd(
+                ["go", "build", "./..."],
+                env={**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"},
+            ),
+        )
     if merge:
-        steps.append(
-            (
-                "trace validation",
-                lambda: gate_reuse.run_with_reuse("traces", ["traces"], lambda: traces(test_flags)),
-            )
-        )
-        steps.append(("browser test types", _browser_types))
-        browser_cmd = ["python3", "tests/browser/run.py", "--forbid-only"]
-        steps.append(
-            (
-                "browser tests",
-                lambda: gate_reuse.run_with_reuse("browser", browser_cmd, lambda: _run_cmd(browser_cmd)),
-            )
-        )
+        add("guardrails", lambda: _guardrails_tests(test_flags))
+        add_reused("go test -race", "race", ["go_test_race"], lambda: _race_tests(test_flags))
+        add_reused("rapid property suites", "rapid", ["rapid_suites"], lambda: rapid_suites(test_flags))
+    else:
+        add("go test", lambda: _run_cmd(["go", "test", *test_flags, "./..."]))
+    add("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"]))
+    if merge:
+        add_reused("trace validation", "traces", ["traces"], lambda: traces(test_flags))
+        if changed is not None and gate_reuse.unaffected("browser", changed):
+            skipped("browser tests")
+        else:
+            browser_cmd = ["python3", "tests/browser/run.py", "--forbid-only"]
+            add("browser test types", _browser_types)
+            add_reused("browser tests", "browser", browser_cmd, lambda: _run_cmd(browser_cmd))
     for name, fn in steps:
         _step(name, fn)
 
@@ -329,19 +351,22 @@ def main() -> int:
     setup_env()
     os.chdir(ROOT)
 
-    usage = "usage: scripts/gate.py [--merge | --release]"
-    if len(sys.argv) > 2:
-        die(usage)
+    usage = "usage: scripts/gate.py [--merge [--changed-since <rev>] | --release]"
+    args = sys.argv[1:]
     merge = False
     release = False
     label = "merge gate"
     fresh: list[str] = []
-    arg = sys.argv[1] if len(sys.argv) == 2 else ""
-    if arg == "":
+    changed_since = None
+    if not args:
         pass
-    elif arg == "--merge":
+    elif args[0] == "--merge":
         merge = True
-    elif arg == "--release":
+        if len(args) == 3 and args[1] == "--changed-since":
+            changed_since = args[2]
+        elif len(args) != 1:
+            die(usage)
+    elif args == ["--release"]:
         merge = True
         release = True
         label = "release gate"
@@ -351,6 +376,9 @@ def main() -> int:
         os.environ["CHRONICLER_BROWSER"] = "chromium"
     else:
         die(usage)
+    changed = _changed_files(changed_since) if changed_since else None
+    if changed == []:
+        changed = None
 
     signal_map = {
         signal.SIGINT: ("INT", 130),
@@ -373,15 +401,6 @@ def main() -> int:
 
     try:
         total_start = time.monotonic()
-        run = None
-        if merge:
-            try:
-                run = gate_tree_pass.GateRun(str(ROOT))
-                note = run.starting_note()
-                if note:
-                    print(f"gate: {note}", flush=True)
-            except Exception as error:
-                print(f"gate: this run will record nothing: {error}", flush=True)
         _ensure_hooks_path()
         _quick_checks(merge)
 
@@ -389,17 +408,10 @@ def main() -> int:
         test_flags = ["-vet=off", *fresh]
         slot = gate_slot.SLOT.hold(label) if merge else contextlib.nullcontext()
         with slot:
-            _steps(test_flags, merge, release)
+            _steps(test_flags, merge, release, changed)
         elapsed = int(time.monotonic() - total_start)
         print(f"gate passed in {elapsed} s", flush=True)
-        if merge:
-            if run is not None:
-                try:
-                    _, message = run.finish(elapsed)
-                    print(f"gate: {message}", flush=True)
-                except Exception as error:
-                    print(f"gate: could not record the pass: {error}", flush=True)
-        else:
+        if not merge:
             print(
                 "left out the race detector, rapid property suites, trace validation and browser tests: "
                 "scripts/gate.py --merge runs them",

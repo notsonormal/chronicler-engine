@@ -35,22 +35,22 @@ MAX_AGE_SECS = 7 * 24 * 3600
 
 SHARED_NOT_READ = (
     r"[.]agents/skills/|[^/]+\.md$|docs/|\.golangci\.yml$"
-    r"|scripts/(hooks/|changed\.py$|clean_images\.go$|gate_slot\.py$|gate_tree_pass\.py$"
+    r"|scripts/(hooks/|changed\.py$|clean_images\.go$|gate_slot\.py$"
     r"|gen_diagrams\.py$|public_check\.py$|release\.py$|tla_verify\.py$|trim_go_cache\.py$)"
 )
 GO_TEST_STEPS_DO_NOT_READ = (
     SHARED_NOT_READ + r"|tests/browser/|scripts/(browser_slot\.py|slot\.py|small_images\.go)$"
 )
-# Excluded even though scripts/gate.py runs the browser step, because the browser key hashes the command.
+# scripts/gate.py is read: an edit to the browser step or its command must change the key.
 BROWSER_ONLY_NOT_READ = (
     r"models/|internal/guardrails/|internal/testkit/|.*_test\.go$"
-    r"|scripts/(gate\.py|gated_tests\.go|tlc_check\.py|trace_to_tla\.py)$"
+    r"|scripts/(gated_tests\.go|tlc_check\.py|trace_to_tla\.py)$"
 )
 # internal/testkit/ is not in the engine that the browser tests start: the guardrail
 # TestTheImportsFollowTheLayers refuses it outside test files ("only a test file imports testkit"),
 # and it runs in every gate.
 # internal/guardrails runs uncached in scripts/gate.py so it always checks root *.md, docs/,
-# .agents/skills/, scripts/hooks/, scripts/gate_tree_pass.py, and tests/browser/.
+# .agents/skills/, scripts/hooks/, and tests/browser/.
 NOT_READ = {
     "browser": SHARED_NOT_READ + "|" + BROWSER_ONLY_NOT_READ,
     "race": GO_TEST_STEPS_DO_NOT_READ + r"|scripts/(gated_tests\.go|tlc_check\.py|trace_to_tla\.py)$",
@@ -118,7 +118,7 @@ def checkout_files(step: str) -> list:
     found = []
     for path in checkout_paths(step):
         name, stat = os.path.basename(path), os.stat(ROOT / path)
-        if name.startswith(".env") and not name.endswith(".example"):  # holds secrets: never read
+        if name.startswith(".env") and not name.endswith(".example"):  # .env holds secrets, so key on its stat only
             found.append((path, stat.st_size, stat.st_mtime_ns))
         else:
             found.append((path, content(ROOT / path), stat.st_mode & 0o111))
@@ -198,8 +198,7 @@ def java_inputs() -> dict:
 
 
 def engine_dotenv():
-    """The first .env that the engine of a browser test finds above its folder or above its binary.
-    Never read .env: it holds secrets."""
+    """The first .env the browser test engine finds above its folder or its binary; stat only, since .env holds secrets."""
     temp = Path(tempfile.gettempdir())
     for folder in (temp, *temp.parents, ROOT / "tmp", ROOT, *ROOT.parents):
         try:
@@ -253,6 +252,13 @@ def passes_of(step: str) -> Path:
 
 def say(text: str) -> None:
     print(f"reuse: {text}", file=sys.stderr, flush=True)
+
+
+def unaffected(step: str, changed: list[str]) -> bool:
+    if not changed:
+        return False
+    pattern = re.compile(NOT_READ[step])
+    return all(pattern.match(path) for path in changed)
 
 
 def lookup(step: str, command: list) -> tuple[bool, str]:
