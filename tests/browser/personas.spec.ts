@@ -5,11 +5,15 @@ import { needsLayout } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
 import { slowTheTimer } from "./support/screen";
-import { openGroup, openWorldEditor, partLink, selectPart } from "./support/worlds";
+import { openGroup, openWorldEditor, selectPart } from "./support/worlds";
 
-async function selectJulian(page: Page): Promise<void> {
-  await selectPart(page, "persona", "julian");
-  await expect(page.locator(".frame-part h2")).toHaveText("Julian");
+/** Opens the list of Worlds and makes a Free Persona, so that her dialog can be opened again. */
+async function addFreePersona(page: Page, name: string): Promise<void> {
+  await page.locator('[data-tab="worlds"]').click();
+  await page.locator("#free-persona-new-open").click();
+  await page.locator("#edit-dialog #persona-name").fill(name);
+  await page.locator('#edit-dialog button[type="submit"]').click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
 }
 
 function headshotSlot(page: Page): Locator {
@@ -17,17 +21,16 @@ function headshotSlot(page: Page): Locator {
 }
 
 // [docs/specs/browser_personas.md] SCENARIO: 1
-test("tabbed Persona editor switches ARIA tabs cleanly across all three sections and submits hidden-tab invalid input", needsLayout, async ({
+test("tabbed Free Persona editor switches ARIA tabs cleanly across all three sections and submits hidden-tab invalid input", needsLayout, async ({
   page,
   launch,
 }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldEditor(page, "redmist_estate");
-  await selectJulian(page);
+  await addFreePersona(page, "Nomad");
 
-  await page.locator("#world-persona-edit-open-redmist_estate-julian").click();
+  await page.locator("#free-persona-edit-open-nomad").click();
   const dialog = page.locator("#edit-dialog");
   const cardBtn = dialog.locator("#persona-tab-btn-card");
   const invBtn = dialog.locator("#persona-tab-btn-inventory");
@@ -70,7 +73,7 @@ test("tabbed Persona editor switches ARIA tabs cleanly across all three sections
   page.off("request", countSave);
   expect(saveRequests).toBe(0);
 
-  await page.locator("#world-persona-edit-open-redmist_estate-julian").click();
+  await page.locator("#free-persona-edit-open-nomad").click();
   await expect(dialog.locator("#persona-name")).toBeVisible();
   await dialog.locator("#persona-name").fill("");
   await portraitBtn.click();
@@ -88,48 +91,30 @@ test("Persona key auto-fills from Name on create until manually edited and stays
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  await openWorldEditor(page, "redmist_estate");
-
-  await openGroup(page, "World Personas");
-  await page.locator("#world-persona-new-open-redmist_estate").click();
+  await page.locator('[data-tab="worlds"]').click();
+  await page.locator("#free-persona-new-open").click();
 
   const dialog = page.locator("#edit-dialog");
   const nameInput = dialog.locator("#persona-name");
   const keyInput = dialog.locator("#persona-key");
-  await nameInput.fill("Lady Evelyn!");
-  await expect(keyInput).toHaveValue("lady_evelyn");
-
-  await keyInput.fill("custom_evelyn");
-  await expect(keyInput).toHaveAttribute("data-touched", "1");
-  await nameInput.fill("Changed Name");
-  await expect(keyInput).toHaveValue("custom_evelyn");
-
-  await dialog.locator("button[data-close-dialog]").click();
-  await expect(dialog).toBeHidden();
-
-  await page.locator('[data-tab="worlds"]').click();
-  await page.locator('#worlds-tab nav a[href="#worlds"]').click();
-  await page.locator("#free-persona-new-open").click();
   await nameInput.fill("Free Nomad!");
   await expect(keyInput).toHaveValue("free_nomad");
+
   await keyInput.fill("custom_nomad");
   await expect(keyInput).toHaveAttribute("data-touched", "1");
   await nameInput.fill("Another Name");
   await expect(keyInput).toHaveValue("custom_nomad");
-
-  await dialog.locator("button[data-close-dialog]").click();
+  await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  await openWorldEditor(page, "redmist_estate");
-  await selectPart(page, "persona", "julian");
-  await page.locator("#world-persona-edit-open-redmist_estate-julian").click();
+  await page.locator("#free-persona-edit-open-custom_nomad").click();
   await expect(keyInput).toHaveJSProperty("readOnly", true);
-  await nameInput.fill("Julian Renamed");
-  await expect(keyInput).toHaveValue("julian");
+  await nameInput.fill("Nomad Renamed");
+  await expect(keyInput).toHaveValue("custom_nomad");
 });
 
 // [docs/specs/browser_personas.md] SCENARIO: 3
-test("creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates the tree and preview", needsLayout, async ({
+test("creating, editing, and deleting a World Persona and a Free Persona from the Worlds tab updates what shows them", needsLayout, async ({
   page,
   launch,
 }) => {
@@ -209,24 +194,23 @@ test("creating, editing, and deleting a World Persona and a Free Persona from th
   await openWorldEditor(page, "redmist_estate");
   await openGroup(page, "World Personas");
   await page.locator("#world-persona-new-open-redmist_estate").click();
-  await dialog.locator("#persona-name").fill("Clara Redmist");
-  await dialog.locator("#persona-description").fill("Initial Clara description.");
+  await dialog.locator('input[name="name"]').fill("Clara Redmist");
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  const worldLeaf = partLink(page, "persona", "clara_redmist");
+  const worldLeaf = page.locator('[id^="world-part-persona-clara_redmist"]');
   await expect(worldLeaf).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".frame-part h2")).toHaveText("Clara Redmist");
 
-  await page.locator("#world-persona-edit-open-redmist_estate-clara_redmist").click();
-  await dialog.locator("#persona-description").fill("Updated Clara description.");
-  await dialog.locator('button[type="submit"]').click();
-  await expect(dialog).toBeHidden();
-  await expect(page.locator(".frame-sheet")).toContainText("Updated Clara description.");
+  const description = page.locator('.frame-page textarea[name="description"]');
+  await description.fill("Updated Clara description.");
+  await description.blur();
+  await expect(page.locator("#world-saved")).toHaveAttribute("data-saved", "");
+  await waitForScreen(page);
+  await expect(description).toHaveValue("Updated Clara description.");
 
   await acceptDialogs(page, { once: true });
-  await page.locator("#world-persona-delete-redmist_estate-clara_redmist").click();
-  await waitForScreen(page);
+  await page.locator('[id^="world-persona-delete-redmist_estate-clara_redmist"]').click();
   await expect(worldLeaf).toHaveCount(0);
   await expect(page.locator("#world-settings-redmist_estate")).toBeVisible();
 });

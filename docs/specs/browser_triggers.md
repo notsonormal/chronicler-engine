@@ -4,24 +4,24 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 1: Creating, editing, reordering, and deleting a Trigger in the editor of a World updates the tree and preview
+#### Scenario 1: Creating, editing, reordering, and deleting a Trigger in the editor of a World updates the list of parts and the page
 
 ```gherkin
-Given the editor of the test World is open and the client selects its Triggers group
+Given the editor of the test World is open and the client opens its Events and Nudges
 When the client activates New Trigger and types the name "Merchant Warning"
 Then the key field fills with "merchant_warning"
 When the client selects a Character, condition, Room, repeat state, and direction, and submits
-Then the edit dialog closes and "Merchant Warning" appears in the tree and Triggers preview
+Then the edit dialog closes and "Merchant Warning" appears in the list of parts
 When the client opens Edit for "Merchant Warning"
 Then the key field is read-only
 When the client sets the condition to "fewer than" 0 times and submits
 Then the edit dialog stays open with an inline error and keeps the typed inputs
 When the client changes the condition to "at least" 1 times and submits
-Then the edit dialog closes and the preview shows the updated condition
-When the client activates Move up on "Merchant Warning" in the Triggers preview
+Then the edit dialog closes and its page shows the updated condition
+When the client activates Move up on "Merchant Warning" on its page
 Then "Merchant Warning" moves before the previous Trigger and its Move up control becomes disabled at position 1
-When the client selects "Merchant Warning" in the tree, activates Delete, and confirms
-Then "Merchant Warning" leaves the tree and the preview falls back to the World
+When the client activates Delete on its page and confirms
+Then "Merchant Warning" leaves the list of parts and the World settings show
 ```
 
 #### Scenario 2: Typing a Trigger name auto-fills the key until the author edits it

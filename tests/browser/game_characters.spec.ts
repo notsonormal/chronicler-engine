@@ -235,19 +235,7 @@ test("a conflict on Save shows the new current text beside the typed draft witho
   await expect(dialog.locator("#game-card-secrets")).toBeVisible();
 
   const worldEditResp = await page.request.post(engine.url + "/worlds/death_flag/characters/alec", {
-    multipart: {
-      id: "alec",
-      name: "Alec",
-      description: "Alec is Alec Elberg.",
-      personality: "Good-hearted.",
-      scenario: "Updated World Alec scenario.",
-      example_dialogue: "\"…You?\"",
-      secrets: "World secret added by author.",
-      headshot_image: "data/images/death_flag/alec_headshot.png",
-      profile_image: "data/images/death_flag/alec.png",
-      inventory: "",
-      relationships_json: "[]",
-    },
+    form: { secrets: "World secret added by author." },
   });
   expect(worldEditResp.ok()).toBe(true);
 

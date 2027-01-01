@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
-import { needsFileInputReset, needsLayout, needsRealClicks } from "./support/chromium";
+import { needsLayout, needsRealClicks } from "./support/chromium";
 import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
+import type { Engine } from "./support/engine";
 import { openGroup, openWorldEditor, partLink, selectPart } from "./support/worlds";
 import { slowTheTimer } from "./support/screen";
 
@@ -12,96 +13,47 @@ const TINY_PNG = Buffer.from([
   0x44, 0xae, 0x42, 0x60, 0x82,
 ]);
 
-async function expandRedmistAndSelectGabriella(page: Page): Promise<void> {
-  await selectPart(page, "character", "gabriella");
-  await expect(page.locator(".frame-part h2")).toHaveText("Gabriella");
+async function openCharacter(page: Page, engine: Engine, key: string): Promise<void> {
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", key);
 }
 
-function headshotSlot(page: Page): Locator {
-  return page.locator('#edit-dialog [data-slot="headshot_image"]');
+const field = (page: Page, name: string): Locator => page.locator(`.frame-page [id="character-field-${name}"]`);
+const headshot = (page: Page): Locator => page.locator('.frame-page [data-slot="headshot_image"]');
+const saved = (page: Page): Locator => page.locator("#world-saved");
+
+/** Leaves the field and waits until the screen shows what is stored. */
+async function leave(page: Page, control: Locator): Promise<void> {
+  const answered = page.waitForResponse((response) => response.request().method() === "POST");
+  await control.blur();
+  await answered;
+  await waitForScreen(page);
 }
 
 // [docs/specs/browser_characters.md] SCENARIO: 1
-test("tabbed Character editor switches ARIA tabs cleanly across all four sections", needsLayout, async ({
-  page,
-  launch,
-}) => {
+test("each field of a Character is saved when the client leaves it and stays after a reload", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
-  await page.setViewportSize({ width: 1280, height: 500 });
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
+  await openCharacter(page, engine, "gabriella");
+
+  await field(page, "description").fill("A guard of the gate.");
+  await leave(page, field(page, "description"));
+  await field(page, "secrets").fill("She has the second key.");
+  await leave(page, field(page, "secrets"));
+  await field(page, "mode").selectOption("keyed");
+  await expect(saved(page)).toHaveAttribute("data-saved", "");
+
+  await page.reload();
   await openWorldEditor(page, "redmist_estate");
-  await expandRedmistAndSelectGabriella(page);
-
-  await page.locator("#character-edit-open-redmist_estate-gabriella").click();
-  const dialog = page.locator("#edit-dialog");
-  const cardBtn = dialog.locator("#char-tab-btn-card");
-  const relBtn = dialog.locator("#char-tab-btn-rel");
-  const portraitBtn = dialog.locator("#char-tab-btn-portrait");
-  const triggersBtn = dialog.locator("#char-tab-btn-triggers");
-  await expect(cardBtn).toHaveAttribute("aria-selected", "true");
-  await expect(dialog.locator("#char-tab-card")).toBeVisible();
-  await expect(dialog.locator("#char-tab-rel")).toBeHidden();
-  await expect(dialog.locator("#char-tab-portrait")).toBeHidden();
-  await expect(dialog.locator("#char-tab-triggers")).toBeHidden();
-
-  await relBtn.click();
-  await expect(relBtn).toHaveAttribute("aria-selected", "true");
-  await expect(dialog.locator("#char-tab-rel")).toBeVisible();
-  await expect(dialog.locator("#char-tab-card")).toBeHidden();
-
-  await portraitBtn.click();
-  await expect(portraitBtn).toHaveAttribute("aria-selected", "true");
-  await expect(dialog.locator("#char-tab-portrait")).toBeVisible();
-
-  await triggersBtn.click();
-  await expect(triggersBtn).toHaveAttribute("aria-selected", "true");
-  await expect(dialog.locator("#char-tab-triggers")).toBeVisible();
-  await expect(dialog.locator("#char-tab-triggers a")).toHaveCount(0);
-
-  await triggersBtn.press("ArrowRight");
-  await expect(cardBtn).toHaveAttribute("aria-selected", "true");
-  await expect(dialog.locator("#char-tab-card")).toBeVisible();
-  await cardBtn.press("ArrowLeft");
-  await expect(triggersBtn).toHaveAttribute("aria-selected", "true");
-  await triggersBtn.press("ArrowRight");
-  await expect(cardBtn).toHaveAttribute("aria-selected", "true");
-
-  await dialog.evaluate((el) => {
-    el.scrollTop = 48;
-  });
-  await expect(dialog.locator("#character-name")).toBeInViewport();
-  let saveRequests = 0;
-  const countSave = (req: { method(): string; url(): string }) => {
-    if (req.method() === "POST" && new URL(req.url()).pathname.includes("/characters")) {
-      saveRequests += 1;
-    }
-  };
-  page.on("request", countSave);
-  await dialog.locator('button[data-close-dialog]').click();
-  await expect(dialog).toBeHidden();
-  page.off("request", countSave);
-  expect(saveRequests).toBe(0);
-
-  await openGroup(page, "Characters");
-  await page.locator("#character-new-open-redmist_estate").click();
-  await expect(dialog.locator("#character-name")).toBeVisible();
-  const scrollTop = await dialog.evaluate((el) => el.scrollTop);
-  expect(scrollTop).toBe(0);
-
-  await dialog.locator("#character-key").fill("valid_key");
-  await dialog.locator("#character-name").fill("");
-  await dialog.locator("#char-tab-btn-portrait").click();
-  await dialog.locator('button[type="submit"]').click();
-  await expect(dialog.locator('[data-error-slot="character-form"]')).toBeVisible();
-  await expect(dialog.locator('[data-error-slot="character-form"]')).toContainText("Name cannot be empty");
+  await selectPart(page, "character", "gabriella");
+  await expect(field(page, "description")).toHaveValue("A guard of the gate.");
+  await expect(field(page, "secrets")).toHaveValue("She has the second key.");
+  await expect(field(page, "mode")).toHaveValue("keyed");
 });
 
 // [docs/specs/browser_characters.md] SCENARIO: 2
-test("key auto-fills from Name on create until manually edited and stays read-only on edit", needsLayout, async ({
-  page,
-  launch,
-}) => {
+test("a new Character asks for a name and opens its page with the name kept", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -110,201 +62,100 @@ test("key auto-fills from Name on create until manually edited and stays read-on
   await page.locator("#character-new-open-redmist_estate").click();
 
   const dialog = page.locator("#edit-dialog");
-  const nameInput = dialog.locator("#character-name");
-  const keyInput = dialog.locator("#character-key");
-  await nameInput.fill("Elara Vance!");
-  await expect(keyInput).toHaveValue("elara_vance");
+  await dialog.locator('input[name="name"]').fill("Elara Vance");
+  await dialog.locator('button[type="submit"]').click();
 
-  await keyInput.fill("custom_elara");
-  await expect(keyInput).toHaveAttribute("data-touched", "1");
-  await nameInput.fill("Changed Name");
-  await expect(keyInput).toHaveValue("custom_elara");
-
-  await dialog.locator("button[data-close-dialog]").click();
   await expect(dialog).toBeHidden();
-
-  await selectPart(page, "character", "gabriella");
-  await page.locator("#character-edit-open-redmist_estate-gabriella").click();
-  await expect(keyInput).toHaveJSProperty("readOnly", true);
-  await nameInput.fill("Gabriella Renamed");
-  await expect(keyInput).toHaveValue("gabriella");
+  await expect(page.locator('[id^="world-part-character-elara_vance"]')).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".frame-part h2")).toHaveText("Elara Vance");
+  await expect(field(page, "name")).toHaveValue("Elara Vance");
 });
 
 // [docs/specs/browser_characters.md] SCENARIO: 3
-test("relationship rows can be added and removed and only remaining row is posted", needsLayout, async ({
-  page,
-  launch,
-}) => {
+test("a Relationship is added, changed and removed on the page of a Character", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
   await openWorldEditor(page, "redmist_estate");
   await openGroup(page, "Characters");
   await page.locator("#character-new-open-redmist_estate").click();
-  const dialog = page.locator("#edit-dialog");
-  await dialog.locator("#character-name").fill("Elara");
-  await dialog.locator("#char-tab-btn-rel").click();
+  await page.locator('#edit-dialog input[name="name"]').fill("Elara");
+  await page.locator('#edit-dialog button[type="submit"]').click();
+  await expect(page.locator(".frame-part h2")).toHaveText("Elara");
 
-  const rows = dialog.locator("[data-rel-rows] [data-rel-row]");
-  await expect(rows).toHaveCount(0);
-  await dialog.locator("[data-rel-add]").click();
-  await expect(rows).toHaveCount(1);
-  await rows.nth(0).locator("[data-rel-with]").selectOption("carla");
-  await rows.nth(0).locator("[data-rel-text]").fill("Kept relationship text.");
+  const added = page.locator(".frame-rel-new");
+  await added.locator('select[name="partner"]').selectOption("character:carla");
+  await added.locator("textarea").fill("Wary ally.");
+  await added.locator('button[type="submit"]').click();
+  const text = page.locator(".frame-rel textarea");
+  await expect(text).toHaveValue("Wary ally.");
 
-  await dialog.locator("[data-rel-add]").click();
-  await expect(rows).toHaveCount(2);
-  await rows.nth(1).locator("[data-rel-remove]").click();
-  await expect(rows).toHaveCount(1);
+  await text.fill("Trusted ally.");
+  await leave(page, text);
+  await expect(text).toHaveValue("Trusted ally.");
 
-  const reqPromise = page.waitForRequest(
-    (req) => req.method() === "POST" && new URL(req.url()).pathname === "/worlds/redmist_estate/characters",
-  );
-  await dialog.locator('button[type="submit"]').click();
-  const req = await reqPromise;
-  const rawBody = req.postData() ?? "";
-  const match = rawBody.match(/name="relationships_json"\r\n\r\n([\s\S]*?)\r\n--/);
-  expect(match).not.toBeNull();
-  const parsed = JSON.parse(match![1]) as Array<{ with: string; static: string }>;
-  expect(parsed).toEqual([{ with: "carla", static: "Kept relationship text." }]);
-  await expect(dialog).toBeHidden();
+  await page.locator(".frame-rel button").click();
+  await expect(page.locator(".frame-rel")).toHaveCount(0);
 });
 
 // [docs/specs/browser_characters.md] SCENARIO: 4
-test("portrait slot picks an existing seed image, shows preview and path, and Remove clears it", needsLayout, async ({
-  page,
-  launch,
-}) => {
+test("a picture is picked and removed on the page of a Character, and each is saved", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-  await openWorldEditor(page, "redmist_estate");
-  await openGroup(page, "Characters");
-  await page.locator("#character-new-open-redmist_estate").click();
-
-  const dialog = page.locator("#edit-dialog");
-  await dialog.locator("#char-tab-btn-portrait").click();
-  const slot = headshotSlot(page);
-  const grid = slot.locator("[data-slot-grid]");
-  await expect(grid).toBeHidden();
+  await openCharacter(page, engine, "gabriella");
+  const slot = headshot(page);
 
   await slot.locator("[data-slot-pick]").click();
-  await expect(grid).toBeVisible();
-  const firstOption = grid.locator("[data-slot-choose]").first();
-  const chosenPath = (await firstOption.getAttribute("data-path")) ?? "";
-  expect(chosenPath).not.toBe("");
-  await firstOption.click();
-
-  await expect(slot.locator("[data-slot-input]")).toHaveValue(chosenPath);
-  await expect(slot.locator("[data-slot-path]")).toHaveText(chosenPath);
-  await expect(slot.locator("[data-slot-img]")).toBeVisible();
-  await expect(slot.locator("[data-slot-clear]")).toHaveAttribute("aria-disabled", "false");
+  await slot.locator('[data-slot-choose][data-path="data/images/carla_headshot.png"]').click();
+  await expect(saved(page)).toHaveAttribute("data-saved", "");
+  await waitForScreen(page);
+  await expect(slot.locator("[data-slot-input]")).toHaveValue("data/images/carla_headshot.png");
 
   await slot.locator("[data-slot-clear]").click();
+  await waitForScreen(page);
   await expect(slot.locator("[data-slot-input]")).toHaveValue("");
   await expect(slot.locator("[data-slot-img]")).toBeHidden();
-  await expect(slot.locator("[data-slot-clear]")).toHaveAttribute("aria-disabled", "true");
 });
 
-// Real clicks: Delete of a Character, and the confirm of the delete dialog.
 // [docs/specs/browser_characters.md] SCENARIO: 5
-test("creating, editing, and deleting a Character from the Worlds tab updates the list of parts and the page", needsRealClicks, async ({
-  page,
-  launch,
-}) => {
+test("a deleted Character comes back with its picture after Undo", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-  await openWorldEditor(page, "redmist_estate");
-  await openGroup(page, "Characters");
+  await openCharacter(page, engine, "gabriella");
+  const picture = await headshot(page).locator("[data-slot-input]").inputValue();
 
-  await page.locator("#character-new-open-redmist_estate").click();
+  await page.locator("#character-delete-open-redmist_estate-gabriella").click();
   const dialog = page.locator("#edit-dialog");
-  await dialog.locator("#character-name").fill("Elara Vance");
-  await dialog.locator("#character-description").fill("Quiet archivist.");
-  await dialog.locator("#character-secrets").fill("Holds the spare key.");
-
-  await dialog.locator("#char-tab-btn-rel").click();
-  await dialog.locator("[data-rel-add]").click();
-  await dialog.locator("[data-rel-rows] [data-rel-with]").selectOption("gabriella");
-  await dialog.locator("[data-rel-rows] [data-rel-text]").fill("Wary ally.");
-  await dialog.locator("#character-inventory").fill("silver ring\nlantern");
-
-  await dialog.locator("#char-tab-btn-portrait").click();
-  const slot = headshotSlot(page);
-  await slot.locator("[data-slot-pick]").click();
-  const pickOption = slot.locator('[data-slot-choose][data-path="data/images/gabriella_headshot.png"]');
-  await pickOption.click();
-  await dialog.locator('button[type="submit"]').click();
-  await expect(dialog).toBeHidden();
-
-  const leaf = partLink(page, "character", "elara_vance");
-  await expect(leaf).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".frame-part h2")).toHaveText("Elara Vance");
-  await expect(page.locator('.world-fig-head img[src="/data/images/gabriella_headshot.png"]')).toBeVisible();
-
-  await page.locator("#character-edit-open-redmist_estate-elara_vance").click();
-  await dialog.locator("#character-description").fill("Updated archivist description.");
-  await dialog.locator("#character-secrets").fill("Updated secret note.");
-  await dialog.locator('button[type="submit"]').click();
-  await expect(dialog).toBeHidden();
-  await expect(page.locator(".frame-sheet")).toContainText("Updated archivist description.");
-  await expect(page.locator(".frame-sheet")).toContainText("Updated secret note.");
-
-  await page.locator("#character-delete-open-redmist_estate-elara_vance").click();
-  await expect(dialog).toContainText("Delete Elara Vance?");
+  await expect(dialog).toContainText("Delete Gabriella?");
   await expect(dialog.locator("ul.effects")).toBeVisible();
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
-  await waitForScreen(page);
-
-  await expect(leaf).toHaveCount(0);
+  await expect(partLink(page, "character", "gabriella")).toHaveCount(0);
   await expect(page.locator("#world-settings-redmist_estate")).toBeVisible();
+
+  await page.locator("#world-undo").click();
+  await expect(partLink(page, "character", "gabriella")).toHaveCount(1);
+  await selectPart(page, "character", "gabriella");
+  await expect(headshot(page).locator("[data-slot-input]")).toHaveValue(picture);
+  await expect(headshot(page).locator("[data-slot-img]")).toHaveJSProperty("complete", true);
 });
 
 // [docs/specs/browser_characters.md] SCENARIO: 6
-test("a file chosen in a portrait slot previews and picking a seed image or Remove discards it", needsFileInputReset, async ({
-  page,
-  launch,
-}) => {
+test("an uploaded picture is saved, and a file that is no image leaves the old picture", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-  await openWorldEditor(page, "redmist_estate");
-  await openGroup(page, "Characters");
-  await page.locator("#character-new-open-redmist_estate").click();
+  await openCharacter(page, engine, "gabriella");
+  const slot = headshot(page);
+  const input = slot.locator("[data-slot-input]");
+  const before = await input.inputValue();
+  const file = slot.locator("[data-slot-file]");
 
-  const dialog = page.locator("#edit-dialog");
-  await dialog.locator("#char-tab-btn-portrait").click();
-  const slot = headshotSlot(page);
-  const fileInput = slot.locator("[data-slot-file]");
+  await file.setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+  const reason = page.locator('.frame-image [data-error-slot="character-headshot-image"]');
+  await expect(reason).toContainText("PNG, JPEG or WebP");
+  await waitForScreen(page);
+  await expect(input).toHaveValue(before);
+  await expect(reason).toContainText("PNG, JPEG or WebP");
 
-  await fileInput.setInputFiles({
-    name: "portrait.png",
-    mimeType: "image/png",
-    buffer: TINY_PNG,
-  });
-  await expect(slot.locator("[data-slot-img]")).toBeVisible();
-  await expect(slot.locator("[data-slot-path]")).toHaveText("portrait.png");
-  await expect(slot.locator("[data-slot-clear]")).toHaveAttribute("aria-disabled", "false");
-  expect(await fileInput.evaluate((el: HTMLInputElement) => el.files?.length ?? 0)).toBe(1);
-
-  await slot.locator("[data-slot-pick]").click();
-  const pickOption = slot.locator("[data-slot-choose]").first();
-  const pickedPath = (await pickOption.getAttribute("data-path")) ?? "";
-  await pickOption.click();
-  expect(await fileInput.evaluate((el: HTMLInputElement) => el.files?.length ?? 0)).toBe(0);
-  await expect(slot.locator("[data-slot-input]")).toHaveValue(pickedPath);
-
-  await fileInput.setInputFiles({
-    name: "portrait2.png",
-    mimeType: "image/png",
-    buffer: TINY_PNG,
-  });
-  await expect(slot.locator("[data-slot-path]")).toHaveText("portrait2.png");
-  await slot.locator("[data-slot-clear]").click();
-  expect(await fileInput.evaluate((el: HTMLInputElement) => el.files?.length ?? 0)).toBe(0);
-  await expect(slot.locator("[data-slot-input]")).toHaveValue("");
-  await expect(slot.locator("[data-slot-img]")).toBeHidden();
-  await expect(slot.locator("[data-slot-clear]")).toHaveAttribute("aria-disabled", "true");
+  await file.setInputFiles({ name: "portrait.png", mimeType: "image/png", buffer: TINY_PNG });
+  await expect(input).not.toHaveValue(before);
+  await waitForScreen(page);
+  await expect(reason).toBeHidden();
 });

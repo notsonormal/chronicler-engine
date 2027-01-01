@@ -209,6 +209,23 @@ async function createNewGameViaUI(page: Page, displayName: string): Promise<stri
   return gameOf(page);
 }
 
+/** Adds a Character on the screen of the open editor and uploads her Headshot on her page. */
+async function addCharacterWithPortrait(page: Page, name: string, file: string): Promise<void> {
+  await page.locator("#character-new-open-redmist_estate").click();
+  const dialog = page.locator("#edit-dialog");
+  await dialog.locator('input[name="name"]').fill(name);
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".frame-part h2")).toHaveText(name);
+  const answered = page.waitForResponse((response) => response.url().endsWith("/images"));
+  await page.locator('.frame-page [data-slot="headshot_image"] [data-slot-file]').setInputFiles({
+    name: file,
+    mimeType: "image/png",
+    buffer: TINY_PNG,
+  });
+  expect((await answered).ok()).toBe(true);
+}
+
 // [docs/specs/browser_storage.md] SCENARIO: 1
 test("server restart recovers the story and produces a byte-for-byte identical next-Action prompt", needsBrowserStorage, async ({
   browser,
@@ -404,17 +421,7 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
 
   await openWorldEditor(page, "redmist_estate");
   await openGroup(page, "Characters");
-  await page.locator("#character-new-open-redmist_estate").click();
-  const dialog = page.locator("#edit-dialog");
-  await dialog.locator("#character-name").fill("Portrait Keeper");
-  await dialog.locator("#char-tab-btn-portrait").click();
-  await dialog.locator('[data-slot="headshot_image"] [data-slot-file]').setInputFiles({
-    name: "portrait.png",
-    mimeType: "image/png",
-    buffer: TINY_PNG,
-  });
-  await dialog.locator('button[type="submit"]').click();
-  await expect(dialog).toBeHidden();
+  await addCharacterWithPortrait(page, "Portrait Keeper", "portrait.png");
 
   await page.locator('[data-tab="games"]').click();
   await page.locator(`#game-row-${game1} button:has-text("Switch")`).click();
@@ -780,22 +787,9 @@ test("encrypted browser storage hides plaintext in IndexedDB, rotates keys inclu
     await expect(gameDialog).toBeHidden();
     await pollUntilReady(page);
 
-    const openRedmistCharacters = async () => {
-      await openWorldEditor(page, "redmist_estate");
-      await openGroup(page, "Characters");
-    };
-    await openRedmistCharacters();
-    await page.locator("#character-new-open-redmist_estate").click();
-    const charDialog = page.locator("#edit-dialog");
-    await charDialog.locator("#character-name").fill(secretChar);
-    await charDialog.locator("#char-tab-btn-portrait").click();
-    await charDialog.locator('[data-slot="headshot_image"] [data-slot-file]').setInputFiles({
-      name: "vault-archivist.png",
-      mimeType: "image/png",
-      buffer: TINY_PNG,
-    });
-    await charDialog.locator('button[type="submit"]').click();
-    await expect(charDialog).toBeHidden();
+    await openWorldEditor(page, "redmist_estate");
+    await openGroup(page, "Characters");
+    await addCharacterWithPortrait(page, secretChar, "vault-archivist.png");
 
     await page.locator('[data-tab="game"]').click();
     await sendAction(page, secretAction);
@@ -871,7 +865,8 @@ test("encrypted browser storage hides plaintext in IndexedDB, rotates keys inclu
     await expect(page.locator("#story-log")).toContainText("continue after key rotation");
     await pollUntilReady(page);
 
-    await openRedmistCharacters();
+    await openWorldEditor(page, "redmist_estate");
+    await openGroup(page, "Characters");
     const uploadedImg = page.locator(`img[src="/images/${uploadedImageHash}"]`).first();
     await expect(uploadedImg).toBeVisible();
     const imgOk = await uploadedImg.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0);
