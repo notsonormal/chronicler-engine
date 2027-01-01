@@ -1,4 +1,4 @@
-// Imports no SQLite so production bootstrap and in-memory test rigs share one wiring path.
+// Keep SQLite out of package wiring so production bootstrap and in-memory test rigs share one wiring path.
 package wiring
 
 import (

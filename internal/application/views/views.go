@@ -81,7 +81,6 @@ func (r *Reader) demoKey() calls.DemoKey {
 	return calls.DemoKey{Policy: r.policy.Demo, APIKey: r.demoAPIKey}
 }
 
-// Copies r so concurrent requests do not share snap.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
 	copied := *r
 	copied.snap = &boundSnapshot{game: game, data: snap}

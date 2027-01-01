@@ -130,7 +130,6 @@ func TestWireDemoModeEnforcesRuntimePolicyOverrides(t *testing.T) {
 			t.Fatalf("MissingAPIKeyWarnings = %+v, want warning only for %q (proving env was blanked and demo key was populated)", panel.MissingAPIKeyWarnings, visitorNoKey.ID)
 		}
 
-		// With BrowserStorageMode=false, only clearing TextChecker prevents spy from running.
 		req := httptest.NewRequest(http.MethodPost, "/action/check", strings.NewReader(url.Values{"command": {"look around"}}.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
@@ -139,7 +138,7 @@ func TestWireDemoModeEnforcesRuntimePolicyOverrides(t *testing.T) {
 			t.Fatalf("POST /action/check = %d %s", rec.Code, rec.Body.String())
 		}
 		if spy.calls != 0 {
-			t.Fatalf("TextChecker calls = %d, want 0 when demo is enabled", spy.calls)
+			t.Fatalf("TextChecker calls = %d, want 0 when demo is enabled (BrowserStorageMode=false, so only clearing TextChecker stops it)", spy.calls)
 		}
 
 		changesRec := httptest.NewRecorder()

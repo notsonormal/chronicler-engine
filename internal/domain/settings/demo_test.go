@@ -158,7 +158,7 @@ func TestResolveRuntimePolicyForcesPromptStorageOffInDemoMode(t *testing.T) {
 	yes := true
 	no := false
 
-	if p := settings.ResolveRuntimePolicy(false, nil, settings.DemoPolicy{}); p.ForceStopStoringPrompts || p.BrowserStorageMode {
+	if p := settings.ResolveRuntimePolicy(false, nil, settings.DemoPolicy{}); p.ForceStopStoringPrompts || p.BrowserStorageMode || p.Demo.Enabled {
 		t.Fatalf("default policy = %+v, want false flags", p)
 	}
 	if p := settings.ResolveRuntimePolicy(false, &yes, settings.DemoPolicy{}); p.ForceStopStoringPrompts {
@@ -168,7 +168,10 @@ func TestResolveRuntimePolicyForcesPromptStorageOffInDemoMode(t *testing.T) {
 		t.Fatalf("storePrompts=false + browserStorage = %+v", p)
 	}
 	demo := testDemoPolicy()
-	if p := settings.ResolveRuntimePolicy(true, &yes, demo); !p.ForceStopStoringPrompts || !p.Demo.Enabled {
-		t.Fatalf("demo enabled did not force StopStoringPrompts: %+v", p)
+	if p := settings.ResolveRuntimePolicy(false, &yes, demo); !p.ForceStopStoringPrompts || p.BrowserStorageMode || !p.Demo.Enabled {
+		t.Fatalf("demo enabled without browserStorage did not force StopStoringPrompts: %+v", p)
+	}
+	if p := settings.ResolveRuntimePolicy(true, &yes, demo); !p.ForceStopStoringPrompts || !p.BrowserStorageMode || !p.Demo.Enabled {
+		t.Fatalf("demo enabled with browserStorage did not force StopStoringPrompts: %+v", p)
 	}
 }

@@ -23,7 +23,6 @@ type DemoPolicy struct {
 	PrivacyURL       string
 }
 
-// RuntimePolicy holds the instance-wide storage and demo policy resolved at startup.
 type RuntimePolicy struct {
 	BrowserStorageMode      bool
 	ForceStopStoringPrompts bool

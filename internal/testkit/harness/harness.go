@@ -32,7 +32,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// Zero Clock returns Now; NewClock advances with process time (fake under synctest).
 type Clock struct{ start time.Time }
 
 func NewClock() Clock { return Clock{start: time.Now()} }
