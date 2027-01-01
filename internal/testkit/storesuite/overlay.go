@@ -20,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func overlayGroup() group {
+func overlayGroup() group { //nolint:dupl // a list of scenarios, as the other groups are
 	return group{
 		Name: "overlay",
 		Scenarios: []scenario{

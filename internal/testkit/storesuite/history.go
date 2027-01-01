@@ -19,7 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func historyGroup() group {
+func historyGroup() group { //nolint:dupl // a list of scenarios, as the other groups are
 	return group{
 		Name: "history",
 		Scenarios: []scenario{
@@ -62,9 +62,9 @@ func (e *editing) contents() world.Contents {
 	return contents.Clone()
 }
 
-func (e *editing) history(key ident.WorldKey) world.History {
+func (e *editing) history() world.History {
 	e.t.Helper()
-	_, history, err := e.env.Store.WorldHistory(e.t.Context(), key)
+	_, history, err := e.env.Store.WorldHistory(e.t.Context(), "alpha")
 	storetest.WantOK(e.t, "WorldHistory", err)
 	return history
 }
@@ -330,7 +330,7 @@ func testRefusedRevert(t *testing.T, design storetest.Design) {
 
 		refused := func(name string, revert func() error) {
 			t.Helper()
-			before, history := e.contents(), e.history(key)
+			before, history := e.contents(), e.history()
 			env.Commits.Reset()
 			err := revert()
 			storetest.WantErr(t, name, err, errtext.ErrInUse)
@@ -339,7 +339,7 @@ func testRefusedRevert(t *testing.T, design storetest.Design) {
 			}
 			storetest.AssertCommits(t, name, env.Commits, 0)
 			e.want(name, e.contents(), before)
-			if !reflect.DeepEqual(e.history(key), history) {
+			if !reflect.DeepEqual(e.history(), history) {
 				t.Fatalf("%s changed the history", name)
 			}
 		}
@@ -497,11 +497,11 @@ func testRestoreOfTheSame(t *testing.T, design storetest.Design) {
 		e.describe(key, "one")
 		env.Clock.Advance(2 * time.Hour)
 		storetest.WantOK(t, "Undo", e.undo(key))
-		before := e.history(key)
+		before := e.history()
 		env.Commits.Reset()
 		storetest.WantOK(t, "Restore version 1", e.worlds.Restore(t.Context(), key, 1))
 		storetest.AssertCommits(t, "a restore of what is there", env.Commits, 0)
-		if !reflect.DeepEqual(e.history(key), before) {
+		if !reflect.DeepEqual(e.history(), before) {
 			t.Fatalf("the restore changed the history")
 		}
 		storetest.WantOK(t, "Redo", e.redo(key))

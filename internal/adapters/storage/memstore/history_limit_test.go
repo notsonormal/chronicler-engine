@@ -170,7 +170,11 @@ func TestARestoreLeavesOutTheHistoryOfAWorldThatIsGone(t *testing.T) {
 	storetest.WantOK(t, "PrepareShipped", err)
 	st, err := memstore.OpenWithConfig(memstore.Config{Shipped: shipped})
 	storetest.WantOK(t, "OpenWithConfig", err)
-	snap, _ := st.(*memstore.Store).Snapshot()
+	mem, ok := st.(*memstore.Store)
+	if !ok {
+		t.Fatalf("the store is a %T", st)
+	}
+	snap, _ := mem.Snapshot()
 	name := world.CardSheet{Name: "Old"}
 	snap.Histories = map[ident.WorldKey]world.History{"gone": {
 		Newest: 1, LastStep: 1,

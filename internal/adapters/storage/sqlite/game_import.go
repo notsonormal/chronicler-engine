@@ -46,7 +46,7 @@ func (p *playStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident
 			if err := p.cat.checkImportedPersonaFree(ctx, q, fp.Key); err != nil {
 				return err
 			}
-			if err := checkImageRefs(ctx, q, fp.CardSheet.UploadedImageRefs(), nil); err != nil {
+			if err := checkImageRefs(ctx, q, fp.UploadedImageRefs(), nil); err != nil {
 				return err
 			}
 			row, err := newCardRow("", string(fp.Key), fp.CardSheet)
