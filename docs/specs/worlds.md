@@ -390,12 +390,14 @@ And the New Game dialog of that World offers the World Persona
 
 ### The World settings and Find
 
-#### Scenario 39: Every field of the World settings posts back unchanged
+#### Scenario 39: Every field of the World settings is read and changed
 
 ```gherkin
-Given the shipped Worlds
-When the client saves each field of the World settings as the page holds it, with the line breaks of a browser
-Then each response is a 200 and every World is equal to what it was
+Given the editor of each shipped World
+When every field of the World settings, the Default Room Image too, is posted as the page shows it
+Then the World is equal to what it was
+When each field is changed
+Then the page shows the changed value
 ```
 
 #### Scenario 40: Find shows the parts that have the words
@@ -425,4 +427,14 @@ When the client asks for world_address=world:<key>
 Then the page of that World shows
 When it names a part or the story of the World
 Then the editor shows with that part, or the nearest screen that exists
+```
+
+#### Scenario 43: Every field of every shipped part is read and changed
+
+```gherkin
+Given the page of each starting scenario, Character, World Persona and Lore entry of the shipped Worlds
+When every field is posted as the page shows it
+Then the World and its cards are equal to what they were
+When each field is changed
+Then the page shows the changed value
 ```
