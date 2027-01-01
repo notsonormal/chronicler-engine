@@ -62,7 +62,7 @@ func newNamed(name, part, tag string) (trimmed, key string, err error) {
 	if trimmed == "" {
 		return "", "", errtext.Errorf("%s name cannot be empty.", part)
 	}
-	word, _, _ := strings.Cut(strings.ToLower(part), " ")
+	word, _, _ := strings.Cut(strings.ToLower(strings.TrimPrefix(part, "Starting ")), " ")
 	return trimmed, newPartKey(trimmed, word, tag), nil
 }
 
