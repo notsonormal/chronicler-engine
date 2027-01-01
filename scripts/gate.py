@@ -9,9 +9,9 @@
                                Chromium only, Windows build)
 
 The merge gate holds `gate_slot.SLOT` (`CHRONICLER_GATE_SLOT=0` disables it); the everyday gate
-takes no slot. The Go race tests (except guardrails), rapid suites, trace validation, and
-browser tests reuse cached passes unless `CHRONICLER_GATE_REUSE=0` (`CHRONICLER_FORCE_TRACES=1`
-forces traces).
+takes no slot. Unless `CHRONICLER_GATE_REUSE=0`, the Go race tests outside `internal/guardrails`,
+rapid suites, trace validation, and browser tests reuse cached passes. `CHRONICLER_FORCE_TRACES=1`
+ignores cached passes for trace validation.
 """
 
 import contextlib
@@ -198,9 +198,9 @@ def _non_guardrails_packages() -> list[str]:
     return pkgs
 
 
-def _race_tests(test_flags: list[str], jobs: str) -> None:
+def _race_tests(test_flags: list[str]) -> None:
     pkgs = _non_guardrails_packages()
-    _run_cmd(["go", "test", *test_flags, "-p", jobs, "-race", *RACE_BUILD_FLAGS, *pkgs])
+    _run_cmd(["go", "test", *test_flags, "-race", *RACE_BUILD_FLAGS, *pkgs])
 
 
 def gated(kind: str) -> tuple[str, list[str]]:
@@ -289,13 +289,12 @@ def _steps(test_flags: list[str], merge: bool, release: bool) -> None:
                 ),
             )
         )
-    jobs = str(2 * (os.cpu_count() or 1))
     if merge:
         steps.append(("guardrails", lambda: _guardrails_tests(test_flags)))
         steps.append(
             (
                 "go test -race",
-                lambda: gate_reuse.run_with_reuse("race", ["go_test_race"], lambda: _race_tests(test_flags, jobs)),
+                lambda: gate_reuse.run_with_reuse("race", ["go_test_race"], lambda: _race_tests(test_flags)),
             )
         )
         steps.append(
@@ -305,7 +304,7 @@ def _steps(test_flags: list[str], merge: bool, release: bool) -> None:
             )
         )
     else:
-        steps.append(("go test", lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "./..."])))
+        steps.append(("go test", lambda: _run_cmd(["go", "test", *test_flags, "./..."])))
     steps.append(("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"])))
     if merge:
         steps.append(

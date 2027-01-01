@@ -3,6 +3,7 @@ package guardrails_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -300,6 +301,8 @@ paths = [
     "scripts/hooks/pre-push",
     "scripts/gate_tree_pass.py",
     "CODING_STANDARDS.md",
+    ".agents/skills/vision/SKILL.md",
+    "tests/browser/layout.spec.ts",
     "docs/specs/screen.md",
     "go.mod",
 ]
@@ -323,16 +326,17 @@ func TestEveryReuseKeyIgnoresTheHookAndTreePass(t *testing.T) {
 	}
 	for _, step := range []string{"browser", "race", "rapid", "traces"} {
 		got := matches[step]
+		wantBrowserIgnored := step != "browser"
 		wantDocsIgnored := step != "race"
-		if len(got) != 5 || !got[0] || !got[1] || !got[2] || got[3] != wantDocsIgnored || got[4] {
-			t.Fatalf("%s exclusions for hooks, tree pass, root markdown, docs and go.mod: %v", step, got)
+		if len(got) != 7 || !got[0] || !got[1] || !got[2] || !got[3] || got[4] != wantBrowserIgnored || got[5] != wantDocsIgnored || got[6] {
+			t.Fatalf("%s exclusions for hooks, tree pass, root markdown, skills, browser tests, docs, and go.mod: %v", step, got)
 		}
 	}
 }
 
-const raceReuseStepHarness = `import contextlib, importlib.util, io, json, os, sys, types
+const raceReuseSuiteHarness = `import contextlib, importlib.util, io, json, os, sys, types
 
-root, result_path = sys.argv[1], sys.argv[2]
+root, actions_path, result_path = sys.argv[1], sys.argv[2], sys.argv[3]
 spec = importlib.util.spec_from_file_location("gate_under_test", os.path.join(root, "scripts", "gate.py"))
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
@@ -345,45 +349,142 @@ gate.rapid_suites = lambda flags: None
 gate.traces = lambda flags: None
 gate._browser_types = lambda: None
 
+# Call host-probe helpers once for real so the suite runs fast without re-walking /usr/share/fonts.
+host_system = gate.gate_reuse.system()
+host_go = gate.gate_reuse.go_toolchains()
+gate.gate_reuse.system = lambda: host_system
+gate.gate_reuse.go_toolchains = lambda: host_go
+
 orig_reuse = gate.gate_reuse.run_with_reuse
 def race_only_reuse(step, cmd, fn):
     if step == "race":
         return orig_reuse(step, cmd, fn)
 gate.gate_reuse.run_with_reuse = race_only_reuse
 
+recorded_cmds = []
 orig_run_cmd = gate._run_cmd
 def run_go_only(cmd, **kw):
+    if cmd[:2] == ["go", "list"]:
+        return orig_run_cmd(cmd, **kw)
+    if cmd[:2] == ["go", "test"]:
+        recorded_cmds.append(list(cmd))
+        log_path = os.environ.get("GATE_REUSE_TEST_LOG", "")
+        if "./internal/guardrails" in cmd:
+            if log_path:
+                with open(log_path, "a") as lf:
+                    lf.write("guardrails\n")
+            with open(os.path.join(root, "CODING_STANDARDS.md")) as sf:
+                if "FORBIDDEN" in sf.read():
+                    raise gate._StepFailed
+            return ""
+        if log_path:
+            with open(os.path.join(root, "internal", "app", "app.go")) as af:
+                val = "v2" if '"v2"' in af.read() else "ok"
+            with open(log_path, "a") as lf:
+                lf.write(f"app:{val}\n")
+        if os.environ.get("FORCE_APP_TEST_FAIL") == "1":
+            raise gate._StepFailed
+        with open(os.path.join(root, "data", "input.txt")) as df:
+            if "FAIL" in df.read():
+                raise gate._StepFailed
+        return ""
     if any("gen_diagrams.py" in str(arg) for arg in cmd):
         return ""
     return orig_run_cmd(cmd, **kw)
 gate._run_cmd = run_go_only
 
-out, err = io.StringIO(), io.StringIO()
-code = 0
-with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-    try:
-        gate._steps(["-vet=off"], True, False)
-    except gate._StepFailed:
-        code = 1
+with open(actions_path) as f:
+    actions = json.load(f)
 
-key = gate.gate_reuse.key_of("race", ["go_test_race"])
-pass_file = gate.gate_reuse.passes_of("race") / key
-with open(result_path, "w") as f:
-    json.dump({
+results = []
+for action in actions:
+    for rel, text in action.get("writes", {}).items():
+        path = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as wf:
+            wf.write(text)
+    saved_env = {}
+    env_updates = action.get("env", {})
+    for k, v in env_updates.items():
+        saved_env[k] = os.environ.get(k)
+        os.environ[k] = v
+    recorded_cmds.clear()
+    out, err = io.StringIO(), io.StringIO()
+    code = 0
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                gate._steps(["-vet=off"], True, False)
+            except gate._StepFailed:
+                code = 1
+    finally:
+        for k, prev in saved_env.items():
+            if prev is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = prev
+    key = gate.gate_reuse.key_of("race", ["go_test_race"])
+    pass_file = gate.gate_reuse.passes_of("race") / key
+    log_path = env_updates.get("GATE_REUSE_TEST_LOG", "")
+    log_text = open(log_path).read() if log_path and os.path.exists(log_path) else ""
+    results.append({
         "code": code,
         "key": key,
         "pass_exists": pass_file.is_file(),
+        "cmds": list(recorded_cmds),
+        "log": log_text,
         "out": out.getvalue(),
         "err": err.getvalue(),
-    }, f)
+    })
+
+with open(result_path, "w") as f:
+    json.dump(results, f)
 `
 
+type raceReuseAction struct {
+	Writes map[string]string `json:"writes,omitempty"`
+	Env    map[string]string `json:"env,omitempty"`
+}
+
 type raceReuseResult struct {
-	Code       int    `json:"code"`
-	Key        string `json:"key"`
-	PassExists bool   `json:"pass_exists"`
-	Out        string `json:"out"`
-	Err        string `json:"err"`
+	Code       int        `json:"code"`
+	Key        string     `json:"key"`
+	PassExists bool       `json:"pass_exists"`
+	Cmds       [][]string `json:"cmds"`
+	Log        string     `json:"log"`
+	Out        string     `json:"out"`
+	Err        string     `json:"err"`
+}
+
+func assertGoTestCmds(t *testing.T, cmds [][]string, wantRace bool) {
+	t.Helper()
+	wantCount := 1
+	if wantRace {
+		wantCount = 2
+	}
+	if len(cmds) != wantCount {
+		t.Fatalf("go test invocations = %d (%v), want %d", len(cmds), cmds, wantCount)
+	}
+	for _, cmd := range cmds {
+		if !slices.Contains(cmd, "-race") {
+			t.Fatalf("go test missing -race: %v", cmd)
+		}
+		if slices.Contains(cmd, "-p") {
+			t.Fatalf("go test unexpectedly passes -p: %v", cmd)
+		}
+	}
+	guardCmd := cmds[0]
+	if !slices.Contains(guardCmd, "./internal/guardrails") || slices.Contains(guardCmd, "example.com/reuse/internal/app") {
+		t.Fatalf("guardrails command = %v", guardCmd)
+	}
+	if wantRace {
+		raceCmd := cmds[1]
+		if !slices.Contains(raceCmd, "example.com/reuse/internal/app") ||
+			slices.Contains(raceCmd, "./internal/guardrails") ||
+			slices.Contains(raceCmd, "example.com/reuse/internal/guardrails") {
+			t.Fatalf("race command = %v", raceCmd)
+		}
+	}
 }
 
 func writeCheckoutFile(t *testing.T, root, rel, content string) {
@@ -397,31 +498,33 @@ func writeCheckoutFile(t *testing.T, root, rel, content string) {
 	}
 }
 
-func runRaceReuseStep(t *testing.T, repoRoot, cacheDir, logFile string, extraEnv ...string) (raceReuseResult, string) {
+func runRaceReuseSuite(t *testing.T, repoRoot, cacheDir, workDir string, actions []raceReuseAction) []raceReuseResult {
 	t.Helper()
-	resultPath := logFile + ".json"
-	cmd := exec.Command("python3", "-c", raceReuseStepHarness, repoRoot, resultPath)
+	actionsPath := filepath.Join(workDir, "actions.json")
+	resultPath := filepath.Join(workDir, "results.json")
+	rawActions, err := json.Marshal(actions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(actionsPath, rawActions, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("python3", "-c", raceReuseSuiteHarness, repoRoot, actionsPath, resultPath)
 	cmd.Dir = repoRoot
-	env := append(repoEnv(os.Environ(), cacheDir), "GATE_REUSE_TEST_LOG="+logFile)
-	env = append(env, extraEnv...)
-	cmd.Env = env
+	cmd.Env = repoEnv(os.Environ(), cacheDir)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("run race reuse harness: %v\n%s", err, out)
+		t.Fatalf("run race reuse suite: %v\n%s", err, out)
 	}
 	rawResult, err := os.ReadFile(resultPath)
 	if err != nil {
-		t.Fatalf("read race reuse result: %v\n%s", err, out)
+		t.Fatalf("read race reuse results: %v\n%s", err, out)
 	}
-	var res raceReuseResult
-	if err := json.Unmarshal(rawResult, &res); err != nil {
-		t.Fatalf("decode race reuse result %q: %v", rawResult, err)
+	var results []raceReuseResult
+	if err := json.Unmarshal(rawResult, &results); err != nil {
+		t.Fatalf("decode race reuse results %q: %v", rawResult, err)
 	}
-	logBytes, err := os.ReadFile(logFile)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	return res, string(logBytes)
+	return results
 }
 
 func TestGateRaceReuseSkipsOnlyWhenInputsMatch(t *testing.T) {
@@ -524,108 +627,121 @@ func TestApp(t *testing.T) {
 	stepNum := 0
 	nextLog := func() string {
 		stepNum++
-		return filepath.Join(logDir, string(rune('a'+stepNum))+".log")
+		return fmt.Sprintf("%s/step-%d.log", logDir, stepNum)
+	}
+	actions := []raceReuseAction{
+		// 0: Cold run: both guardrails and app run, pass stored.
+		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		// 1: Unchanged run: guardrails runs, race step is skipped.
+		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		// 2: Changing CODING_STANDARDS.md keeps the race key identical and still runs guardrails.
+		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nkeep clean\nupdated\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		// 3: A guardrail-breaking edit to CODING_STANDARDS.md fails even when race is cached.
+		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nFORBIDDEN\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		// 4: Changing docs/ changes the race key (non-guardrail packages read docs/) so race runs.
+		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nkeep clean\nupdated\n", "docs/specs/screen.md": "# Screen\nupdated\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		// 5: Changing data/ input changes the race key and runs race.
+		{Writes: map[string]string{"data/input.txt": "OK2\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		// 6: Changing a Go file changes the race key and runs race.
+		{Writes: map[string]string{"internal/app/app.go": "package app\n\nfunc Value() string { return \"v2\" }\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+		// 7: CHRONICLER_GATE_REUSE=0 forces race to run even when a stored pass exists.
+		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog(), "CHRONICLER_GATE_REUSE": "0"}},
+		// 8: A failing race run forgets an existing pass for that key.
+		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog(), "CHRONICLER_GATE_REUSE": "0", "FORCE_APP_TEST_FAIL": "1"}},
+		// 9: A failing race run with new inputs does not store a pass.
+		{Writes: map[string]string{"data/input.txt": "FAIL\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
+	}
+	results := runRaceReuseSuite(t, repoDir, cacheDir, logDir, actions)
+	if len(results) != len(actions) {
+		t.Fatalf("got %d results, want %d", len(results), len(actions))
 	}
 
-	// 1. Cold run: both guardrails and app run, pass stored.
-	res1, log1 := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
+	res1, res2, res3, resBrokenDoc := results[0], results[1], results[2], results[3]
+	resDocs, resData, resGo, resForced := results[4], results[5], results[6], results[7]
+	resForget, resFail := results[8], results[9]
+
 	if res1.Code != 0 || !res1.PassExists {
 		t.Fatalf("initial run failed or stored no pass: %+v\n%s%s", res1, res1.Out, res1.Err)
 	}
-	if !strings.Contains(log1, "guardrails\n") || !strings.Contains(log1, "app:ok\n") {
-		t.Fatalf("initial run log = %q, want both guardrails and app:ok", log1)
+	assertGoTestCmds(t, res1.Cmds, true)
+	if !strings.Contains(res1.Log, "guardrails\n") || !strings.Contains(res1.Log, "app:ok\n") {
+		t.Fatalf("initial run log = %q, want both guardrails and app:ok", res1.Log)
 	}
 
-	// 2. Unchanged run: guardrails runs, race step is skipped.
-	res2, log2 := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
 	if res2.Code != 0 || res2.Key != res1.Key || !res2.PassExists {
 		t.Fatalf("repeat run: %+v (want key %s)", res2, res1.Key)
 	}
-	if !strings.Contains(log2, "guardrails\n") || strings.Contains(log2, "app:") {
-		t.Fatalf("repeat run log = %q, want guardrails only", log2)
+	assertGoTestCmds(t, res2.Cmds, false)
+	if !strings.Contains(res2.Log, "guardrails\n") || strings.Contains(res2.Log, "app:") {
+		t.Fatalf("repeat run log = %q, want guardrails only", res2.Log)
 	}
 	if !strings.Contains(res2.Err, "skipped, the same inputs passed") {
 		t.Fatalf("repeat run stderr missing reuse message: %q", res2.Err)
 	}
 
-	// 3. Changing CODING_STANDARDS.md keeps the race key identical and still runs guardrails.
-	writeCheckoutFile(t, repoDir, "CODING_STANDARDS.md", "# Rules\nkeep clean\nupdated\n")
-	res3, log3 := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
 	if res3.Code != 0 || res3.Key != res1.Key {
 		t.Fatalf("doc edit run: %+v (want key %s)", res3, res1.Key)
 	}
-	if !strings.Contains(log3, "guardrails\n") || strings.Contains(log3, "app:") {
-		t.Fatalf("doc edit log = %q, want guardrails only", log3)
+	assertGoTestCmds(t, res3.Cmds, false)
+	if !strings.Contains(res3.Log, "guardrails\n") || strings.Contains(res3.Log, "app:") {
+		t.Fatalf("doc edit log = %q, want guardrails only", res3.Log)
 	}
 
-	// 4. A guardrail-breaking edit to CODING_STANDARDS.md fails even when race is cached.
-	writeCheckoutFile(t, repoDir, "CODING_STANDARDS.md", "# Rules\nFORBIDDEN\n")
-	resBrokenDoc, logBrokenDoc := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
 	if resBrokenDoc.Code == 0 {
 		t.Fatalf("broken doc edit passed unexpectedly: %+v", resBrokenDoc)
 	}
-	if !strings.Contains(logBrokenDoc, "guardrails\n") {
-		t.Fatalf("guardrails did not run on broken doc: %q", logBrokenDoc)
+	assertGoTestCmds(t, resBrokenDoc.Cmds, false)
+	if !strings.Contains(resBrokenDoc.Log, "guardrails\n") {
+		t.Fatalf("guardrails did not run on broken doc: %q", resBrokenDoc.Log)
 	}
-	writeCheckoutFile(t, repoDir, "CODING_STANDARDS.md", "# Rules\nkeep clean\nupdated\n")
 
-	// 5. Changing docs/ changes the race key (non-guardrail packages read docs/) so race runs.
-	writeCheckoutFile(t, repoDir, "docs/specs/screen.md", "# Screen\nupdated\n")
-	resDocs, logDocs := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
 	if resDocs.Code != 0 || resDocs.Key == res1.Key || !resDocs.PassExists {
 		t.Fatalf("docs/ edit should change key and run race: %+v (prev %s)", resDocs, res1.Key)
 	}
-	if !strings.Contains(logDocs, "app:ok\n") {
-		t.Fatalf("docs/ edit did not run race tests: %q", logDocs)
+	assertGoTestCmds(t, resDocs.Cmds, true)
+	if !strings.Contains(resDocs.Log, "app:ok\n") {
+		t.Fatalf("docs/ edit did not run race tests: %q", resDocs.Log)
 	}
 
-	// 6. Changing data/ input changes the race key and runs race.
-	writeCheckoutFile(t, repoDir, "data/input.txt", "OK2\n")
-	resData, logData := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
 	if resData.Code != 0 || resData.Key == resDocs.Key || !resData.PassExists {
 		t.Fatalf("data/ edit should change key and run race: %+v (prev %s)", resData, resDocs.Key)
 	}
-	if !strings.Contains(logData, "app:ok\n") {
-		t.Fatalf("data/ edit did not run race tests: %q", logData)
+	assertGoTestCmds(t, resData.Cmds, true)
+	if !strings.Contains(resData.Log, "app:ok\n") {
+		t.Fatalf("data/ edit did not run race tests: %q", resData.Log)
 	}
 
-	// 7. Changing a Go file changes the race key and runs race.
-	writeCheckoutFile(t, repoDir, "internal/app/app.go", "package app\n\nfunc Value() string { return \"v2\" }\n")
-	resGo, logGo := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
 	if resGo.Code != 0 || resGo.Key == resData.Key || !resGo.PassExists {
 		t.Fatalf("Go edit should change key and run race: %+v (prev %s)", resGo, resData.Key)
 	}
-	if !strings.Contains(logGo, "app:v2\n") {
-		t.Fatalf("Go edit did not run race tests: %q", logGo)
+	assertGoTestCmds(t, resGo.Cmds, true)
+	if !strings.Contains(resGo.Log, "app:v2\n") {
+		t.Fatalf("Go edit did not run race tests: %q", resGo.Log)
 	}
 
-	// 8. CHRONICLER_GATE_REUSE=0 forces race to run even when a stored pass exists.
-	resForced, logForced := runRaceReuseStep(t, repoDir, cacheDir, nextLog(), "CHRONICLER_GATE_REUSE=0")
 	if resForced.Code != 0 || resForced.Key != resGo.Key || !resForced.PassExists {
 		t.Fatalf("forced run: %+v (want key %s)", resForced, resGo.Key)
 	}
-	if !strings.Contains(logForced, "app:v2\n") {
-		t.Fatalf("CHRONICLER_GATE_REUSE=0 did not force race to run: %q", logForced)
+	assertGoTestCmds(t, resForced.Cmds, true)
+	if !strings.Contains(resForced.Log, "app:v2\n") {
+		t.Fatalf("CHRONICLER_GATE_REUSE=0 did not force race to run: %q", resForced.Log)
 	}
 	if !strings.Contains(resForced.Err, "CHRONICLER_GATE_REUSE=0") {
 		t.Fatalf("CHRONICLER_GATE_REUSE=0 stderr = %q", resForced.Err)
 	}
 
-	// 9a. A failing race run forgets an existing pass for that key.
-	resForget, _ := runRaceReuseStep(t, repoDir, cacheDir, nextLog(), "CHRONICLER_GATE_REUSE=0", "FORCE_APP_TEST_FAIL=1")
 	if resForget.Code == 0 {
 		t.Fatalf("forced failing race run passed unexpectedly")
 	}
+	assertGoTestCmds(t, resForget.Cmds, true)
 	if resForget.Key != resGo.Key || resForget.PassExists {
 		t.Fatalf("failing race run did not forget stored pass for %s: %+v", resGo.Key, resForget)
 	}
 
-	// 9b. A failing race run with new inputs does not store a pass.
-	writeCheckoutFile(t, repoDir, "data/input.txt", "FAIL\n")
-	resFail, _ := runRaceReuseStep(t, repoDir, cacheDir, nextLog())
 	if resFail.Code == 0 {
 		t.Fatalf("failing data/input.txt run passed unexpectedly")
 	}
+	assertGoTestCmds(t, resFail.Cmds, true)
 	if resFail.PassExists {
 		t.Fatalf("failing race run stored a pass for %s", resFail.Key)
 	}

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Lets scripts/gate.py skip a slow step that already passed with the same inputs.
 
-The steps are `browser`, `race`, `rapid` and `traces`: they have no cache of their own.
+The steps are `browser`, `race`, `rapid`, and `traces`. `browser`, `rapid`, and `traces` have
+no cache of their own. `race` avoids re-running `go test -race` on non-guardrail packages
+for 7 days.
 
     key=$(python3 scripts/gate_reuse.py check <step> <command...>)   # exit 0: a pass is stored, skip the step
     python3 scripts/gate_reuse.py store <step> "$key" <start> <command...>   # it passed; start: date +%s.%N
@@ -44,8 +46,8 @@ OTHER_STEPS_ONLY = (
 # TestTheImportsFollowTheLayers refuses it outside test files ("only a test file imports testkit"),
 # and it runs in every gate.
 # internal/guardrails runs uncached in scripts/gate.py so it always checks root *.md,
-# .agents/skills/, scripts/hooks/, and tests/browser/. Non-guardrail packages (render, server)
-# still read docs/, so docs/ stays in the race key.
+# .agents/skills/, scripts/hooks/, scripts/gate_tree_pass.py, and tests/browser/. Non-guardrail
+# packages (render, server) still read docs/, so docs/ stays in the race key.
 NOT_READ = {
     "browser": SHARED_NOT_READ + r"|models/|internal/guardrails/|internal/testkit/|.*_test\.go$|" + OTHER_STEPS_ONLY,
     "race": NON_DOCS_NOT_READ + r"|tests/browser/",
