@@ -19,6 +19,9 @@ func EditedNote(w world.World, changes world.AlsoChanged) string {
 	for _, tr := range changes.Triggers {
 		gone += " “" + tr.DisplayName() + "” is deleted, because it did nothing any more."
 	}
+	if changes.SystemPreset {
+		gone += " System preset is now Mode default, because the chosen preset does not allow this Narrator Mode."
+	}
 	return strings.TrimSpace(gone + NeedsNote(w, changes) + StartsNote(w, changes))
 }
 

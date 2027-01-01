@@ -218,3 +218,15 @@ Then the editor shows the description of that version and says that it is restor
 When the client presses Undo
 Then the editor shows the description that was current before the restore
 ```
+
+#### Scenario 20: The System preset of a World follows what its Narrator Mode allows
+
+```gherkin
+Given "the_pk_girl", an Interactive Fiction World with its own System preset
+When the client opens the World settings
+Then the System preset select shows that preset and offers Mode default and the Interactive Fiction presets
+When the client chooses Novel as the Narrator Mode
+Then the header says that System preset is now Mode default, and the select offers the Novel presets
+When the client chooses a Novel preset and reloads the page
+Then the select shows that preset
+```

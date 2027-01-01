@@ -56,7 +56,7 @@ When the client saves one of these, each on a fresh server:
 | POST /settings/text-check                    |
 | POST /prompt-presets                         |
 | POST /prompt-presets/:id/mode-default        |
-| POST /worlds/:key                            |
+| POST /worlds/:world_key/settings            |
 | POST /worlds/:key/delete                     |
 | POST /history/:id with a new text            |
 Then the response status is 200

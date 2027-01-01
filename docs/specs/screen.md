@@ -4,7 +4,7 @@ Endpoints:
 - `GET /` (the dashboard shell)
 - `GET /screen?parts=<names>`, `GET /screen?parts=<names>&game=<id>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&history_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>`, `GET /screen?parts=<names>&world_address=<address>` (with `&world_find=<words>` for Find and `&spoilers=1` for a World page), `GET /screen?parts=<names>&story_from=<messageID>`, `GET /screen?parts=<names>&context_mode=<next|sent>`, and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
-- `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /worlds/:key/edit`, `GET /fragment/worlds/:key/triggers/new`, `GET /fragment/worlds/:key/triggers/:trigger_key/edit`, `GET /fragment/worlds/:world_key/characters/new`, `GET /fragment/worlds/:world_key/characters/:key/edit`, `GET /fragment/worlds/:world_key/characters/:key/delete`, `GET /fragment/worlds/:world_key/characters/:key/copy`, `GET /fragment/worlds/:world_key/personas/new`, `GET /fragment/worlds/:world_key/personas/:key/edit`, `GET /fragment/worlds/:world_key/personas/:key/copy`, `GET /fragment/personas/new`, `GET /fragment/personas/:key/edit`, `GET /fragment/personas/:key/copy`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`, `GET /fragment/llm-messages/:id`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id` (each opens a dialog)
+- `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /fragment/worlds/:key/triggers/new`, `GET /fragment/worlds/:key/triggers/:trigger_key/edit`, `GET /fragment/worlds/:world_key/characters/new`, `GET /fragment/worlds/:world_key/characters/:key/delete`, `GET /fragment/worlds/:world_key/characters/:key/copy`, `GET /fragment/worlds/:world_key/personas/new`, `GET /fragment/worlds/:world_key/personas/:key/copy`, `GET /fragment/personas/new`, `GET /fragment/personas/:key/edit`, `GET /fragment/personas/:key/copy`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`, `GET /fragment/llm-messages/:id`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id` (each opens a dialog)
 - `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /events/trigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use`, `POST /rewrite/remove`, `POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change` and `POST /status/reset-busy` (Game-bound)
 - `GET /debug/is_busy`, `GET /debug/state`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id` (Game-bound)
 
@@ -271,10 +271,10 @@ Given an engine with an active Game and a second saved Game
 When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 
-When the client sends a POST for a record that does not exist to /history/:id, /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate, and /prompt-presets/:id/mode-default
+When the client sends a POST for a record that does not exist to /history/:id, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate, and /prompt-presets/:id/mode-default
 Then each response is a 400
 
-When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:id/edit, GET /fragment/prompt-presets/:id/view, GET /worlds/:key/edit, GET /fragment/connections/:id/edit and GET /fragment/llm-messages/:id for a record that does not exist
+When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:id/edit, GET /fragment/prompt-presets/:id/view, GET /fragment/connections/:id/edit and GET /fragment/llm-messages/:id for a record that does not exist
 Then each response is a 404
 And no body holds a form
 
@@ -330,14 +330,14 @@ When the client POST /history/:id for a Message that does not exist
 Then the first line of the body is "The edit was not saved: Message not found."
 And the sentence names no item
 
-When the client sends a missing-target POST to /worlds/:key, /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate and /prompt-presets/:id/mode-default
+When the client sends a missing-target POST to /connections/:id/edit, /connections/:id/delete, /prompt-presets/:id, /prompt-presets/:id/delete, /prompt-presets/:id/duplicate and /prompt-presets/:id/mode-default
 Then the first line of each body says what was not done and names the missing record
 
-When the client sends GET for a missing record to /fragment/games/:id/settings, /fragment/prompt-presets/:id/edit, /fragment/prompt-presets/:id/view, /worlds/:key/edit, /fragment/connections/:id/edit and /fragment/llm-messages/:id
+When the client sends GET for a missing record to /fragment/games/:id/settings, /fragment/prompt-presets/:id/edit, /fragment/prompt-presets/:id/view, /fragment/connections/:id/edit and /fragment/llm-messages/:id
 Then each response is a 404
 And the first line of each body starts with "The form was not opened:" and names the missing record
 
-When a create or edit fails across POST /prompt-presets, POST /prompt-presets/:id, POST /worlds/:key, POST /connections/add and POST /connections/:id/edit with a typed name holding "<b>"
+When a create or edit fails across POST /prompt-presets, POST /prompt-presets/:id, POST /connections/add and POST /connections/:id/edit with a typed name holding "<b>"
 Then each failed create or edit puts the escaped typed name in line 1, and never the old stored name
 
 When the client POST /games/abc/settings
@@ -369,7 +369,7 @@ And the body is one line, the sentence of that route: for example "The Game sett
 
 ```gherkin
 Given an engine whose storage fails one call at a time
-When the client sends the text-check save, the LLM record opener, the Preset view opener, the Preset edit, the Preset delete, the Preset duplicate, the Preset Mode default, the reset, the Game settings opener (reading the Game and reading the presets), the New Game opener (reading the Worlds and reading the presets), the World create, the World edit opener, the World update, the World delete and the Connection delete, each with the call that it needs failing
+When the client sends the text-check save, the LLM record opener, the Preset view opener, the Preset edit, the Preset delete, the Preset duplicate, the Preset Mode default, the reset, the Game settings opener (reading the Game and reading the presets), the New Game opener (reading the Worlds and reading the presets), the World create, the World create opener (reading the presets), the World edit opener, the World update, the World delete and the Connection delete, each with the call that it needs failing
 Then each response is a 500
 And each response carries no HX-Reswap
 And the second line of each body is the text of the engine error and nothing more

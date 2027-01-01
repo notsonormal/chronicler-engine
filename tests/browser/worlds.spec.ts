@@ -607,3 +607,32 @@ test("an older version is read, restored, and the restore undone", needsRealClic
   await page.locator("#world-undo").click();
   await expect(description).toHaveValue("Second change");
 });
+
+// [docs/specs/browser_worlds.md] SCENARIO: 20
+test("the System preset of a World follows what its Narrator Mode allows", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "the_pk_girl");
+
+  const select = (name: string) => page.locator(`#world-settings-the_pk_girl select[name="${name}"]`);
+  const preset = select("system_preset");
+  const offered = () =>
+    preset.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  await expect(preset).toHaveValue("system_if_plain");
+  expect(await offered()).toEqual(["", "system_if_default", "system_if_plain"]);
+
+  await select("narrator_mode").selectOption("novel");
+  await expect(page.locator(".frame-note")).toHaveAttribute(
+    "data-note",
+    "System preset is now Mode default, because the chosen preset does not allow this Narrator Mode.",
+  );
+  await expect(preset).toHaveValue("");
+  expect(await offered()).toEqual(["", "system_default"]);
+
+  await preset.selectOption("system_default");
+  await expect(page.locator("#world-saved")).toHaveAttribute("data-saved", /.*/);
+  await page.reload();
+  await waitForScreen(page);
+  await expect(preset).toHaveValue("system_default");
+});

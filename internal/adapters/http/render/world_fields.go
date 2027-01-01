@@ -186,8 +186,9 @@ func settingsBlocks(key ident.WorldKey, s worldeditor.Settings, images []views.P
 			f.choiceOf("narrative_perspective", "Perspective", "", choiceOptions(story.Perspectives, s.Perspective, story.PerspectiveLabel)),
 			f.choiceOf("narrative_tense", "Tense", "", choiceOptions(story.Tenses, s.Tense, story.TenseLabel)),
 		},
-		Hint: "New Games in this World start with this Narrator Mode, Perspective and Tense.",
+		Hint: "New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset.",
 	})
+	f.choice("system_preset", "System preset", "", optionList(s.SystemPresets, s.SystemPreset))
 	f.blocks = append(f.blocks, block{Check: &checkBlock{
 		blockForm: f.form("options_always_on"), Name: "options_always_on",
 		Label: "Generate options after each narration", On: s.OptionsAlwaysOn,

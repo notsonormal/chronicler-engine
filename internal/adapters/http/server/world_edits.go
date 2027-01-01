@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
@@ -45,14 +46,15 @@ func (s *server) saveWorldSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	key := ident.WorldKey(r.PathValue("world_key"))
 	edit, err := parseSettingsForm(r.PostForm)
+	var changes world.AlsoChanged
 	if err == nil {
-		err = s.Worlds.EditSettings(r.Context(), key, edit, nil)
+		changes, err = s.Worlds.EditSettings(r.Context(), key, edit, nil)
 	}
 	if err != nil {
 		s.writeSettingsError(w, r, key, saveWorldWords, err)
 		return
 	}
-	w.WriteHeader(http.StatusOK)
+	s.writeStoryNote(w, r, key, func(now world.World) string { return worldeditor.EditedNote(now, changes) })
 }
 
 // saveRoomImage saves the slot of the Default Room Image: an uploaded file, or else the picture
@@ -83,7 +85,7 @@ func (s *server) saveRoomImage(w http.ResponseWriter, r *http.Request) {
 		s.writeCardFormError(w, saveWorldWords, "", err)
 		return
 	}
-	if err := s.Worlds.EditSettings(r.Context(), key, edit, upload); err != nil {
+	if _, err := s.Worlds.EditSettings(r.Context(), key, edit, upload); err != nil {
 		s.writeSettingsError(w, r, key, saveWorldWords, err)
 		return
 	}
@@ -130,6 +132,9 @@ func parseSettingsForm(form url.Values) (world.SettingsEdit, error) {
 			return edit, errtext.Wrap(errtext.ErrInvalidInput, err.Error())
 		}
 		edit.Tense = &tense
+	}
+	if form.Has("system_preset") {
+		edit.SystemPreset = new(ident.PresetID(strings.TrimSpace(form.Get("system_preset"))))
 	}
 	// The checkbox follows a hidden field that says "false", so the last value counts.
 	if values := form["options_always_on"]; len(values) > 0 {

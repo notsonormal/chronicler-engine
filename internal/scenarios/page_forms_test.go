@@ -156,11 +156,20 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 				values.Set(other, f.values.Get(other))
 			}
 			values.Set(name, changed)
-			f.post(t, a, values)
+			// A change may also change something else, which the answer then says.
+			if f.multipart {
+				f.post(t, a, values)
+			} else if rec := a.Post(f.url, values); rec.Code != http.StatusOK {
+				t.Fatalf("POST %s %v = %d %q", f.url, values, rec.Code, rec.Body)
+			}
 			if got := read(f.id).Get(name); got != changed {
 				t.Errorf("%s: %s of %s = %q after the change to %q", page, name, f.id, got, changed)
 			}
-			f.post(t, a, f.values)
+			if f.multipart {
+				f.post(t, a, f.values)
+			} else if rec := a.Post(f.url, f.values); rec.Code != http.StatusOK {
+				t.Fatalf("POST %s %v = %d %q", f.url, f.values, rec.Code, rec.Body)
+			}
 		}
 	}
 }

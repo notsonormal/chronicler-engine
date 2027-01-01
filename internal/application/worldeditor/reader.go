@@ -7,6 +7,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -14,6 +15,7 @@ import (
 type Store interface {
 	Characters(ctx context.Context, key ident.WorldKey) ([]world.Character, error)
 	Personas(ctx context.Context) ([]world.Persona, error)
+	Presets(ctx context.Context) ([]preset.Preset, error)
 }
 
 type Reader struct {

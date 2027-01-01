@@ -58,6 +58,7 @@ fetch("/gone");
 fetch("/things/" + id);
 fetch(address);
 htmx.ajax("POST", "/screen");
+htmx.ajax("POST", save.path, { values: save.values });
 `},
 	})
 	want := []string{

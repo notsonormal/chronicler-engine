@@ -1,5 +1,7 @@
 package world
 
+import "github.com/notsonormal/chronicler-engine/internal/domain/ident"
+
 // SettingsEdit changes the fields of the World settings that are not nil.
 type SettingsEdit struct {
 	Name             *string
@@ -11,6 +13,7 @@ type SettingsEdit struct {
 	Perspective      *Perspective
 	Tense            *Tense
 	OptionsAlwaysOn  *bool
+	SystemPreset     *ident.PresetID
 }
 
 // EditSettings puts the fields of edit into the World. A World needs a name.
@@ -26,6 +29,7 @@ func (w *World) EditSettings(edit SettingsEdit) error {
 	set(&w.Perspective, edit.Perspective)
 	set(&w.Tense, edit.Tense)
 	set(&w.OptionsAlwaysOn, edit.OptionsAlwaysOn)
+	set(&w.SystemPreset, edit.SystemPreset)
 	return nil
 }
 

@@ -52,14 +52,13 @@ func populatedLog() views.StoryLog {
 func populatedNewGameForm() views.NewGameForm {
 	settings := views.GameSettingsValues{NarratorMode: "novel", Perspective: "second", Tense: "past", System: "s", OptionsAlwaysOn: true}
 	return views.NewGameForm{
-		Worlds:                []views.WorldChoice{{Key: "w", Name: "W <1>", Description: "A \"world\"", Settings: settings}},
+		Worlds:                []views.WorldChoice{{Key: "w", Name: "W <1>", Description: "A \"world\"", Settings: settings, ModeDefaults: map[string]views.ModeDefaults{"novel": {Perspective: "third", System: "s"}}}},
 		FirstWorldDescription: "A \"world\"",
 		Mode:                  []views.ChoiceOption{{Value: "novel", Label: "Novel", Selected: true}},
 		Perspectives:          []views.ChoiceOption{{Value: "second", Label: "Second person", Selected: true}},
 		Tenses:                []views.ChoiceOption{{Value: "past", Label: "Past", Selected: true}},
 		OptionsAlwaysOn:       true,
 		System:                []views.PresetOption{{Value: "s", Label: "S", Modes: "novel", Selected: true}, {Value: "t", Label: "T", Hidden: true}},
-		ModeDefaults:          map[string]views.ModeDefaults{"novel": {Perspective: "third", System: "s"}},
 		Personas: views.PersonaPicker{
 			WorldGroup: []views.PersonaChoice{{Key: "p", FitsWorlds: []string{"w"}, Name: "P", Selected: true}}, HasAny: true, HasVisible: true,
 			FreeGroup: []views.PersonaChoice{{Key: "f", FitsWorlds: []string{"w"}, Name: "F"}},

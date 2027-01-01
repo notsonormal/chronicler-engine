@@ -127,7 +127,7 @@ func TestWorldsCatalogueUpdateDeleteAndPreserveSections(t *testing.T) {
 	worlds := catalogue.NewWorlds(store)
 
 	name, description := "Alpha Keep Updated", "New desc"
-	if err := worlds.EditSettings(ctx, "keep", world.SettingsEdit{Name: &name, Description: &description}, nil); err != nil {
+	if _, err := worlds.EditSettings(ctx, "keep", world.SettingsEdit{Name: &name, Description: &description}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := worlds.Get(ctx, "keep")
@@ -269,7 +269,7 @@ func TestWorldReadAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 	worlds := catalogue.NewWorlds(store)
 
 	name := "X"
-	err := worlds.EditSettings(ctx, "missing", world.SettingsEdit{Name: &name}, nil)
+	_, err := worlds.EditSettings(ctx, "missing", world.SettingsEdit{Name: &name}, nil)
 	if !errors.Is(err, errtext.ErrNotFound) || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("update missing err = %v", err)
 	}

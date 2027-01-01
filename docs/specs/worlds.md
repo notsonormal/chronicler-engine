@@ -55,6 +55,7 @@ When the client asks for the editor of the World
 Then the fields post to /worlds/if_world/settings
 And the Narrator Mode, Perspective and Tense selects show the stored values
 And the page holds the hints of Description, Writing style, and of the three choices
+And the System preset select shows the World's own preset or Mode default
 ```
 
 #### Scenario 5: The Quick setup screen holds the fields that it posts
@@ -417,4 +418,64 @@ Then the page shows the changed value
 Given a World whose stored Narrator Mode the engine does not know
 When the World settings open
 Then the Narrator Mode shows the stored value, marked as unknown
+```
+
+### World System preset
+
+#### Scenario 45: A World System preset saves, shows on the World settings, and refuses invalid presets
+
+```gherkin
+Given a seeded World in Novel mode and a System preset "World System" that allows only Novel
+And an Interactive Fiction-only System preset "IF Only System" and a Quantifier preset "Quantifier X"
+When the client POST /worlds/{key}/settings with system_preset="system_world"
+Then the response is a 200 with an empty body
+And the stored World carries system_preset "system_world"
+And the World settings show "Mode default" first and "World System" selected, and offer no preset of another kind or Mode
+When the client saves a preset that is missing, that is of another kind, or that does not allow Novel
+Then the response is a 400 whose first line says that the World was not saved and why
+And the stored World still carries system_preset "system_world"
+When the client saves narrator_mode="interactive_fiction"
+Then the stored World carries no system_preset
+And the response says that System preset is now Mode default
+```
+
+#### Scenario 46: A new Game takes its World's System preset and the Mode defaults for the other presets
+
+```gherkin
+Given a seeded World in Interactive Fiction mode with system_preset "World System", a System preset that allows Interactive Fiction and carries "World preset instructions."
+And a Novel mode default System preset that differs from "World System"
+When the client GET /fragment/games/new
+Then the System preset select has "World System" selected
+And the Quantifier, Objective check, Impersonate and Options selects have the Interactive Fiction Mode defaults selected
+And the World option's data-settings carries its System preset "World System"
+And the World option's data-mode-defaults carries "World System" for Interactive Fiction and the Novel Mode default for Novel
+When a Game of that World is created without choosing presets
+Then the Game's System preset is "World System"
+When the client GET /fragment/games/{game_id}/settings for that Game
+Then the form's data-mode-defaults carries "World System" for Interactive Fiction and the Novel Mode default for Novel
+```
+
+#### Scenario 47: A World with an absent System preset shows it as missing and starting refuses it
+
+```gherkin
+Given a seeded World in Interactive Fiction mode with system_preset "gone_world_system", which no stored preset has
+When the client GET /fragment/games/new
+Then the System preset select has "(missing) gone_world_system" selected
+When the client POST /games for that World with the form fields that the New Game form sent
+Then the response is a 400 naming "gone_world_system" and saying it was not found
+And no Game of that World is created
+```
+
+#### Scenario 48: A World with an absent System preset can be renamed but not change its preset or Mode
+
+```gherkin
+Given a seeded World in Novel mode with system_preset "gone_world_system", which no stored preset has
+When the client saves the name "Renamed World" and then the same system_preset
+Then the stored World is named "Renamed World" and still carries system_preset "gone_world_system"
+And the World settings show "(missing) gone_world_system" selected
+When the client saves system_preset="other_missing_system"
+Then the response is a 400 saying "Preset not found: other_missing_system"
+When the client saves narrator_mode="interactive_fiction"
+Then the response is a 400 saying "Preset not found: gone_world_system"
+And the stored World still carries system_preset "gone_world_system"
 ```

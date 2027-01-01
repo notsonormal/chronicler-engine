@@ -283,6 +283,14 @@ func (p Preset) CheckUsedInMode(mode world.NarratorMode) error {
 	return nil
 }
 
+// A use that the stored preset already did not allow stays editable.
+func (p Preset) CheckUsedInModeAfterEdit(previous Preset, mode world.NarratorMode) error {
+	if !previous.Allows(mode) {
+		return nil
+	}
+	return p.CheckUsedInMode(mode)
+}
+
 func (p Preset) Validate() error {
 	switch p.Type {
 	case System, Quantifier, ObjectiveCheck, Impersonate, Options:

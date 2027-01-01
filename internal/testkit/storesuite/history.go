@@ -375,12 +375,12 @@ func testHistoryHoldsImages(t *testing.T, design storetest.Design) {
 		e := newEditing(t, env)
 		storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, e.env.Store, world.WorldMeta{Key: "mine", Name: "Mine"}))
 		ref := e.uploaded("cora")
-		_, err := e.characters.Add(ctx, "mine", "Cora")
+		cora, err := e.characters.Add(ctx, "mine", "Cora")
 		storetest.WantOK(t, "add cora", err)
-		_, err = e.characters.Edit(ctx, "mine", "cora",
+		_, err = e.characters.Edit(ctx, "mine", cora,
 			world.CharacterEdit{CardEdit: world.CardEdit{ProfileImage: &ref}}, catalogue.PortraitUploads{})
 		storetest.WantOK(t, "give cora a portrait", err)
-		storetest.WantOK(t, "delete cora", e.deleteCharacter(ctx, "mine", "cora"))
+		storetest.WantOK(t, "delete cora", e.deleteCharacter(ctx, "mine", cora))
 		e.wantImage("Undo can show it", ref, nil)
 		e.reopen(b)
 		storetest.WantOK(t, "Undo", e.undo("mine"))

@@ -223,5 +223,6 @@ func TestUndoIsRefusedForAPersonaInUse(t *testing.T) {
 }
 
 func rename(ctx context.Context, worlds *catalogue.Worlds, key ident.WorldKey, name string) error {
-	return worlds.EditSettings(ctx, key, world.SettingsEdit{Name: &name}, nil)
+	_, err := worlds.EditSettings(ctx, key, world.SettingsEdit{Name: &name}, nil)
+	return err
 }

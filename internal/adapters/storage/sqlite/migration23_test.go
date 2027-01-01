@@ -49,7 +49,8 @@ func TestMigration23GivesAStoredWorldAnEmptyHistory(t *testing.T) {
 	storetest.WantErr(t, "Undo before the first edit", err, errtext.ErrInvalidInput)
 
 	after := "After"
-	storetest.WantOK(t, "EditSettings", worlds.EditSettings(ctx, "old_world", world.SettingsEdit{Description: &after}, nil))
+	_, err = worlds.EditSettings(ctx, "old_world", world.SettingsEdit{Description: &after}, nil)
+	storetest.WantOK(t, "EditSettings", err)
 	first, err := worlds.Version(ctx, "old_world", 1)
 	storetest.WantOK(t, "Version 1", err)
 	if first.World.Description != "Before" {

@@ -136,7 +136,7 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
 	}
 	name, description := "Harbor Mystery (Edited)", "Fog hangs over the old pier at midnight."
 	edit := world.SettingsEdit{Name: &name, Description: &description}
-	if err := worlds.EditSettings(ctx, "harbor_mystery", edit, nil); err != nil {
+	if _, err := worlds.EditSettings(ctx, "harbor_mystery", edit, nil); err != nil {
 		t.Fatalf("catalogue.EditSettings: %v", err)
 	}
 	if err := store.Close(); err != nil {

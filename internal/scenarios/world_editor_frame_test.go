@@ -22,8 +22,8 @@ func TestEveryFieldOfTheWorldSettingsIsReadAndChanged(t *testing.T) {
 		base := "/worlds/" + url.PathEscape(string(w.Key)) + "/settings"
 		page := editURI(string(w.Key))
 		forms := pageForms(getHTML(t, a, page), base)
-		if len(forms) != 9 {
-			t.Fatalf("%s: %d forms post to %s, want the 8 fields and the Default Room Image", w.Key, len(forms), base)
+		if len(forms) != 10 {
+			t.Fatalf("%s: %d forms post to %s, want the 9 fields and the Default Room Image", w.Key, len(forms), base)
 		}
 		for _, form := range forms {
 			form.post(t, a, form.values)

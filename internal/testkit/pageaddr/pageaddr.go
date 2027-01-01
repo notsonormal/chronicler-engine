@@ -106,6 +106,7 @@ var (
 	// The fourth group is the delimiter that follows the literal.
 	firstLiteral = regexp.MustCompile("^\\s*(?:\"([^\"\\n]*)\"|'([^'\\n]*)'|`([^`]*)`)\\s*([,)+])")
 	verbArgument = regexp.MustCompile("^\\s*[\"'`](\\w+)[\"'`]\\s*,")
+	replayed     = regexp.MustCompile(`^\s*"POST",\s*save\.path,`)
 )
 
 // A template value that is one action comes whole from Go code: only an answer shows it, and
@@ -170,6 +171,11 @@ func arguments(rest string) string {
 func (r Routes) checkCall(function, args string) string {
 	method := http.MethodGet
 	if function == "htmx.ajax" {
+		// The save queue of the page sends again an address that htmx read from a template, and
+		// CheckFiles reads the addresses of the templates.
+		if replayed.MatchString(args) {
+			return ""
+		}
 		verb := verbArgument.FindStringSubmatch(args)
 		if verb == nil {
 			return function + ": the method is not a literal, so the check cannot read it"

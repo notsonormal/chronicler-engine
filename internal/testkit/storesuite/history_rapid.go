@@ -216,7 +216,7 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 	case "delete persona":
 		err = personas.Delete(ctx, key, ident.PersonaKey(pick(personaKeys)))
 	default:
-		err = worlds.EditSettings(ctx, key, world.SettingsEdit{Description: &e.text}, nil)
+		_, err = worlds.EditSettings(ctx, key, world.SettingsEdit{Description: &e.text}, nil)
 	}
 	return err
 }

@@ -19,6 +19,8 @@ type AlsoChanged struct {
 	Starts []ident.ScenarioID
 	// DefaultScenario says that the World no longer has a chosen default starting scenario.
 	DefaultScenario bool
+	// SystemPreset says that the World no longer has its own System preset.
+	SystemPreset bool
 	// Triggers are the deleted ones.
 	Triggers []Trigger
 	// Loads are the Triggers that stay and load less.

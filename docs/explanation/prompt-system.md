@@ -4,6 +4,10 @@
 
 OpenAI-compatible chat APIs expect the `system` role to carry instructions and the `user` role to carry context. The preset's core directives therefore go into the `system` message, and the scene state goes into `user` messages.
 
+## Presets per Narrator Mode
+
+Each Narrator Mode has its own defaults, so a player who switches Mode gets prompts suited to that stance without picking each one. A World can name a System preset because some Worlds need another narrator voice or length. An absent preset shows as missing, because a silent fallback would hide a broken World file.
+
 ## Shared assembly for story calls
 
 Every narrator-style call, including the Objective check, shares `prompt.AssembleWithCut`. Voices, relationships, Secrets, and memory rules then stay consistent across protagonist replies, Rewrites, and offered Actions. Sharing one path also keeps a loaded lore entry from sitting under a post-cut heading before a cut drops its anchor Message.

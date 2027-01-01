@@ -33,17 +33,23 @@ func (e *ReadError) Unwrap() error { return e.Err }
 
 type PresetInUseError struct {
 	ModeDefault bool
+	WorldCount  int
 	GameCount   int
 }
 
 func (e *PresetInUseError) Error() string {
-	if e.ModeDefault {
+	switch {
+	case e.ModeDefault:
 		return "Preset is a mode default; change the default before deleting"
-	}
-	if e.GameCount == 1 {
+	case e.WorldCount == 1:
+		return "Cannot delete preset used by 1 World"
+	case e.WorldCount > 1:
+		return fmt.Sprintf("Cannot delete preset used by %d Worlds", e.WorldCount)
+	case e.GameCount == 1:
 		return "Cannot delete preset used by 1 game"
+	default:
+		return fmt.Sprintf("Cannot delete preset used by %d games", e.GameCount)
 	}
-	return fmt.Sprintf("Cannot delete preset used by %d games", e.GameCount)
 }
 
 func (e *PresetInUseError) Unwrap() error { return errtext.ErrInUse }

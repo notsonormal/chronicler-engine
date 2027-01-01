@@ -236,8 +236,8 @@ Then GET /images/<hash> answers 404
 
 ```gherkin
 Given World "source_world" with Character "aria" having a Persona relationship and a relationship with Character "bram", and World "target_world"
-When the client GET /fragment/worlds/source_world/characters/aria/edit
-Then the response is 200 and renders the Persona option selected without flagging it as a missing Character
+When the client asks for the page of "aria"
+Then the page shows both relationships and does not flag the Persona one as a missing Character
 When the client POST /worlds/source_world/characters/aria with updated Persona relationship text and POST /worlds/source_world/characters/aria/copy to "world:target_world"
 Then both the updated Character in "source_world" and the copy in "target_world" preserve the Persona relationship and the relationship with "bram"
 ```

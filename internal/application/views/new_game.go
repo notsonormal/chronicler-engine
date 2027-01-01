@@ -8,6 +8,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -34,6 +35,7 @@ type GameSettingsValues struct {
 type WorldChoice struct {
 	Key, Name, Description string
 	Settings               GameSettingsValues
+	ModeDefaults           map[string]ModeDefaults
 }
 
 type ModeDefaults struct {
@@ -41,8 +43,6 @@ type ModeDefaults struct {
 	ObjectiveCheck                                        string
 }
 
-// FitsWorlds drives the script that hides the Personas of other Worlds when the player picks
-// a World. Hidden is the initial state, for the first World of the form.
 type PersonaChoice struct {
 	Key, Name, Description string
 	FitsWorlds             []string
@@ -56,7 +56,6 @@ type PersonaPicker struct {
 	FirstDescription      string
 }
 
-// With no World the form is empty.
 type NewGameForm struct {
 	Worlds                []WorldChoice // the first is the chosen one
 	FirstWorldDescription string
@@ -67,7 +66,6 @@ type NewGameForm struct {
 	System, Quantifier    []PresetOption
 	ObjectiveCheck        []PresetOption
 	Impersonate, Options  []PresetOption
-	ModeDefaults          map[string]ModeDefaults
 	Personas              PersonaPicker
 }
 
@@ -104,20 +102,13 @@ func (r *Reader) NewGameForm(ctx context.Context, active *ident.GameID, chosen i
 	if err != nil {
 		return NewGameForm{}, err
 	}
-	form := NewGameForm{ModeDefaults: map[string]ModeDefaults{}, Personas: pickPersona(personas, worlds)}
+	form := NewGameForm{Personas: pickPersona(personas, worlds)}
 	for _, w := range worlds {
 		bundle, _ := cfg.PresetsOf(w.NarratorMode)
 		form.Worlds = append(form.Worlds, WorldChoice{
-			Key: string(w.Key), Name: w.Name, Description: w.Description, Settings: valuesOf(story.SettingsOf(w, bundle)),
+			Key: string(w.Key), Name: w.Name, Description: w.Description,
+			Settings: valuesOf(story.SettingsOf(w, bundle)), ModeDefaults: modeDefaultsForWorld(cfg, w),
 		})
-	}
-	for _, mode := range story.NarratorModes {
-		bundle, _ := cfg.PresetsOf(mode)
-		defaults := valuesOf(story.SettingsOf(world.World{WorldMeta: world.WorldMeta{NarratorMode: mode}}, bundle))
-		form.ModeDefaults[string(mode)] = ModeDefaults{
-			Perspective: string(story.DefaultPerspective(mode)), System: defaults.System, Quantifier: defaults.Quantifier,
-			ObjectiveCheck: defaults.ObjectiveCheck, Impersonate: defaults.Impersonate, Options: defaults.Options,
-		}
 	}
 	picked := form.Worlds[0]
 	form.FirstWorldDescription = picked.Description
@@ -146,6 +137,20 @@ func byName[T any](list []T, nameAndKey func(T) (string, string)) {
 	})
 }
 
+func modeDefaultsForWorld(cfg settings.Settings, w world.World) map[string]ModeDefaults {
+	out := make(map[string]ModeDefaults, len(story.NarratorModes))
+	for _, mode := range story.NarratorModes {
+		bundle, _ := cfg.PresetsOf(mode)
+		bundle = story.PresetsForWorldMode(w, mode, bundle)
+		out[string(mode)] = ModeDefaults{
+			Perspective: string(story.DefaultPerspective(mode)), System: string(bundle.System),
+			Quantifier: string(bundle.Quantifier), ObjectiveCheck: string(bundle.ObjectiveCheck),
+			Impersonate: string(bundle.Impersonate), Options: string(bundle.Options),
+		}
+	}
+	return out
+}
+
 func valuesOf(s story.GameSettings) GameSettingsValues {
 	return GameSettingsValues{
 		NarratorMode: string(s.NarratorMode), Perspective: string(s.Perspective), Tense: string(s.Tense),
@@ -166,18 +171,23 @@ func choices[T ~string](values []T, selected T, label func(T) string, descriptio
 	return out
 }
 
-// A preset that the Mode does not allow is hidden unless it is the selected one, and a selected
-// id that no preset has shows as a "(missing)" option, so the select never sends another preset
-// than the Game's own.
+// A hidden or missing selected preset still sends the Game's own id, never another preset.
 func presetOptions(all []preset.Preset, kind preset.Type, mode world.NarratorMode, selected string) []PresetOption {
+	out := matchingPresetOptions(all, kind, mode, selected)
+	found := slices.ContainsFunc(out, func(o PresetOption) bool { return o.Selected })
+	if !found {
+		out = append([]PresetOption{{Value: selected, Label: "(missing) " + selected, Modes: string(mode), Selected: true}}, out...)
+	}
+	return out
+}
+
+func matchingPresetOptions(all []preset.Preset, kind preset.Type, mode world.NarratorMode, selected string) []PresetOption {
 	var out []PresetOption
-	found := false
 	for _, p := range all {
 		if p.Type != kind {
 			continue
 		}
 		isSelected := string(p.ID) == selected
-		found = found || isSelected
 		var modes []string
 		for _, m := range story.NarratorModes {
 			if p.Allows(m) {
@@ -188,9 +198,6 @@ func presetOptions(all []preset.Preset, kind preset.Type, mode world.NarratorMod
 			Value: string(p.ID), Label: p.Name, Modes: strings.Join(modes, " "),
 			Selected: isSelected, Hidden: !isSelected && !p.Allows(mode),
 		})
-	}
-	if !found {
-		out = append([]PresetOption{{Value: selected, Label: "(missing) " + selected, Modes: string(mode), Selected: true}}, out...)
 	}
 	return out
 }

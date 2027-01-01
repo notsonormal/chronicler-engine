@@ -67,6 +67,7 @@ type WorldSnapshot struct {
 	Name            string         `json:"name"`
 	StoryFrame      string         `json:"story_frame"`
 	WritingStyle    string         `json:"writing_style"`
+	SystemPreset    ident.PresetID `json:"system_preset,omitempty"`
 	OptionsAlwaysOn bool           `json:"options_always_on"`
 	Scenarios       []Scenario     `json:"scenarios"`
 	Objectives      []Objective    `json:"objectives"`

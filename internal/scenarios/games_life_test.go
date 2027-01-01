@@ -817,7 +817,7 @@ func TestGameSettingsFormShowsDisplayNameFixedWorldPersonaAndSettings(t *testing
 		`<span class="game-settings-fixed">Amy</span>`,
 		`aria-describedby="game-settings-mode-description game-settings-mode-hint"`,
 		`id="game-settings-mode-description">You type short Actions. The narrator turns them into what your Persona does and says.</p>`,
-		`id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>`,
+		`id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults. In the World's own Mode, the World's System preset is used if it has one.</p>`,
 		`<textarea id="game-settings-authors-note" name="authors_note" rows="4" aria-describedby="game-settings-authors-note-hint">Keep everyone honest.</textarea>`,
 		`<details class="game-settings-advanced">`,
 		`data-error-slot="game-settings"`,
@@ -973,8 +973,9 @@ func TestGameFormsCarryWorldAndModeDefaultsJSON(t *testing.T) {
 
 	newForm := openForm(t, a)
 	worldBody := selectBody(t, newForm, "world_key")
-	dataSettingsRe := regexp.MustCompile(`value="([^"]*)"[^>]*data-settings="([^"]*)"`)
+	dataSettingsRe := regexp.MustCompile(`value="([^"]*)"[^>]*data-settings="([^"]*)"[^>]*data-mode-defaults="([^"]*)"`)
 	worldSettings := map[string]map[string]any{}
+	worldModeDefaults := map[string]string{}
 	for _, m := range dataSettingsRe.FindAllStringSubmatch(worldBody, -1) {
 		var parsed map[string]any
 		if err := json.Unmarshal([]byte(html.UnescapeString(m[2])), &parsed); err != nil {
@@ -984,6 +985,7 @@ func TestGameFormsCarryWorldAndModeDefaultsJSON(t *testing.T) {
 			t.Errorf("world %s data-settings unexpectedly carries authors_note: %v", m[1], parsed)
 		}
 		worldSettings[m[1]] = parsed
+		worldModeDefaults[m[1]] = html.UnescapeString(m[3])
 	}
 	if len(worldSettings) != 2 {
 		t.Fatalf("worldSettings keys = %v", worldSettings)
@@ -1000,19 +1002,15 @@ func TestGameFormsCarryWorldAndModeDefaultsJSON(t *testing.T) {
 	}
 
 	modeDefaultsRe := regexp.MustCompile(`data-mode-defaults="([^"]*)"`)
-	mNew := modeDefaultsRe.FindStringSubmatch(newForm)
-	if mNew == nil {
-		t.Fatalf("new game form missing data-mode-defaults:\n%s", newForm)
-	}
 	settingsForm := openSettingsForm(t, a, a.Game)
 	mEdit := modeDefaultsRe.FindStringSubmatch(settingsForm)
 	if mEdit == nil {
 		t.Fatalf("settings form missing data-mode-defaults:\n%s", settingsForm)
 	}
-	rawNew := html.UnescapeString(mNew[1])
+	rawNew := worldModeDefaults["test"]
 	rawEdit := html.UnescapeString(mEdit[1])
 	if rawNew != rawEdit {
-		t.Fatalf("mode defaults differ between forms:\nnew:  %s\nedit: %s", rawNew, rawEdit)
+		t.Fatalf("mode defaults differ between the World option and the settings form:\nnew:  %s\nedit: %s", rawNew, rawEdit)
 	}
 	var defaults map[string]map[string]string
 	if err := json.Unmarshal([]byte(rawNew), &defaults); err != nil {

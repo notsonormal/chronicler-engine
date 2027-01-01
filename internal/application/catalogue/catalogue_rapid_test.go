@@ -398,7 +398,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				tag := m.nextTag(rt)
 				w, exists := m.worlds[wk]
 				name, description := "Edited "+tag, "Edited desc "+tag
-				err := worldsSvc.EditSettings(ctx, wk, world.SettingsEdit{Name: &name, Description: &description}, nil)
+				_, err := worldsSvc.EditSettings(ctx, wk, world.SettingsEdit{Name: &name, Description: &description}, nil)
 				if !exists {
 					if !errors.Is(err, errtext.ErrNotFound) {
 						rt.Fatalf("update missing world %q err = %v", wk, err)

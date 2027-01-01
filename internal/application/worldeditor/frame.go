@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -63,6 +64,9 @@ type Settings struct {
 	Perspective      world.Perspective
 	Tense            world.Tense
 	OptionsAlwaysOn  bool
+	SystemPreset     string
+	// SystemPresets are the choices of SystemPreset. The first is the Mode default, whose key is empty.
+	SystemPresets []Option
 }
 
 // Edit reads the editor of a World with part selected. found is false when there is no such World.
@@ -90,8 +94,13 @@ func (r *Reader) Edit(ctx context.Context, key ident.WorldKey, part world.PartRe
 		frame.Settings = &Settings{
 			Name: w.Name, Description: w.Description, StoryFrame: w.StoryFrame, WritingStyle: w.WritingStyle,
 			DefaultRoomImage: w.DefaultRoomImage, NarratorMode: w.NarratorMode, Perspective: w.Perspective,
-			Tense: w.Tense, OptionsAlwaysOn: w.OptionsAlwaysOn,
+			Tense: w.Tense, OptionsAlwaysOn: w.OptionsAlwaysOn, SystemPreset: string(w.SystemPreset),
 		}
+		presets, err := r.store.Presets(ctx)
+		if err != nil {
+			return Frame{}, false, err
+		}
+		frame.Settings.SystemPresets = systemPresets(presets, w)
 	}
 	if find != "" {
 		frame.Hits = search(c, find)
@@ -161,4 +170,29 @@ func ownerOf(w world.World, t world.Trigger) ident.ObjectiveKey {
 
 func ref[K ~string](kind world.PartKind, key K) world.PartRef {
 	return world.PartRef{Kind: kind, Key: string(key)}
+}
+
+// systemPresets are the System presets that the World's Narrator Mode allows, and the stored one
+// also when it is not among them.
+func systemPresets(all []preset.Preset, w world.World) []Option {
+	var out []Option
+	stored := Option{Key: string(w.SystemPreset), Name: "(missing) " + string(w.SystemPreset)}
+	found := w.SystemPreset == ""
+	for _, p := range all {
+		if p.Type != preset.System {
+			continue
+		}
+		if p.ID == w.SystemPreset {
+			stored.Name = p.Name
+		}
+		if p.Allows(w.NarratorMode) {
+			out = append(out, Option{Key: string(p.ID), Name: p.Name})
+			found = found || p.ID == w.SystemPreset
+		}
+	}
+	world.SortByNameThenKey(out, func(o Option) (string, string) { return o.Name, o.Key })
+	if !found {
+		out = append(out, stored)
+	}
+	return append([]Option{{Name: "Mode default"}}, out...)
 }
