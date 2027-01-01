@@ -166,8 +166,6 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 		BudgetFmt: formatTokenCount(v.HistorySpace.BudgetTokens),
 		LeftFmt:   formatTokenCount(v.HistorySpace.LeftTokens),
 		Pct:       meterPct(v.HistorySpace.UsedTokens, v.HistorySpace.BudgetTokens),
-		Active:    v.HistorySpace.Active,
-		Over:      v.HistorySpace.BudgetTokens > 0 && v.HistorySpace.UsedTokens > v.HistorySpace.BudgetTokens,
 	}
 	data.StoryMemory = contextMeterData{
 		UsedFmt:   formatTokenCount(v.StoryMemory.UsedTokens),

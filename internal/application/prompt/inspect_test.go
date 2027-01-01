@@ -1,6 +1,7 @@
 package prompt_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -82,4 +83,64 @@ func TestInspectWithCutReportsDroppedMemoryEntriesAndOverflow(t *testing.T) {
 	if len(overflowInsp.Built.Parts) == 0 || len(overflowInsp.Built.Messages) == 0 {
 		t.Fatal("expected InspectWithCut to return parts and messages even on overflow")
 	}
+}
+
+func TestInspectWithCutReportsHistoryUsedCardPartnersAndSystemOverflowBoundary(t *testing.T) {
+	t.Parallel()
+
+	t.Run("HistoryUsed sums kept entry tokens and CardPartners records perKept characters", func(t *testing.T) {
+		t.Parallel()
+		n := loreSample()
+		n.History = []prompt.HistoryMessage{
+			{ID: 1, Role: ports.RoleAssistant, Text: "Opening rain."},
+			{ID: 2, Role: ports.RoleUser, Text: "Ask Katryn about the vault."},
+			{ID: 3, Role: ports.RoleAssistant, Text: "Look closely."},
+		}
+		n.LoadedEntries = story.LoadedEntries{
+			Characters: map[ident.CharacterID]ident.MessageID{"katryn": 2},
+			Lore:       map[ident.LoreKey]ident.MessageID{"vault": 2},
+		}
+		res := prompt.ReserveCut(n, roomy)
+		insp := prompt.InspectWithCut(n, roomy, res)
+		var wantHist int
+		for _, tok := range res.EntryTokens()[insp.KeptFrom:] {
+			wantHist += tok
+		}
+		if wantHist <= 0 || insp.HistoryUsed != wantHist {
+			t.Fatalf("HistoryUsed = %d, want %d", insp.HistoryUsed, wantHist)
+		}
+		if !insp.CardPartners["laurie"]["laurie"] || insp.CardPartners["laurie"]["katryn"] {
+			t.Fatalf("laurie partners = %v, want only laurie", insp.CardPartners["laurie"])
+		}
+		if !insp.CardPartners["katryn"]["laurie"] || !insp.CardPartners["katryn"]["katryn"] {
+			t.Fatalf("katryn partners = %v, want laurie and katryn", insp.CardPartners["katryn"])
+		}
+	})
+
+	t.Run("SystemOverflow boundary matches ResponseTokens system limit", func(t *testing.T) {
+		t.Parallel()
+		n := sample()
+		n.Preset.Role = strings.Repeat("Follow the scene rules carefully. ", 25)
+		probe := prompt.ReserveCut(n, roomy)
+		probeInsp := prompt.InspectWithCut(n, roomy, probe)
+		_, probeErr := (prompt.Budget{MaxContext: 1200, MaxOutput: 1}).ResponseTokens(1200, 0)
+		var oe *prompt.OverflowError
+		if !errors.As(probeErr, &oe) {
+			t.Fatalf("expected OverflowError, got %v", probeErr)
+		}
+		systemReserve := 1200 - oe.Max
+		threshold := probeInsp.SystemTokens + systemReserve
+
+		atBoundary := prompt.Budget{MaxContext: threshold, MaxHistory: 1000, MaxOutput: 100}
+		inspAt := prompt.InspectWithCut(n, atBoundary, prompt.ReserveCut(n, atBoundary))
+		if inspAt.SystemOverflow {
+			t.Fatalf("SystemOverflow = true at MaxContext == threshold (%d), want false", threshold)
+		}
+
+		overBoundary := prompt.Budget{MaxContext: threshold - 1, MaxHistory: 1000, MaxOutput: 100}
+		inspOver := prompt.InspectWithCut(n, overBoundary, prompt.ReserveCut(n, overBoundary))
+		if !inspOver.SystemOverflow {
+			t.Fatalf("SystemOverflow = false at MaxContext == threshold-1 (%d), want true", threshold-1)
+		}
+	})
 }
