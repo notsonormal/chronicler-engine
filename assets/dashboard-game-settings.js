@@ -1,5 +1,5 @@
 function gameSettingsForm(element) {
-  const form = element.closest("form[data-mode-defaults]");
+  const form = element.closest("form[data-game-settings]");
   return form && form.closest("#edit-dialog") ? form : null;
 }
 
@@ -21,15 +21,22 @@ function chooseValue(select, value) {
 function showPresetsOf(form, mode) {
   for (const field of modeTaggedSelects(form)) {
     for (const option of field.options) {
-      const modes = (option.dataset.modes || "").split(" ");
+      const modes = option.dataset.modes.split(" ");
       option.hidden = !option.selected && !modes.includes(mode);
     }
   }
 }
 
+// The server computes each World's per-Mode defaults with the World's own System preset rule.
+function modeDefaultsFor(form, mode) {
+  const worldSelect = form.elements.world_key;
+  const option = worldSelect && worldSelect.selectedOptions[0];
+  const defaults = JSON.parse((option && option.dataset.modeDefaults) || form.dataset.modeDefaults || "{}");
+  return { ...(defaults[mode] || {}) };
+}
+
 function switchMode(form, select) {
-  const defaults = JSON.parse(form.dataset.modeDefaults);
-  const to = defaults[select.value] || {};
+  const to = modeDefaultsFor(form, select.value);
   for (const field of modeTaggedSelects(form)) chooseValue(field, to[field.name]);
   chooseValue(form.elements.narrative_perspective, to.narrative_perspective);
   showPresetsOf(form, select.value);
@@ -99,10 +106,24 @@ document.addEventListener("change", function (evt) {
   const target = evt.target;
   if (!(target instanceof HTMLSelectElement)) return;
   const form = gameSettingsForm(target);
-  if (!form) return;
-  if (target.name === "narrator_mode") switchMode(form, target);
-  if (target.name === "world_key") fillWorldDefaults(form, target);
-  showDescription(target);
+  if (form) {
+    if (target.name === "narrator_mode") switchMode(form, target);
+    if (target.name === "world_key") fillWorldDefaults(form, target);
+    showDescription(target);
+    return;
+  }
+  const dialogForm = target.closest("[data-dialog-form] form");
+  if (!dialogForm || !dialogForm.querySelector("select[data-mode-tagged]")) return;
+  if (target.name === "narrator_mode") {
+    for (const field of modeTaggedSelects(dialogForm)) {
+      const option = field.selectedOptions[0];
+      const modes = option ? option.dataset.modes.split(" ") : [];
+      if (!modes.includes(target.value) && Array.from(field.options).some((o) => o.value === "")) field.value = "";
+    }
+  }
+  if (target.name === "narrator_mode" || target.hasAttribute("data-mode-tagged")) {
+    showPresetsOf(dialogForm, dialogForm.elements.narrator_mode.value);
+  }
 });
 
 // The dialog sits outside every part, so it reads lock changes from the Games panel's

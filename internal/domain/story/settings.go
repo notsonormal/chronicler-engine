@@ -75,6 +75,15 @@ func oneOf[T ~string](known []T, value T, what string) (T, error) {
 	return value, nil
 }
 
+// PresetsForWorldMode is the single home of the rule that a World's System preset replaces
+// the Mode default in the World's own Narrator Mode only.
+func PresetsForWorldMode(w world.World, mode world.NarratorMode, bundle settings.ModePresetBundle) settings.ModePresetBundle {
+	if mode == w.NarratorMode && w.SystemPreset != "" {
+		bundle.System = w.SystemPreset
+	}
+	return bundle
+}
+
 func SettingsOf(w world.World, bundle settings.ModePresetBundle) GameSettings {
 	return GameSettings{
 		NarratorMode:    w.NarratorMode,
@@ -83,7 +92,7 @@ func SettingsOf(w world.World, bundle settings.ModePresetBundle) GameSettings {
 		OptionsAlwaysOn: w.OptionsAlwaysOn,
 		Nudges:          NudgesNormal,
 		Events:          EventsNormal,
-		Presets:         bundle,
+		Presets:         PresetsForWorldMode(w, w.NarratorMode, bundle),
 	}
 }
 

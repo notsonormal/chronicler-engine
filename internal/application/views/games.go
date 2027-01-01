@@ -144,8 +144,10 @@ func (r *Reader) GameSettingsForm(ctx context.Context, id ident.GameID) (GameSet
 		return GameSettingsForm{}, false, err
 	}
 	worldName := string(g.WorldKey)
+	var worldMeta world.WorldMeta
 	if w, err := r.store.World(ctx, g.WorldKey); err == nil {
 		worldName = w.Name
+		worldMeta = w.WorldMeta
 	} else if !errors.Is(err, errtext.ErrNotFound) {
 		return GameSettingsForm{}, false, err
 	}
@@ -163,15 +165,7 @@ func (r *Reader) GameSettingsForm(ctx context.Context, id ident.GameID) (GameSet
 	if err != nil {
 		return GameSettingsForm{}, false, err
 	}
-	modeDefaults := make(map[string]ModeDefaults, len(story.NarratorModes))
-	for _, mode := range story.NarratorModes {
-		bundle, _ := cfg.PresetsOf(mode)
-		defaults := valuesOf(story.SettingsOf(world.World{WorldMeta: world.WorldMeta{NarratorMode: mode}}, bundle))
-		modeDefaults[string(mode)] = ModeDefaults{
-			Perspective: string(story.DefaultPerspective(mode)), System: defaults.System, Quantifier: defaults.Quantifier,
-			ObjectiveCheck: defaults.ObjectiveCheck, Impersonate: defaults.Impersonate, Options: defaults.Options,
-		}
-	}
+	modeDefaults := modeDefaultsForWorld(cfg, world.World{WorldMeta: worldMeta})
 	held := false
 	if snap, ok := r.snapshotFor(g.ID); ok {
 		held = snap.Status.SendHeld

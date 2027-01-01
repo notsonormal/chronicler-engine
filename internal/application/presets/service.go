@@ -1,5 +1,3 @@
-// Package presets manages custom and built-in prompt presets: validation,
-// copy-on-edit creation and updates, duplication, and atomic deletion.
 package presets
 
 import (
@@ -31,7 +29,7 @@ type CreateInput struct {
 	// AllowedModes selects permitted Narrator Modes; nil defaults to both modes.
 	AllowedModes   []world.NarratorMode
 	OptionCount    *int
-	ResponseLength string // optional; empty leaves ResponseLength unset
+	ResponseLength string // empty leaves it unset
 }
 
 type UpdateInput struct {
@@ -54,7 +52,6 @@ type Service struct {
 	newID func() ident.PresetID
 }
 
-// Store.Options.OnCommit notifies the revision ledger.
 func New(store ports.Store) *Service {
 	return &Service{
 		store: store,
@@ -251,9 +248,9 @@ func NextCopyName(siblings []preset.Preset, src preset.Preset) string {
 	}
 }
 
-// Delete removes a custom preset atomically inside one storage transaction.
-// Built-in, mode-default, and Game-usage checks run inside Store.DeletePreset so concurrent
-// Game creation, Game settings updates, and Mode default changes cannot leave a dangling ID.
+// The usage checks run inside Store.DeletePreset, so concurrent Game creation, Game settings
+// updates and Mode default changes cannot leave a dangling ID. A World can still name an absent
+// preset, after an import, an Undo or a concurrent edit: the forms show it as missing.
 func (s *Service) Delete(ctx context.Context, id ident.PresetID) error {
 	return s.store.DeletePreset(ctx, id)
 }

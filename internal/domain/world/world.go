@@ -128,6 +128,7 @@ type WorldMeta struct {
 	Description       string           `json:"description"`
 	StoryFrame        string           `json:"story_frame"`
 	WritingStyle      string           `json:"writing_style"`
+	SystemPreset      ident.PresetID   `json:"system_preset,omitempty"`
 	DefaultRoomImage  string           `json:"default_room_image"`
 	Scenarios         []Scenario       `json:"scenarios"`
 	DefaultScenarioID ident.ScenarioID `json:"default_scenario_id"`

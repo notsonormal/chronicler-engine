@@ -34,6 +34,7 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 			Description:      "World description",
 			StoryFrame:       "Story frame text",
 			WritingStyle:     "Writing style text",
+			SystemPreset:     "system_default",
 			DefaultRoomImage: "data/images/field_world/default.png",
 			Scenarios: []world.Scenario{{
 				ID:             "s1",

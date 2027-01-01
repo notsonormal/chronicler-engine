@@ -458,7 +458,7 @@ And the form has a required display_name field holding "The Long Road"
 And it shows the name of the Game's World and the name of its Persona as text, with no world_key and no persona_key field
 And the narrator_mode select has "interactive_fiction" selected, the narrative_perspective select "third" and the narrative_tense select "present"
 And the narrator_mode select names `game-settings-mode-description`, which says what the Interactive Fiction narrator does
-And the narrator_mode select names the hint `game-settings-mode-hint`, which says that a Mode change also sets the Perspective and the prompt presets to that Mode's defaults
+And the narrator_mode select names the hint `game-settings-mode-hint`, which says that a Mode change also sets the Perspective and the prompt presets to that Mode's defaults, and that in the World's own Mode the World's System preset is used if it has one
 And the options_always_on checkbox is checked
 And the Author's Note field holds the Game's Author's Note
 And a closed details element (`game-settings-advanced`) holds the four preset selects, each with the Game's preset selected
@@ -516,11 +516,11 @@ Given a seeded world with key "test" in Novel mode with perspective "second", te
 And a seeded world with key "if_world" in Interactive Fiction mode with perspective "third", tense "present" and "Generate options after each narration" on
 And a Novel mode and an Interactive Fiction mode whose System, Quantifier, Impersonate and Options presets differ from each other and from the presets of the active Game
 When the client GET /fragment/games/new
-Then the option of each World carries the Game settings that a Game of that World starts with: its Narrator Mode, Perspective, Tense and "Generate options after each narration", the presets of its Narrator Mode
+Then the option of each World carries data-settings with the Game settings that a Game of that World starts with: its Narrator Mode, Perspective, Tense and "Generate options after each narration", and the presets of its Narrator Mode
+And the option of each World carries data-mode-defaults with, for each Narrator Mode, its System, Quantifier, Impersonate and Options presets and its default Perspective
 And the option of each World carries no authors_note
-And the form carries, for each Narrator Mode, its System, Quantifier, Impersonate and Options presets and its default Perspective
 When the client GET /fragment/games/{game_id}/settings
-Then the form carries the same defaults of each Narrator Mode
+Then the form carries data-mode-defaults with the same defaults of each Narrator Mode
 ```
 
 #### Scenario 40: The New Game form lists the World of the tab's or initial Game first and the other Worlds by name
@@ -864,4 +864,15 @@ Then the response status is "200 OK"
 And GET /fragment/games/{game_id}/settings renders nudges as "instant" and events as "instant"
 When the client POST /games/{game_id}/settings with nudges="bogus" or events="bogus"
 Then each response status is "400 BAD_REQUEST" and writes nothing
+```
+
+#### Scenario 70: Importing a Game file remaps a World's System preset and reuses the World on a re-import
+
+```gherkin
+Given a Game file whose World names a custom System preset "Shared World System" and whose Game also uses that preset
+And an install whose preset "Shared World System" differs from the file's preset
+When the client POST /games/import with that Game file
+Then the imported Game and its imported World both name the same newly copied System preset instead of "Shared World System"
+When the client POST /games/import with that same Game file again
+Then the second imported Game links to the existing imported World without adding another World
 ```

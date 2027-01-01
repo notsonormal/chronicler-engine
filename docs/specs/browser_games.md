@@ -281,3 +281,28 @@ Then the edit dialog closes
 When the client reloads the page and opens Game settings again
 Then Nudges shows "instant" and Events shows "instant"
 ```
+
+#### Scenario 23: A World's System preset fills a new Game and returns after a Narrator Mode switch away and back
+
+```gherkin
+Given the New Game form is open and a World in Interactive Fiction mode names its own System preset "World System"
+When the client chooses that World and a Persona
+Then the Narrator Mode select shows Interactive Fiction and the System preset select shows "World System"
+And the other preset selects show the Interactive Fiction Mode defaults
+When the client chooses Novel
+Then the System preset select shows the Novel Mode default and hides "World System"
+When the client chooses Interactive Fiction again
+Then the System preset select shows "World System" again
+```
+
+#### Scenario 24: Existing Game settings restore a World's System preset after a Narrator Mode switch away and back
+
+```gherkin
+Given a Game in Novel mode of a World that names its own System preset "World System"
+When the client opens Game settings
+Then the Narrator Mode select shows Novel and the System preset select shows "World System"
+When the client chooses Interactive Fiction
+Then the System preset select shows the Interactive Fiction System preset
+When the client chooses Novel again
+Then the System preset select shows "World System" again
+```
