@@ -1,11 +1,13 @@
 package jobsteps_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
@@ -74,5 +76,30 @@ func TestWorldEditBetweenJobsIsSeenBySecondJob(t *testing.T) {
 	last := msgs[len(msgs)-1]
 	if last.Kind != story.MessageEventNarration || last.Swipes[0].EventRecord == nil || last.Swipes[0].EventRecord.TriggerKey != "post_edit_event" {
 		t.Fatalf("second Job did not evaluate edited Trigger: last=%+v", last)
+	}
+}
+
+func TestUpdateCardEditNotFoundInsideTxVsMissingGame(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+
+	_, err := env.jstore.SetCardChangeUndone(ctx, jobspec.GameID(999999), jobspec.CardChangeUndo{CardChangeID: 1, Undone: true})
+	var inv *jobspec.InvalidError
+	if !errors.As(err, &inv) {
+		t.Fatalf("missing game err = %v, want InvalidError", err)
+	}
+
+	_, err = newSteps(env, &faultStore{Store: env.store, failMethod: "TxCards", err: errtext.ErrNotFound}, env.clock, nil).Store().
+		SetCardChangeUndone(ctx, env.gameID, jobspec.CardChangeUndo{CardChangeID: 1, Undone: true})
+	if !errors.Is(err, errtext.ErrNotFound) || errors.As(err, &inv) {
+		t.Fatalf("tx ErrNotFound = %v, want raw ErrNotFound", err)
+	}
+
+	boom := errors.New("disk full")
+	_, err = newSteps(env, &faultStore{Store: env.store, failMethod: "Update", err: boom}, env.clock, nil).Store().
+		SetCardChangeUndone(ctx, env.gameID, jobspec.CardChangeUndo{CardChangeID: 1, Undone: true})
+	if !errors.Is(err, boom) || errors.As(err, &inv) {
+		t.Fatalf("updateErr = %v, want raw boom error", err)
 	}
 }

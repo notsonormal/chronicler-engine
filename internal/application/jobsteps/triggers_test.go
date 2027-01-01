@@ -873,3 +873,70 @@ func TestEventsInstantInActionJob(t *testing.T) {
 		t.Fatalf("EventsInstant did not fire ev_delayed on first narration: kind=%v rec=%+v", last.Kind, last.Swipes[0].EventRecord)
 	}
 }
+
+func TestReadyEventSuccessAndErrors(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	rig := newTriggerRig(t, []world.Trigger{{
+		Key:       "manual_bell",
+		RoomID:    "yard",
+		Narration: &world.TriggerNarration{Name: "Bell", Direction: "{{user}} hears the bell."},
+	}})
+	updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
+
+	msgs, err := rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story", err)
+	msgID := msgs[len(msgs)-1].ID
+	jstore := rig.bridge.Store()
+
+	fired, err := jstore.ReadyEvent(ctx, rig.game, msgID, "manual_bell")
+	storetest.WantOK(t, "ReadyEvent", err)
+	if !fired.Manual || fired.TriggerKey != "manual_bell" || fired.Name != "Bell" || !strings.Contains(fired.Text, "hears the bell") {
+		t.Fatalf("ReadyEvent fired = %+v", fired)
+	}
+
+	var inv *jobspec.InvalidError
+	if _, err := jstore.ReadyEvent(ctx, rig.game, msgID, "unknown_trigger"); !errors.As(err, &inv) {
+		t.Fatalf("ReadyEvent(unknown) = %v, want InvalidError", err)
+	}
+	if _, err := jstore.ReadyEvent(ctx, rig.game, msgID+1, "manual_bell"); !errors.As(err, &inv) {
+		t.Fatalf("ReadyEvent(wrong msg) = %v, want InvalidError", err)
+	}
+
+	boom := errors.New("boom")
+	for _, method := range []string{"Game", "World", "Persona", "StoryWindow", "CardChanges", "PlayerChanges"} {
+		faulty := &faultStore{Store: rig.store, failMethod: method, err: boom}
+		if _, err := jobsteps.New(faulty, nil, fixedClock{}, nil, nil).Store().ReadyEvent(ctx, rig.game, msgID, "manual_bell"); err == nil {
+			t.Fatalf("ReadyEvent(%s err) = nil, want error", method)
+		}
+	}
+}
+
+func TestAddEventManualTriggerLoadsAndNoopSaveSwipeState(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+	w := alphaWorld(t, env)
+	w.Lorebook.Entries = append(w.Lorebook.Entries, world.LoreEntry{
+		Key: "vault_lore", Name: "Vault", Text: "Deep vault.", Mode: world.LoadKeyed, Keys: []string{"vault"},
+	})
+	w.Triggers = append(w.Triggers, world.Trigger{
+		Key:   "manual_vault",
+		Loads: world.TriggerLoads{Lore: []ident.LoreKey{"vault_lore"}},
+	})
+
+	fired := &jobspec.Fired{TriggerKey: "manual_vault", Repeat: true, Name: "Vault", Text: "Open the vault.", Manual: true}
+	storetest.WantOK(t, "AddEvent(manual)", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		return tx.AddEvent(ctx, env.gameID, &w, fired, "A quiet beat.", nil, jobspec.CutFloor{NoCut: true})
+	}))
+	st := activeState(t, env)
+	if _, ok := st.LoadedEntries.Lore["vault_lore"]; !ok {
+		t.Fatalf("vault_lore not loaded by manual AddEvent: %+v", st.LoadedEntries.Lore)
+	}
+
+	storetest.WantOK(t, "AddEvent(noop)", newSteps(env, &faultStore{
+		Store: env.store, failMethod: "SaveSwipeState", err: errors.New("unexpected SaveSwipeState"),
+	}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		return tx.AddEvent(ctx, env.gameID, &w, nil, "Nothing matches here.", nil, jobspec.CutFloor{NoCut: true})
+	}))
+}

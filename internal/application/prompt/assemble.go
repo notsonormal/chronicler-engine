@@ -581,9 +581,6 @@ func (r *renderer) renderPromptInner(
 		if !needMeta {
 			return
 		}
-		if cardPartners == nil {
-			cardPartners = make(map[ident.CharacterID]map[ident.CharacterID]bool)
-		}
 		snap := maps.Clone(partners)
 		for _, k := range charIDs {
 			if k.Kind == world.EntryCharacter {

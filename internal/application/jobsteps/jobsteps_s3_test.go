@@ -230,6 +230,11 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 	if !strings.Contains(req.Messages[len(req.Messages)-1].Text, "Ring loudly.") {
 		t.Fatalf("event retry missing stored event direction:\n%s", req.Messages[len(req.Messages)-1].Text)
 	}
+	for _, m := range req.Messages {
+		if strings.Contains(m.Text, "A bell tolls.") {
+			t.Fatalf("event retry should exclude old event swipe text from history:\n%s", m.Text)
+		}
+	}
 	storetest.WantOK(t, "AddSwipe event", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.AddSwipe(ctx, env.gameID, evJID, nil, evRes.World, "The bronze bell booms twice.", nil, jobspec.CutFloor{NoCut: true})
 	}))

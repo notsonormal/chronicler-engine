@@ -306,9 +306,6 @@ func loadWindowedRowsWithOpening(
 	openingMsgs []story.Message,
 	windowStart int,
 ) ([]story.Row, []prompt.HistoryMessage, string, int, error) {
-	if len(outline) == 0 {
-		return nil, nil, "", 0, nil
-	}
 	windowStart = max(0, min(windowStart, len(outline)))
 	rows := RowsFromOutline(outline)
 	history := stubHistoryFromOutline(outline)
@@ -476,9 +473,7 @@ func (p *WindowedCutPlan) EnsureRowsFrom(ctx context.Context, store ports.Store,
 		}
 		p.History[idx] = hm
 		for ri := range p.Results {
-			if idx < len(p.Results[ri].Narration.History) {
-				p.Results[ri].Narration.History[idx] = hm
-			}
+			p.Results[ri].Narration.History[idx] = hm
 		}
 	}
 	p.WindowStart = fromIdx

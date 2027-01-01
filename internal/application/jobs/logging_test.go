@@ -164,12 +164,49 @@ func TestTheLogOfTwoPanicsHoldsAlsoThatOfTheObjectiveCheck(t *testing.T) {
 	})
 }
 
-func loggedWorld(t *testing.T) (*jobsuite.World, *syncLogBuffer) {
+func TestSaveOptionsFailureLogsOnlyWhenSetDockFails(t *testing.T) {
+	t.Parallel()
+	t.Run("SetDock succeeds", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			w, buf := loggedWorld(t, jobsuite.Toggles(true, false))
+			defer w.Finish()
+
+			w.Model.Next(jobspec.RoleOptions, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallTimedOut}}})
+			if r := w.Typed("go"); r.Refusal != nil {
+				t.Fatalf("Typed refused: %+v", r.Refusal)
+			}
+			w.Settle()
+			if warnCount := strings.Count(buf.String(), `msg="job step failed"`); warnCount != 1 {
+				t.Fatalf("expected 1 warning when SetDock succeeds, got %d:\n%s", warnCount, buf.String())
+			}
+		})
+	})
+	t.Run("SetDock fails", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			w, buf := loggedWorld(t, jobsuite.Toggles(true, false))
+			defer w.Finish()
+
+			w.Model.Next(jobspec.RoleOptions, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallTimedOut}}})
+			w.Store.Fail(jobsuite.OpSetDock, jobsuite.Once())
+			if r := w.Typed("go"); r.Refusal != nil {
+				t.Fatalf("Typed refused: %+v", r.Refusal)
+			}
+			w.Settle()
+			if warnCount := strings.Count(buf.String(), `msg="job step failed"`); warnCount != 2 {
+				t.Fatalf("expected 2 warnings when SetDock also fails, got %d:\n%s", warnCount, buf.String())
+			}
+		})
+	})
+}
+
+func loggedWorld(t *testing.T, opts ...jobsuite.Option) (*jobsuite.World, *syncLogBuffer) {
 	t.Helper()
 	buf := &syncLogBuffer{}
 	log := slog.New(slog.NewTextHandler(buf, nil))
 	return jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
 		d.Log = log
 		return jobs.New(d)
-	}), buf
+	}, opts...), buf
 }

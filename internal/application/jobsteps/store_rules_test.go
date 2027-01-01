@@ -17,6 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -158,6 +159,86 @@ type faultStore struct {
 	failAfter  int
 	err        error
 	badActive  bool
+	emptyStory bool
+	badSwipe   bool
+	txChats    map[ident.MessageID]story.RewriteChat
+}
+
+func (s *faultStore) Game(ctx context.Context, id ident.GameID) (story.Game, error) {
+	if err := s.take("Game"); err != nil {
+		return story.Game{}, err
+	}
+	return s.Store.Game(ctx, id)
+}
+
+func (s *faultStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
+	if err := s.take("Story"); err != nil {
+		return nil, err
+	}
+	if s.emptyStory {
+		return nil, nil
+	}
+	msgs, err := s.Store.Story(ctx, id)
+	if err == nil && s.badSwipe && len(msgs) > 0 {
+		msgs[len(msgs)-1].ActiveSwipeIndex = len(msgs[len(msgs)-1].Swipes)
+	}
+	return msgs, err
+}
+
+func (s *faultStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
+	if err := s.take("Dock"); err != nil {
+		return story.Dock{}, err
+	}
+	return s.Store.Dock(ctx, id)
+}
+
+func (s *faultStore) Settings(ctx context.Context) (settings.Settings, error) {
+	if err := s.take("Settings"); err != nil {
+		return settings.Settings{}, err
+	}
+	return s.Store.Settings(ctx)
+}
+
+func (s *faultStore) Persona(ctx context.Context, key ident.PersonaKey) (world.Persona, error) {
+	if err := s.take("Persona"); err != nil {
+		return world.Persona{}, err
+	}
+	return s.Store.Persona(ctx, key)
+}
+
+func (s *faultStore) Preset(ctx context.Context, id ident.PresetID) (preset.Preset, error) {
+	if err := s.take("Preset"); err != nil {
+		return preset.Preset{}, err
+	}
+	return s.Store.Preset(ctx, id)
+}
+
+func (s *faultStore) World(ctx context.Context, key ident.WorldKey) (world.World, error) {
+	if err := s.take("World"); err != nil {
+		return world.World{}, err
+	}
+	return s.Store.World(ctx, key)
+}
+
+func (s *faultStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error) {
+	if err := s.take("CardChanges"); err != nil {
+		return nil, err
+	}
+	return s.Store.CardChanges(ctx, id)
+}
+
+func (s *faultStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error) {
+	if err := s.take("PlayerChanges"); err != nil {
+		return nil, err
+	}
+	return s.Store.PlayerChanges(ctx, id)
+}
+
+func (s *faultStore) StoryWindow(ctx context.Context, id ident.GameID, q ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	if err := s.take("StoryWindow"); err != nil {
+		return ports.StoryWindow{}, err
+	}
+	return s.Store.StoryWindow(ctx, id, q)
 }
 
 func (s *faultStore) take(method string) error {
@@ -288,6 +369,34 @@ func (t *faultTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes
 		return nil, err
 	}
 	return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes)
+}
+
+func (t *faultTx) Game() (story.Game, error) {
+	if err := t.store.take("TxGame"); err != nil {
+		return story.Game{}, err
+	}
+	return t.GameTx.Game()
+}
+
+func (t *faultTx) Cards() ([]world.Character, world.Persona, error) {
+	if err := t.store.take("TxCards"); err != nil {
+		return nil, world.Persona{}, err
+	}
+	return t.GameTx.Cards()
+}
+
+func (t *faultTx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
+	if t.store.txChats != nil {
+		return t.store.txChats, nil
+	}
+	return t.GameTx.RewriteChats()
+}
+
+func (t *faultTx) HistoryCuts() ([]story.HistoryCutRecord, error) {
+	if err := t.store.take("HistoryCuts"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.HistoryCuts()
 }
 
 func (t *faultTx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error) {
@@ -1430,4 +1539,214 @@ func TestSaveMemoryAssignsConsecutivePositionsAndDropsOutOfRangeCardChanges(t *t
 			t.Fatalf("CardChanges = %+v, want none because the source lies outside the uncovered entries", changes)
 		}
 	})
+}
+
+func TestStoreAdapterReadCheckActiveRoomAndStoryHasText(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+
+	has, err := newSteps(env, &faultStore{Store: env.store, badSwipe: true}, env.clock, nil).Store().StoryHasText(ctx, env.gameID)
+	storetest.WantOK(t, "StoryHasText(badSwipe)", err)
+	if has {
+		t.Fatal("StoryHasText with out-of-range swipe = true, want false")
+	}
+
+	for _, rec := range []jobspec.Record{
+		jobspec.RecordStory, jobspec.RecordDock, jobspec.RecordSettings,
+		jobspec.RecordPersona, jobspec.RecordPreset, jobspec.RecordStartState,
+	} {
+		storetest.WantOK(t, "Read("+string(rec)+")", env.jstore.Read(ctx, env.gameID, rec))
+	}
+
+	boom := errors.New("boom")
+	checkReadErr := func(name, failMethod string, rec, want jobspec.Record) {
+		t.Helper()
+		st := newSteps(env, &faultStore{Store: env.store, failMethod: failMethod, err: boom}, env.clock, nil).Store()
+		err := st.Read(ctx, env.gameID, rec)
+		var re *jobspec.ReadError
+		if !errors.As(err, &re) || re.Record != want {
+			t.Fatalf("%s: err = %v, want ReadError(%s)", name, err, want)
+		}
+	}
+	checkReadErr("RecordStory", "Story", jobspec.RecordStory, jobspec.RecordStory)
+	checkReadErr("RecordDock", "Dock", jobspec.RecordDock, jobspec.RecordDock)
+	checkReadErr("RecordSettings", "Settings", jobspec.RecordSettings, jobspec.RecordSettings)
+	checkReadErr("RecordPersona(game)", "Game", jobspec.RecordPersona, jobspec.RecordGame)
+	checkReadErr("RecordPersona(persona)", "Persona", jobspec.RecordPersona, jobspec.RecordPersona)
+	checkReadErr("RecordPreset(game)", "Game", jobspec.RecordPreset, jobspec.RecordGame)
+	checkReadErr("RecordPreset(preset)", "Preset", jobspec.RecordPreset, jobspec.Record("preset sys-default"))
+
+	if err := newSteps(env, &faultStore{Store: env.store, failMethod: "Game", err: boom}, env.clock, nil).Store().CheckActiveRoom(ctx, env.gameID, nil); err == nil {
+		t.Fatal("CheckActiveRoom(gameErr) = nil, want error")
+	}
+	if err := newSteps(env, &faultStore{Store: env.store, failMethod: "World", err: boom}, env.clock, nil).Store().CheckActiveRoom(ctx, env.gameID, nil); err == nil {
+		t.Fatal("CheckActiveRoom(worldErr) = nil, want error")
+	}
+}
+
+func TestTransactionReadsGameAndSettingsAndPropagatesErrors(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+
+	storetest.WantOK(t, "Update ok", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		g, err := tx.Game(ctx, env.gameID)
+		if err != nil || g.ID != env.gameID {
+			t.Fatalf("tx.Game = (%+v, %v)", g, err)
+		}
+		s, err := tx.Settings(ctx, env.gameID)
+		if err != nil || s.Name == "" {
+			t.Fatalf("tx.Settings = (%+v, %v)", s, err)
+		}
+		return nil
+	}))
+
+	boom := errors.New("tx game failed")
+	err := newSteps(env, &faultStore{Store: env.store, failMethod: "TxGame", err: boom}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		if _, err := tx.Game(ctx, env.gameID); err == nil {
+			t.Fatal("tx.Game expected error")
+		}
+		if _, err := tx.Settings(ctx, env.gameID); err == nil {
+			t.Fatal("tx.Settings expected error")
+		}
+		return nil
+	})
+	storetest.WantOK(t, "Update err check", err)
+}
+
+func TestSaveTextGuideInputAndBaseCount(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+	w := alphaWorld(t, env)
+	w.Lorebook.Entries = append(w.Lorebook.Entries, world.LoreEntry{
+		Key: "silver_ring", Name: "Silver Ring", Text: "A ring.", Mode: world.LoadKeyed, Keys: []string{"silver"},
+	})
+
+	var inputID ident.MessageID
+	storetest.WantOK(t, "SaveText(input+narr)", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		ids, err := tx.SaveText(ctx, env.gameID, jobspec.WriteMeta{Guide: "silver", Impersonate: "silver"}, nil, &w,
+			jobspec.StoryEntry{Kind: jobspec.KindInput, Text: "I look around."},
+			jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: "The room is quiet."},
+		)
+		if err == nil {
+			inputID = ids[0]
+		}
+		return err
+	}))
+	msgs, err := env.store.Story(ctx, env.gid)
+	storetest.WantOK(t, "Story", err)
+	for _, m := range msgs {
+		if m.ID == inputID && len(m.Swipes[0].State.LoadedEntries.Lore) != 0 {
+			t.Fatalf("KindInput wrongly loaded Guide/Impersonate lore: %+v", m.Swipes[0].State.LoadedEntries.Lore)
+		}
+	}
+
+	storetest.WantOK(t, "SaveText(no new lore)", newSteps(env, &faultStore{
+		Store: env.store, failMethod: "SaveSwipeState", err: errors.New("unexpected SaveSwipeState"),
+	}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		_, err := tx.SaveText(ctx, env.gameID, jobspec.WriteMeta{}, nil, &w,
+			jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: "Nothing matches here."},
+		)
+		return err
+	}))
+}
+
+func TestStoreDraftNoRequestAndEmptyRequestsError(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+
+	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		_, err := tx.StoreDraft(ctx, env.gameID, env.msgID, "draft", nil)
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "no rewrite request") {
+		t.Fatalf("StoreDraft(no request) err = %v, want no rewrite request", err)
+	}
+
+	err = newSteps(env, &faultStore{
+		Store:   env.store,
+		txChats: map[ident.MessageID]story.RewriteChat{env.msgID: {Requests: nil}},
+	}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		_, err := tx.StoreDraft(ctx, env.gameID, env.msgID, "draft", nil)
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "no rewrite request") {
+		t.Fatalf("StoreDraft(empty requests) err = %v, want no rewrite request", err)
+	}
+}
+
+func TestSaveMemoryHistoryCutBoundariesAndEmptyGuards(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+	base := activeState(t, env)
+	var m2, m3, m4, m5 ident.MessageID
+	storetest.WantOK(t, "seed messages", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
+		ids, err := tx.SaveText(
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.BaseTime(), Swipe: story.NewSwipe{Text: "2", State: base}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.BaseTime(), Swipe: story.NewSwipe{Text: "3", State: base}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.BaseTime(), Swipe: story.NewSwipe{Text: "4", State: base}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.BaseTime(), Swipe: story.NewSwipe{Text: "5", State: base}},
+		)
+		if err != nil {
+			return err
+		}
+		m2, m3, m4, m5 = ids[0], ids[1], ids[2], ids[3]
+		return nil
+	}))
+	swipeIdx := activeSwipeIndex(t, env)
+	target := &jobspec.MemoryTarget{Message: m5, SwipeIndex: swipeIdx}
+
+	for _, method := range []string{"SaveCardChanges", "HistoryCuts"} {
+		storetest.WantOK(t, "SaveMemory("+method+" guard)", newSteps(env, &faultStore{
+			Store: env.store, failMethod: method, err: errors.New("unexpected " + method),
+		}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+			return tx.SaveMemory(ctx, env.gameID, jobspec.MemoryChunk{
+				LandAt:  target,
+				Entries: []story.NewMemoryEntry{{FirstMessageID: env.msgID, LastMessageID: env.msgID, WhatHappened: "e1"}},
+			})
+		}))
+	}
+
+	storetest.WantOK(t, "SaveMemory(cut [m2,m3])", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		return tx.SaveMemory(ctx, env.gameID, jobspec.MemoryChunk{
+			LandAt:      target,
+			Entries:     []story.NewMemoryEntry{{FirstMessageID: m2, LastMessageID: m3, WhatHappened: "e2"}},
+			HistoryCuts: []story.NewHistoryCutRecord{{FirstLeftMessageID: m2, LastLeftMessageID: m3}},
+		})
+	}))
+
+	storetest.WantOK(t, "SaveMemory(all overlap)", newSteps(env, &faultStore{
+		Store: env.store, failMethod: "SaveHistoryCuts", err: errors.New("unexpected SaveHistoryCuts"),
+	}, env.clock, nil).Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		return tx.SaveMemory(ctx, env.gameID, jobspec.MemoryChunk{
+			LandAt:  target,
+			Entries: []story.NewMemoryEntry{{FirstMessageID: m4, LastMessageID: m4, WhatHappened: "e3"}},
+			HistoryCuts: []story.NewHistoryCutRecord{
+				{FirstLeftMessageID: m3, LastLeftMessageID: m4},
+				{FirstLeftMessageID: env.msgID, LastLeftMessageID: m2},
+			},
+		})
+	}))
+	cuts, err := env.store.HistoryCuts(ctx, env.gid)
+	storetest.WantOK(t, "HistoryCuts after overlap", err)
+	if len(cuts) != 1 || cuts[0].FirstLeftMessageID != m2 || cuts[0].LastLeftMessageID != m3 {
+		t.Fatalf("HistoryCuts after overlap = %+v, want only [m2,m3]", cuts)
+	}
+
+	storetest.WantOK(t, "SaveMemory(disjoint [m4,m5])", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		return tx.SaveMemory(ctx, env.gameID, jobspec.MemoryChunk{
+			LandAt:      target,
+			Entries:     []story.NewMemoryEntry{{FirstMessageID: m5, LastMessageID: m5, WhatHappened: "e4"}},
+			HistoryCuts: []story.NewHistoryCutRecord{{FirstLeftMessageID: m4, LastLeftMessageID: m5}},
+		})
+	}))
+	cuts, err = env.store.HistoryCuts(ctx, env.gid)
+	storetest.WantOK(t, "HistoryCuts", err)
+	if len(cuts) != 2 || cuts[1].FirstLeftMessageID != m4 || cuts[1].LastLeftMessageID != m5 {
+		t.Fatalf("HistoryCuts = %+v, want [m2,m3] and [m4,m5]", cuts)
+	}
 }
