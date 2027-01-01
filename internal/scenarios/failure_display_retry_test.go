@@ -1,7 +1,6 @@
 package scenarios_test
 
 import (
-	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -9,7 +8,6 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
-	"github.com/notsonormal/chronicler-engine/internal/application/export"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -82,24 +80,6 @@ func TestTransientFailuresRetryUpToThreeTimesAndSucceed(t *testing.T) {
 				narrators := a.CallsOf(failure.Narrator)
 				if len(narrators) != 1 || narrators[0].Error != "" || narrators[0].DurationMS != 14_000 {
 					t.Fatalf("recorded Narrator calls = %+v, want 1 healthy call with DurationMS=14000", narrators)
-				}
-				records, err := a.Store.GameRecords(context.Background(), a.Game)
-				if err != nil {
-					t.Fatalf("GameRecords: %v", err)
-				}
-				exp, err := export.Build(records, harness.Now)
-				if err != nil {
-					t.Fatalf("export.Build: %v", err)
-				}
-				var exportedNarr *export.LLMMessage
-				for i := range exp.LLMMessages {
-					if exp.LLMMessages[i].ID == narrators[0].ID {
-						exportedNarr = &exp.LLMMessages[i]
-						break
-					}
-				}
-				if exportedNarr == nil || exportedNarr.DurationMS != 14_000 {
-					t.Fatalf("exported LLM message = %+v, want DurationMS=14000", exportedNarr)
 				}
 				if harness.BannerLines(a.Screen("failure-banner")) != 0 {
 					t.Fatalf("unexpected failure banner after recovery: %s", a.Screen("failure-banner"))

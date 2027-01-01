@@ -428,7 +428,7 @@
                     },
                     {
                         "id": "the_silo",
-                        "name": "Wautomec Valley: Silo",
+                        "name": "Wautomec Valley: Pass and Silo Clearing",
                         "description": "The sun beats down after the shade that the west mountains provided. The building seen from afar seems out of place in these desolate environs. Close up, it is a quiet, sealed concrete silo resting at the far end of the clearing, enclosed partially by mountain cliffs. A heavy metal doorway marks the east wall.",
                         "exits": {
                             "west": "valley_road",
@@ -448,43 +448,55 @@
                 "rooms": [
                     {
                         "id": "facility_entrance",
-                        "name": "R.O.S.A. Complex: Facility Entrance",
+                        "name": "R.O.S.A. Complex: Entrance and Security Booth",
                         "description": "A compact room with a rectangular booth filling much of the space. The booth is a security booth; it has a plexiglass window and can be entered by going around through the front. There is no personnel on duty, though white-coated people were spilling out of the building. Mounted at one of the corners where the walls and ceiling meet is a small camera. Inside the booth, six video monitors are attached to a wall. A narrow doorway empties into a circular corridor to the east, lined with doors to laboratories and other rooms.",
                         "exits": {
                             "west": "the_silo",
-                            "east": "detainment"
+                            "east": "circular_corridor"
                         },
-                        "navigation_description": "You can go east along the circular corridor to the detainment room, or west out of the silo.",
+                        "navigation_description": "You can go east into the circular corridor, or west out of the silo.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "circular_corridor",
+                        "name": "R.O.S.A. Complex: Circular Corridor",
+                        "description": "A corridor of stained steel, three people wide, curves away in both directions and loops around the complex. Red dome lamps along the outer wall light it. Doors line it: the detainment room, the control room next to it, and the laboratories.",
+                        "exits": {
+                            "west": "facility_entrance",
+                            "north": "detainment",
+                            "east": "control_room"
+                        },
+                        "navigation_description": "You can go north to the detainment room, east to the control room, or west to the entrance.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "detainment",
                         "name": "R.O.S.A. Complex: Detainment",
-                        "description": "This room of average dimensions is entirely bare. A faint shimmering is detectable here and there along an invisible plane that splits the room in half: a forcefield. The room is bare so that nothing can be moved around that should not be. The exit is east, to the corridor, and a sliding wall opens onto the corridor when the barrier is disabled.",
+                        "description": "This room of average dimensions is entirely bare. A faint shimmering is detectable here and there along an invisible plane that splits the room in half: a forcefield. The room is bare so that nothing can be moved around that should not be. The exit is south, to the circular corridor, and a sliding wall opens onto the corridor when the barrier is disabled.",
                         "exits": {
-                            "west": "facility_entrance",
-                            "east": "control_room"
+                            "south": "circular_corridor"
                         },
-                        "navigation_description": "You can go east along the corridor to the control room, or back west to the facility entrance.",
+                        "navigation_description": "You can go south into the circular corridor.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "control_room",
                         "name": "R.O.S.A. Complex: Control Room",
-                        "description": "A tiny room with a switchboard occupying much of one of the walls, and a chair beside it. Lights from the switchboard bathe the dark room in a mix of colors; each switch has a pictorial symbol beside it. The exit is west. Elsewhere in the complex lie the laboratories, a checkpoint with machine guns, and the repository that holds Octal's map and the PK battery.",
+                        "description": "A tiny room with a switchboard occupying much of one of the walls, and a chair beside it. Lights from the switchboard bathe the dark room in a mix of colors; each switch has a pictorial symbol beside it. The exit is west, to the circular corridor. Elsewhere in the complex lie the laboratories, a checkpoint with machine guns, and the repository that holds Octal's map and the PK battery.",
                         "exits": {
-                            "west": "detainment",
+                            "west": "circular_corridor",
                             "up": "top_of_the_silo"
                         },
-                        "navigation_description": "You can go west to the detainment room, or climb the ladder and hatch up to the top of the silo.",
+                        "navigation_description": "You can go west into the circular corridor, or climb the ladder and hatch up to the top of the silo.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "top_of_the_silo",
-                        "name": "R.O.S.A. Complex: Top of the Silo",
+                        "name": "R.O.S.A. Complex: Roof of the Silo",
                         "description": "A panoramic view of the mountains is to be had outside the silo. The sun is low on the horizon. The barren valley lies below in a shade of crimson, as if the sky and the surrounding landscape, oblivious to all else, complacently reflect the mood of the setting sun. The entire complex rests below the surface that one stands on. It is like the top of a drum, flat, circular, stretching for yards and yards without aberration, except for a lone satellite dish. A helicopter rests atop the building, its back facing the hatch.",
                         "exits": {
                             "down": "control_room"

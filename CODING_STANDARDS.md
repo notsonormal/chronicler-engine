@@ -4,7 +4,7 @@ These rules require judgement. `scripts/gate.py` enforces the mechanical rules; 
 
 ## Implementation
 
-Do not keep backward compatibility unless the user asks for it. Stored data is the exception: a database written by an older version of the program must open with every Game intact, so each change to the stored shape converts what is stored in its migration.
+Do not keep backward compatibility unless the user asks for it.
 
 Name symbols with domain words that map 1-to-1 to `CONTEXT.md`, without inventing shorthand that replaces a glossary term. Keep Go package names short so callers read cleanly without stuttering (`quantifier.Input`, `story.SwipeState`, `world.Room`).
 
@@ -55,7 +55,7 @@ For `docs/specs/` coverage and Playwright tests:
 - Every Playwright test outside `tests/browser/layout.spec.ts` carries a `SCENARIO:` tag. Playwright tests in `tests/browser` never use `test.skip`, `test.fixme`, `test.only`, or their `test.describe` equivalents.
 - Untagged tests in `internal/scenarios` name their behaviour in their function name. Limit new untagged HTTP tests there to three categories: cross-route sweeps, bug regressions, and `gremlins` mutation-test kills.
 - Add a new scenario only for a new client-observed rule. For another input to an existing rule, extend an existing scenario or add an untagged regression test.
-- In `internal/scenarios`, assert on the HTTP response, an application read, or the calls the mock model recorded. Use storage only to seed, write, or wait. `internal/guardrails` rejects any new `.Store` read call beyond the grandfathered baseline.
+- In `internal/scenarios`, assert on the HTTP response, an application read, or the calls the mock model recorded. Use storage only to seed, write, or wait. `internal/guardrails` rejects any `.Store` read call there.
 
 Test `cmd/chronicler` subcommands through in-process entry points (such as `runExport`) rather than spawning `go build` inside `go test`.
 

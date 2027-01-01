@@ -26,9 +26,9 @@ func TestACreateWithAWorldAndAPersonaAnswersNothingAndMakesTheNewGameActive(t *t
 	if id == before {
 		t.Fatal("the old Game is still active")
 	}
-	rows := rowsOf(t, a, id)
-	if len(rows) != 1 || !story.IsNarrationKind(rows[0].Kind) || rows[0].Text != "You stand on the roof." {
-		t.Fatalf("%+v", rows)
+	entries := storyEntriesOf(t, a, id)
+	if len(entries) != 1 || entries[0].LogType != "narration" || entries[0].Text != "You stand on the roof." {
+		t.Fatalf("%+v", entries)
 	}
 	if log := a.Screen("story-log"); !strings.Contains(log, "You stand on the roof.") {
 		t.Fatal(log)
@@ -72,22 +72,34 @@ func TestACreateWithAnUnknownPersonaKeyAnswers400(t *testing.T) {
 func TestACreateWithABlankDisplayNameGetsTheNameGeneratedFromTheStableName(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
+	seedSampleStaticImages(t, a)
 	form := harness.CreateForm(t, a, "tower", "amy")
 	form.Set("display_name", "   ")
 	if rec := a.Post("/games", form); rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	game, err := a.Store.Game(context.Background(), activeGame(t, a))
+	id := activeGame(t, a)
+	gf := exportGameFile(t, a, id)
+	if gf.Game.Name != "The Tower_2026-05-17_2" || gf.Game.DisplayName != story.DefaultDisplayName(gf.Game.Name) ||
+		gf.Game.DisplayName != "The Tower — 17 May 2026 (2)" {
+		t.Fatalf("%q / %q", gf.Game.Name, gf.Game.DisplayName)
+	}
+	panel, err := a.Reader.GamesPanel(context.Background(), &id, 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The app already holds a Game of the same World and day, so this is the second.
-	if game.Name != "The Tower_2026-05-17_2" || game.DisplayName != story.DefaultDisplayName(game.Name) ||
-		game.DisplayName != "The Tower — 17 May 2026 (2)" {
-		t.Fatalf("%q / %q", game.Name, game.DisplayName)
+	if panel.ActiveGame == nil || panel.ActiveGame.DisplayName != gf.Game.DisplayName || len(panel.SavedGames) != 1 {
+		t.Fatalf("GamesPanel = %+v", panel)
 	}
-	if !strings.Contains(a.Screen("header"), game.DisplayName) {
+	formView, found, err := a.Reader.GameSettingsForm(context.Background(), id)
+	if err != nil || !found || formView.DisplayName != gf.Game.DisplayName {
+		t.Fatalf("GameSettingsForm = (%q, %v, %v)", formView.DisplayName, found, err)
+	}
+	if !strings.Contains(a.Screen("header"), gf.Game.DisplayName) {
 		t.Fatal("the header does not show the Display name")
+	}
+	if !strings.Contains(a.Screen("games"), gf.Game.DisplayName) {
+		t.Fatal("the games list does not show the Display name")
 	}
 }
 
@@ -156,9 +168,9 @@ func TestANewGameOpensOnTheFirstScenarioWhenTheWorldNamesNoDefault(t *testing.T)
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	rows := rowsOf(t, a, activeGame(t, a))
-	if len(rows) != 1 || rows[0].SwipeCount != 2 || rows[0].ActiveSwipeIndex != 0 || rows[0].Text != "First opening for Julian." {
-		t.Fatalf("%+v", rows)
+	entries := storyEntriesOf(t, a, activeGame(t, a))
+	if len(entries) != 1 || entries[0].SwipeCount != 2 || entries[0].ActiveSwipeIndex != 0 || entries[0].Text != "First opening for Julian." {
+		t.Fatalf("%+v", entries)
 	}
 }
 
@@ -170,9 +182,9 @@ func TestANewGameOpensOnTheWorldsDefaultScenarioWithOneSwipeForEachScenario(t *t
 	if rec := a.Post("/games", harness.CreateForm(t, a, "duo", "julian")); rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	rows := rowsOf(t, a, activeGame(t, a))
-	if len(rows) != 1 || rows[0].SwipeCount != 2 || rows[0].ActiveSwipeIndex != 1 || rows[0].Text != "Second opening for Julian." {
-		t.Fatalf("%+v", rows)
+	entries := storyEntriesOf(t, a, activeGame(t, a))
+	if len(entries) != 1 || entries[0].SwipeCount != 2 || entries[0].ActiveSwipeIndex != 1 || entries[0].Text != "Second opening for Julian." {
+		t.Fatalf("%+v", entries)
 	}
 }
 
@@ -196,12 +208,16 @@ func TestAPersonaOfAnotherWorldIsRefusedWhileAFreePersonaPlaysInAnyWorld(t *test
 	if rec := a.Post("/games", harness.CreateForm(t, a, "b", "pf")); rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	game, err := a.Store.Game(context.Background(), activeGame(t, a))
-	if err != nil {
-		t.Fatal(err)
+	id := activeGame(t, a)
+	settingsForm, found, err := a.Reader.GameSettingsForm(context.Background(), id)
+	if err != nil || !found {
+		t.Fatalf("GameSettingsForm = (%v, %v)", found, err)
 	}
-	if game.WorldKey != "b" || game.PersonaKey != "pf" || len(a.GameNames()) != games+1 {
-		t.Fatalf("%+v, Games %v", game, a.GameNames())
+	if settingsForm.WorldName != "World B" || settingsForm.PersonaName != "Free Fay" || len(a.GameNames()) != games+1 {
+		t.Fatalf("world=%q persona=%q games=%v", settingsForm.WorldName, settingsForm.PersonaName, a.GameNames())
+	}
+	if panel := a.Screen("games"); !strings.Contains(panel, "World B") || !strings.Contains(panel, "Free Fay") {
+		t.Fatalf("games panel missing World B / Free Fay:\n%s", panel)
 	}
 }
 

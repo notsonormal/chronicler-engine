@@ -94,7 +94,7 @@ func errorFragmentFirstLine(t *testing.T, raw string) string {
 
 func storedWorld(t *testing.T, a *harness.App, key ident.WorldKey) world.World {
 	t.Helper()
-	w, err := a.Store.World(context.Background(), key)
+	w, err := a.Worlds.Get(context.Background(), key)
 	if err != nil {
 		t.Fatalf("World(%q): %v", key, err)
 	}
@@ -438,8 +438,8 @@ func TestWorldDeleteRemovesUnusedAndIgnoresUnknown(t *testing.T) {
 	a := appWithSingleWorld(t, w)
 
 	postExpectEmpty200(t, a, "/worlds/if_world/delete", nil)
-	if _, err := a.Store.World(context.Background(), "if_world"); err == nil {
-		t.Fatal("if_world still stored after delete")
+	if _, err := a.Worlds.Get(context.Background(), "if_world"); err == nil {
+		t.Fatal("if_world still exists after delete")
 	}
 	panel := a.Screen("worlds")
 	if strings.Contains(panel, `id="world-if_world"`) {

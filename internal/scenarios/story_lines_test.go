@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"reflect"
 	"regexp"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -42,13 +44,49 @@ func storyEvent(key ident.TriggerKey, name string, objective ident.ObjectiveKey)
 	return world.Trigger{Key: key, Objective: objective, Narration: &world.TriggerNarration{Name: name, Direction: "It happens."}}
 }
 
+func exportWorldShipped(t *testing.T, a *harness.App, key ident.WorldKey) ports.Shipped {
+	t.Helper()
+	rec := a.Get("/worlds/" + string(key) + "/export")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /worlds/%s/export = %d: %s", key, rec.Code, rec.Body)
+	}
+	dir := t.TempDir()
+	unpackWorldZipToDir(t, rec.Body.Bytes(), dir)
+	loaded, err := datafiles.LoadShipped(os.DirFS(dir))
+	if err != nil {
+		t.Fatalf("LoadShipped(%s): %v", key, err)
+	}
+	if len(loaded.Worlds) != 1 {
+		t.Fatalf("exported worlds = %d, want 1", len(loaded.Worlds))
+	}
+	return loaded
+}
+
 func keepWorld(t *testing.T, a *harness.App) world.World {
 	t.Helper()
-	w, err := a.Store.World(context.Background(), "keep")
-	if err != nil {
-		t.Fatal(err)
+	return exportWorldShipped(t, a, "keep").Worlds[0]
+}
+
+func keepChar(t *testing.T, a *harness.App, id ident.CharacterID) world.Character {
+	t.Helper()
+	for _, ch := range exportWorldShipped(t, a, "keep").Characters {
+		if ch.ID == id {
+			return ch
+		}
 	}
-	return w
+	t.Fatalf("keep export has no Character %q", id)
+	return world.Character{}
+}
+
+func keepPersona(t *testing.T, a *harness.App, key ident.PersonaKey) world.Persona {
+	t.Helper()
+	for _, p := range exportWorldShipped(t, a, "keep").Personas {
+		if p.Key == key {
+			return p
+		}
+	}
+	t.Fatalf("keep export has no Persona %q", key)
+	return world.Persona{}
 }
 
 func keepObjective(t *testing.T, a *harness.App, key ident.ObjectiveKey) world.Objective {
@@ -318,10 +356,10 @@ func TestUndoTakesBackAnEditOfACharacterAndOfAWorldPersona(t *testing.T) {
 		note, _ := mustPost(t, a, "/worlds/keep/undo", nil)
 		contains(t, note, "Undone: ")
 	}
-	if got := requireChar(t, a, "keep", "aria").Name; got != "Aria" {
+	if got := keepChar(t, a, "aria").Name; got != "Aria" {
 		t.Errorf("the Character is %q", got)
 	}
-	if got := requirePersona(t, a, "hero").Name; got != "Hero" {
+	if got := keepPersona(t, a, "hero").Name; got != "Hero" {
 		t.Errorf("the Persona is %q", got)
 	}
 }
@@ -330,11 +368,11 @@ func TestUndoTakesBackAnEditOfACharacterAndOfAWorldPersona(t *testing.T) {
 func TestUndoBringsBackADeletedCharacterThatCameWithChronicler(t *testing.T) {
 	t.Parallel()
 	a := appWithCards(t)
-	before := requireChar(t, a, "keep", "aria")
+	before := keepChar(t, a, "aria")
 	mustPost(t, a, "/worlds/keep/characters/aria/delete", url.Values{"name": {"Aria"}})
 	note, _ := mustPost(t, a, "/worlds/keep/undo", nil)
 	contains(t, note, "Undone: ")
-	if got := requireChar(t, a, "keep", "aria"); !reflect.DeepEqual(got, before) {
+	if got := keepChar(t, a, "aria"); !reflect.DeepEqual(got, before) {
 		t.Errorf("the Character is %+v, want %+v", got, before)
 	}
 }
@@ -352,13 +390,11 @@ func TestUndoIsRefusedForAPersonaThatAGameUses(t *testing.T) {
 		!strings.Contains(lines[0], "Cannot delete Persona used by 1 Game") {
 		t.Errorf("undo = %d %q, want a 400 that names the Game", rec.Code, lines)
 	}
-	if got := requirePersona(t, a, guest).Name; got != "Guest" {
+	if got := keepPersona(t, a, guest).Name; got != "Guest" {
 		t.Errorf("the Persona is %q", got)
 	}
 }
 
-// appWithCards has the World "keep" with the Character "aria" and the World Persona "hero", as
-// they come with Chronicler.
 func appWithCards(t *testing.T) *harness.App {
 	t.Helper()
 	return harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {

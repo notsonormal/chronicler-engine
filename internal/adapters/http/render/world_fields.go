@@ -85,6 +85,8 @@ type choiceBlock struct {
 	// Groups stand after Options. Prompt is shown while nothing is chosen.
 	Groups []optionGroup
 	Prompt string
+	// Adds marks a choice that adds an entry to a list, and holds no stored value.
+	Adds bool
 }
 
 type optionGroup struct {

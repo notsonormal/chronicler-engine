@@ -251,7 +251,7 @@
 {{define "world-saves"}}id="{{.ID}}" hx-post="{{.SaveURL}}" hx-swap="none" data-saved-flag="world-saved"{{end}}
 {{define "world-slot"}}<div class="inline-error-slot" data-error-slot="{{.Slot}}" hidden></div>{{end}}
 {{define "world-hint"}}{{if .}}<p class="form-field-hint">{{.}}</p>{{end}}{{end}}
-{{define "world-choice"}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change" data-autosave>
+{{define "world-choice"}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change" data-autosave{{if .Adds}} data-adds{{end}}>
 <label for="{{.Input}}">{{.Label}}</label>
 {{if .Hint}}<p class="form-field-hint" id="{{.Input}}-hint">{{.Hint}}</p>{{end}}
 <select id="{{.Input}}" name="{{.Name}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}}>{{if .Prompt}}<option value="" selected disabled hidden>{{.Prompt}}</option>{{end}}{{template "world-options" .Options}}{{range .Groups}}{{if .Label}}<optgroup label="{{.Label}}">{{template "world-options" .Options}}</optgroup>{{else}}{{template "world-options" .Options}}{{end}}{{end}}</select>

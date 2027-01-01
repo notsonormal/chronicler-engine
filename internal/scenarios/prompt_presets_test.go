@@ -8,12 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
@@ -513,33 +511,16 @@ func TestPromptPresetsDeletePresetUsedByGamesAnswers400WithExactCount(t *testing
 	ctx := context.Background()
 	p := createCustomPreset(t, a, presets.CreateInput{Name: "Game Ref", Type: "system"})
 
-	cfg, err := a.Settings.Get(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w, err := a.Store.World(ctx, "tower")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gs := story.SettingsOf(w, cfg.ModeDefaults[world.ModeNovel])
-	gs.Presets.System = p.ID
-
-	if _, err := a.Games.Create(ctx, games.CreateRequest{
-		WorldKey: "tower", PersonaKey: "amy", Settings: &gs,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	form := harness.CreateForm(t, a, "tower", "amy")
+	form.Set("system_preset_id", string(p.ID))
+	postExpectEmpty200(t, a, "/games", form)
 	body1 := postExpect400(t, a, fmt.Sprintf("/prompt-presets/%s/delete", p.ID), nil)
 	want1 := `<div class="error-message">The preset "Game Ref" was not deleted: Cannot delete preset used by 1 game.</div>`
 	if body1 != want1 {
 		t.Fatalf("1 game delete = %q, want %q", body1, want1)
 	}
 
-	if _, err := a.Games.Create(ctx, games.CreateRequest{
-		WorldKey: "tower", PersonaKey: "amy", Settings: &gs,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	postExpectEmpty200(t, a, "/games", form)
 	body2 := postExpect400(t, a, fmt.Sprintf("/prompt-presets/%s/delete", p.ID), nil)
 	want2 := `<div class="error-message">The preset "Game Ref" was not deleted: Cannot delete preset used by 2 games.</div>`
 	if body2 != want2 {

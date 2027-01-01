@@ -52,24 +52,8 @@ func ValidateGameImport(imp ports.GameImport) error {
 	if strings.TrimSpace(imp.Game.Name) == "" || strings.TrimSpace(imp.Game.DisplayName) == "" {
 		return fmt.Errorf("%w: game name and display name must not be empty", errtext.ErrInvalidInput)
 	}
-	if _, err := story.ParseNarratorMode(string(imp.Game.Settings.NarratorMode)); err != nil {
+	if err := imp.Game.Settings.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
-	}
-	if _, err := story.ParsePerspective(string(imp.Game.Settings.Perspective)); err != nil {
-		return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
-	}
-	if _, err := story.ParseTense(string(imp.Game.Settings.Tense)); err != nil {
-		return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
-	}
-	if imp.Game.Settings.Nudges != "" {
-		if _, err := story.ParseNudgesMode(string(imp.Game.Settings.Nudges)); err != nil {
-			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
-		}
-	}
-	if imp.Game.Settings.Events != "" {
-		if _, err := story.ParseEventsMode(string(imp.Game.Settings.Events)); err != nil {
-			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
-		}
 	}
 	if !imp.ReuseWorld {
 		if err := ValidateWorldImport(imp.World); err != nil {

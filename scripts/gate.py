@@ -9,8 +9,9 @@
                                Chromium only, Windows build)
 
 The merge gate holds `gate_slot.SLOT` (`CHRONICLER_GATE_SLOT=0` disables it); the everyday gate
-takes no slot. Rapid suites, trace validation, and browser tests reuse cached passes unless
-`CHRONICLER_GATE_REUSE=0` (`CHRONICLER_FORCE_TRACES=1` forces traces).
+takes no slot. Unless `CHRONICLER_GATE_REUSE=0`, the Go race tests outside `internal/guardrails`,
+rapid suites, trace validation, and browser tests reuse cached passes. `CHRONICLER_FORCE_TRACES=1`
+ignores cached passes for trace validation.
 """
 
 import contextlib
@@ -175,6 +176,33 @@ def _lint() -> None:
     _run_cmd(["golangci-lint", "run", "--allow-parallel-runners", "./..."], env=_lint_env())
 
 
+def _guardrails_tests(test_flags: list[str]) -> None:
+    _run_cmd(["go", "test", *test_flags, "-race", *RACE_BUILD_FLAGS, "./internal/guardrails"])
+
+
+def _non_guardrails_packages() -> list[str]:
+    out = _run_cmd(
+        ["go", "list", "-f", "{{.ImportPath}}\t{{with .Module}}{{.Path}}{{end}}", "./..."],
+        capture=True,
+    )
+    pkgs: list[str] = []
+    for line in out.splitlines():
+        if not line:
+            continue
+        pkg, _, mod = line.partition("\t")
+        if mod and pkg == f"{mod}/internal/guardrails":
+            continue
+        pkgs.append(pkg)
+    if not pkgs:
+        raise _StepFailed
+    return pkgs
+
+
+def _race_tests(test_flags: list[str]) -> None:
+    pkgs = _non_guardrails_packages()
+    _run_cmd(["go", "test", *test_flags, "-race", *RACE_BUILD_FLAGS, *pkgs])
+
+
 def gated(kind: str) -> tuple[str, list[str]]:
     out = _run_cmd(["go", "run", "scripts/gated_tests.go", kind], capture=True)
     lines = [line for line in out.splitlines() if line]
@@ -261,12 +289,12 @@ def _steps(test_flags: list[str], merge: bool, release: bool) -> None:
                 ),
             )
         )
-    jobs = str(2 * (os.cpu_count() or 1))
     if merge:
+        steps.append(("guardrails", lambda: _guardrails_tests(test_flags)))
         steps.append(
             (
                 "go test -race",
-                lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "-race", *RACE_BUILD_FLAGS, "./..."]),
+                lambda: gate_reuse.run_with_reuse("race", ["go_test_race"], lambda: _race_tests(test_flags)),
             )
         )
         steps.append(
@@ -276,7 +304,7 @@ def _steps(test_flags: list[str], merge: bool, release: bool) -> None:
             )
         )
     else:
-        steps.append(("go test", lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "./..."])))
+        steps.append(("go test", lambda: _run_cmd(["go", "test", *test_flags, "./..."])))
     steps.append(("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"])))
     if merge:
         steps.append(

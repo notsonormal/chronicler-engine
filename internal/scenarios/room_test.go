@@ -54,13 +54,12 @@ var optionValueRe = regexp.MustCompile(`<option value="([^"]+)"`)
 
 func enableRoomChange(t *testing.T, a *harness.App) {
 	t.Helper()
-	ctx := context.Background()
-	g, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.Settings.AllowRoomChange = true
-	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+		g, err := tx.Game()
+		if err != nil {
+			return err
+		}
+		g.Settings.AllowRoomChange = true
 		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
 	}); err != nil {
 		t.Fatal(err)
@@ -190,11 +189,11 @@ func TestPlayerChosenRoomOnOpeningCarriesIntoRetry(t *testing.T) {
 		t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
 	}
 	a.Done()
-	chats, err := a.Store.RewriteChats(context.Background(), a.Game)
-	if err != nil || len(chats[open.ID].Requests) == 0 || len(chats[open.ID].Requests[0].Drafts) == 0 {
-		t.Fatalf("expected rewrite draft: %v %+v", err, chats)
+	panel, err := a.Reader.RewritePanel(context.Background(), a.Game, open.ID)
+	if err != nil || len(panel.Requests) == 0 || panel.Requests[0].Draft == nil {
+		t.Fatalf("expected rewrite draft: %v %+v", err, panel)
 	}
-	draftID := chats[open.ID].Requests[0].Drafts[0].ID
+	draftID := panel.Requests[0].Draft.ID
 
 	a.Model.Queue("quantifier", harness.QuantifierResult("", ""))
 	if rec := a.Post("/rewrite/use", url.Values{"message": {fmt.Sprint(open.ID)}, "draft": {fmt.Sprint(draftID)}}); rec.Code != 200 {
@@ -484,7 +483,6 @@ func TestNonNumericMessageFieldAnswers422(t *testing.T) {
 func TestAllowChangingRoomDecidesLastMessageRoomButton(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
-	ctx := context.Background()
 	open := a.Last()
 
 	offRec := a.Get("/screen?parts=story-log")
@@ -508,11 +506,7 @@ func TestAllowChangingRoomDecidesLastMessageRoomButton(t *testing.T) {
 		t.Fatalf("Room route while setting off = %d %s", dlg.Code, dlg.Body)
 	}
 
-	g, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	onForm := settingsFormValues(g)
+	onForm := a.GameSettingsFormValues(a.Game)
 	onForm.Set("allow_room_change", "true")
 	onRec := a.Post("/games/"+a.Game.String()+"/settings", onForm)
 	if onRec.Code != 200 {
@@ -538,11 +532,7 @@ func TestAllowChangingRoomDecidesLastMessageRoomButton(t *testing.T) {
 		t.Errorf("on story-log still shows the plain Room name: %s", on)
 	}
 
-	g, err = a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	offForm := settingsFormValues(g)
+	offForm := a.GameSettingsFormValues(a.Game)
 	offForm.Del("allow_room_change")
 	offRec2 := a.Post("/games/"+a.Game.String()+"/settings", offForm)
 	if offRec2.Code != 200 {

@@ -35,7 +35,7 @@ func TestBootstrapCanRead() {
 }
 `),
 	}
-	problems, err := guardrails.CheckScenarioStoreReads(files, nil)
+	problems, err := guardrails.CheckScenarioStoreReads(files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestBootstrapCanRead() {
 	}
 }
 
-func TestScenarioStoreRejectsNewOrIncreasedReads(t *testing.T) {
+func TestScenarioStoreRejectsAllReads(t *testing.T) {
 	t.Parallel()
 	files := []guardrails.GoFile{
 		goFile("internal/scenarios/reads_test.go", `package scenarios_test
@@ -53,7 +53,7 @@ func (h *hook) Story() { _ = h.Store.Story() }
 func TestNew() {
 	_ = a.Store.Game()
 }
-func TestOverCap() {
+func TestMultiple() {
 	_ = a.Store.Story()
 	_ = (a.Store).Persona()
 }
@@ -64,54 +64,19 @@ func TestNestedRead() {
 }
 `),
 	}
-	caps := []guardrails.ScenarioStoreCap{
-		{File: "internal/scenarios/reads_test.go", Func: "(*hook).Story", Count: 1},
-		{File: "internal/scenarios/reads_test.go", Func: "TestOverCap", Count: 1},
-	}
-	problems, err := guardrails.CheckScenarioStoreReads(files, caps)
+	problems, err := guardrails.CheckScenarioStoreReads(files)
 	if err != nil {
 		t.Fatal(err)
 	}
 	joined := strings.Join(problems, "\n")
-	if len(problems) != 3 {
-		t.Fatalf("got %d problems, want 3:\n%s", len(problems), joined)
+	if len(problems) != 4 {
+		t.Fatalf("got %d problems, want 4:\n%s", len(problems), joined)
 	}
-	if !strings.Contains(joined, "internal/scenarios/reads_test.go (TestNew): 1 direct .Store read call(s) (Game)") {
-		t.Errorf("missing new-read violation in:\n%s", joined)
-	}
-	if !strings.Contains(joined, "internal/scenarios/reads_test.go (TestOverCap): 2 direct .Store read call(s) exceeds grandfathered cap 1 (Story, Persona)") {
-		t.Errorf("missing over-cap violation in:\n%s", joined)
-	}
-	if !strings.Contains(joined, "internal/scenarios/nested/sub_test.go (TestNestedRead): 1 direct .Store read call(s) (Game)") {
-		t.Errorf("missing nested-file violation in:\n%s", joined)
-	}
-}
-
-func TestScenarioStoreRejectsStaleOrInvalidCaps(t *testing.T) {
-	t.Parallel()
-	files := []guardrails.GoFile{
-		goFile("internal/scenarios/reads_test.go", `package scenarios_test
-func TestLower() {
-	_ = a.Store.Game()
-}
-`),
-	}
-	caps := []guardrails.ScenarioStoreCap{
-		{File: "internal/scenarios/reads_test.go", Func: "TestLower", Count: 2},
-		{File: "internal/scenarios/reads_test.go", Func: "TestGone", Count: 1},
-		{File: "internal/scenarios/reads_test.go", Func: "TestLower", Count: 2},
-		{File: "internal/scenarios/reads_test.go", Func: "TestZero", Count: 0},
-	}
-	problems, err := guardrails.CheckScenarioStoreReads(files, caps)
-	if err != nil {
-		t.Fatal(err)
-	}
-	joined := strings.Join(problems, "\n")
 	for _, want := range []string{
-		"duplicate scenario store allowlist entry for internal/scenarios/reads_test.go (TestLower)",
-		"must have positive count, got 0",
-		"internal/scenarios/reads_test.go (TestLower) has cap 2, actual 1: lower or remove the stale entry",
-		"internal/scenarios/reads_test.go (TestGone) has cap 1, actual 0: lower or remove the stale entry",
+		"internal/scenarios/reads_test.go ((*hook).Story): 1 direct .Store read call(s) (Story)",
+		"internal/scenarios/reads_test.go (TestNew): 1 direct .Store read call(s) (Game)",
+		"internal/scenarios/reads_test.go (TestMultiple): 2 direct .Store read call(s) (Story, Persona)",
+		"internal/scenarios/nested/sub_test.go (TestNestedRead): 1 direct .Store read call(s) (Game)",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in:\n%s", want, joined)

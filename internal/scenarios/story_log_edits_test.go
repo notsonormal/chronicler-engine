@@ -297,11 +297,7 @@ func TestNarrationInputAndOpeningRetryShowNoImage(t *testing.T) {
 		}
 		a.Done()
 
-		game, err := a.Store.Game(ctx, a.Game)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := a.Store.UpdateWorld(ctx, game.WorldKey, storetest.OnWorld(func(w *world.World) error {
+		if err := a.Store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(w *world.World) error {
 			added := w.Scenarios[0]
 			added.ID = "added_later"
 			w.Scenarios = append(w.Scenarios, added)

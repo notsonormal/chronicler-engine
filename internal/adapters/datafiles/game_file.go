@@ -52,6 +52,34 @@ type gameSettingsDTO struct {
 	AuthorsNote     string                    `json:"authors_note"`
 }
 
+func gameSettingsToDTO(s story.GameSettings) gameSettingsDTO {
+	return gameSettingsDTO{
+		NarratorMode:    s.NarratorMode,
+		Perspective:     s.Perspective,
+		Tense:           s.Tense,
+		Presets:         s.Presets,
+		OptionsAlwaysOn: s.OptionsAlwaysOn,
+		AllowRoomChange: s.AllowRoomChange,
+		Nudges:          s.Nudges.OrDefault(),
+		Events:          s.Events.OrDefault(),
+		AuthorsNote:     s.AuthorsNote,
+	}
+}
+
+func (d gameSettingsDTO) toDomain() story.GameSettings {
+	return story.GameSettings{
+		NarratorMode:    d.NarratorMode,
+		Perspective:     d.Perspective,
+		Tense:           d.Tense,
+		Presets:         d.Presets,
+		OptionsAlwaysOn: d.OptionsAlwaysOn,
+		AllowRoomChange: d.AllowRoomChange,
+		Nudges:          d.Nudges.OrDefault(),
+		Events:          d.Events.OrDefault(),
+		AuthorsNote:     d.AuthorsNote,
+	}
+}
+
 type gameDockDTO struct {
 	Offered []string         `json:"offered"`
 	Failure *failure.Failure `json:"failure,omitempty"`
@@ -327,17 +355,7 @@ func encodeGameFileDTO(gf games.GameFile) gameFileDTO {
 		CreatedAt:   formatGameTime(gf.Game.CreatedAt),
 		UpdatedAt:   formatGameTime(gf.Game.UpdatedAt),
 		Failure:     failureCopy,
-		Settings: gameSettingsDTO{
-			NarratorMode:    gf.Game.Settings.NarratorMode,
-			Perspective:     gf.Game.Settings.Perspective,
-			Tense:           gf.Game.Settings.Tense,
-			Presets:         gf.Game.Settings.Presets,
-			OptionsAlwaysOn: gf.Game.Settings.OptionsAlwaysOn,
-			AllowRoomChange: gf.Game.Settings.AllowRoomChange,
-			Nudges:          gf.Game.Settings.Nudges.OrDefault(),
-			Events:          gf.Game.Settings.Events.OrDefault(),
-			AuthorsNote:     gf.Game.Settings.AuthorsNote,
-		},
+		Settings:    gameSettingsToDTO(gf.Game.Settings),
 		Dock: gameDockDTO{
 			Offered: offered,
 			Failure: dockFailure,
@@ -703,17 +721,7 @@ func decodeGameFileDTO(dto gameFileDTO) (games.GameFile, error) {
 			CreatedAt:   createdAt,
 			UpdatedAt:   updatedAt,
 			Failure:     dto.Failure,
-			Settings: story.GameSettings{
-				NarratorMode:    dto.Settings.NarratorMode,
-				Perspective:     dto.Settings.Perspective,
-				Tense:           dto.Settings.Tense,
-				Presets:         dto.Settings.Presets,
-				OptionsAlwaysOn: dto.Settings.OptionsAlwaysOn,
-				AllowRoomChange: dto.Settings.AllowRoomChange,
-				Nudges:          dto.Settings.Nudges.OrDefault(),
-				Events:          dto.Settings.Events.OrDefault(),
-				AuthorsNote:     dto.Settings.AuthorsNote,
-			},
+			Settings:    dto.Settings.toDomain(),
 		},
 		Dock: story.Dock{
 			Offered: dockOffered,

@@ -482,9 +482,17 @@ func TestPassingConnectionTestReportsTimeAndRecordsNothing(t *testing.T) {
 	if len(a.Calls()) != 0 {
 		t.Fatalf("connection test recorded %d LLM messages", len(a.Calls()))
 	}
-	newest, err := a.Store.NewestPerRole(t.Context())
-	if err != nil || len(newest) != 0 {
-		t.Fatalf("role health moved: newest=%v err=%v", newest, err)
+	healths, err := a.Reader.RoleHealthAll(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range healths {
+		if h.HasCalls {
+			t.Fatalf("role health moved: %+v", h)
+		}
+	}
+	if llmPanel := a.Screen("llm-messages"); strings.Contains(llmPanel, "llm-message-card") || strings.Contains(llmPanel, `id="llm-msg-`) || !strings.Contains(llmPanel, "No LLM messages yet.") {
+		t.Fatalf("connection test rendered LLM message card: %s", llmPanel)
 	}
 
 	seedCalls(t, a, story.LLMMessage{Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m", Error: "LLM network error", At: harness.Now})
@@ -982,7 +990,6 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 			t.Fatalf("%s %s answered 5xx (%d): %s", route.Method, target, rec.Code, rec.Body.String())
 		}
 		if route.Method == http.MethodPost {
-			// Some routes start a Job that adds a Message, and the routes after them name the last one.
 			a.Done()
 			msgID = strconv.FormatInt(int64(a.Last().ID), 10)
 		}

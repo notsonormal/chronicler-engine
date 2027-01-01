@@ -403,6 +403,27 @@ func TestGameImportConflictResolution(t *testing.T) {
 		}
 	})
 
+	t.Run("reuse_world_with_static_image_inserts_no_uploaded_images", func(t *testing.T) {
+		t.Parallel()
+		svc, store := newGameFileService(t, nil)
+		before, err := store.ListImageHashes(ctx)
+		if err != nil || len(before) != 0 {
+			t.Fatalf("before ListImageHashes = (%v, %v), want empty", before, err)
+		}
+		raw := makeSampleGameFile(ctx, t, nil)
+		gid, err := svc.Import(ctx, raw)
+		storetest.WantOK(t, "Import", err)
+		g, err := store.Game(ctx, gid)
+		storetest.WantOK(t, "Game", err)
+		if g.WorldKey != "tower" {
+			t.Fatalf("expected world tower to be reused, got %q", g.WorldKey)
+		}
+		after, err := store.ListImageHashes(ctx)
+		if err != nil || len(after) != 0 {
+			t.Fatalf("reusing World inserted orphaned images: %v (err=%v)", after, err)
+		}
+	})
+
 	t.Run("free_persona_conflicts_with_world_persona_or_name_or_batch", func(t *testing.T) {
 		t.Parallel()
 		svc, store := newGameFileService(t, nil)

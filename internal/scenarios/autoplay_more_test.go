@@ -251,10 +251,7 @@ func TestAutoplayGamesFragmentMarksHeldGame(t *testing.T) {
 	ctx := context.Background()
 
 	firstID := a.Game
-	firstGame, err := a.Store.Game(ctx, firstID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	firstDisplayName := a.GameSettingsFormValues(firstID).Get("display_name")
 	h1 := autoplayPauseBeforeFirst(t, a, pause, firstID)
 	defer h1.Release()
 
@@ -262,14 +259,11 @@ func TestAutoplayGamesFragmentMarksHeldGame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondGame, err := a.Store.Game(ctx, secondID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	secondDisplayName := a.GameSettingsFormValues(secondID).Get("display_name")
 
 	panel1 := a.Screen("games")
-	item1 := autoplayGameItemSlice(t, panel1, firstGame.DisplayName)
-	item2 := autoplayGameItemSlice(t, panel1, secondGame.DisplayName)
+	item1 := autoplayGameItemSlice(t, panel1, firstDisplayName)
+	item2 := autoplayGameItemSlice(t, panel1, secondDisplayName)
 	if !strings.Contains(item1, "run-badge") || !strings.Contains(item1, "data-run-held") {
 		t.Errorf("first Game item missing run-badge/data-run-held: %s", item1)
 	}
@@ -281,7 +275,7 @@ func TestAutoplayGamesFragmentMarksHeldGame(t *testing.T) {
 	defer h2.Release()
 
 	panel2 := a.Screen("games")
-	item2Held := autoplayGameItemSlice(t, panel2, secondGame.DisplayName)
+	item2Held := autoplayGameItemSlice(t, panel2, secondDisplayName)
 	if !strings.Contains(item2Held, "run-badge") || !strings.Contains(item2Held, "data-run-held") {
 		t.Errorf("active Game item missing run-badge/data-run-held when held: %s", item2Held)
 	}
@@ -724,10 +718,7 @@ func TestAutoplayFailedImpersonateJobEndsRunAndStoresNothing(t *testing.T) {
 func TestAutoplayGameSettingsSaveRefusedBeforePresetChecks(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
+	form := a.GameSettingsFormValues(a.Game)
 	gate := make(chan struct{})
 	a.Model.Queue("narration",
 		mock.Reply{Gate: gate, Text: "I peer down the stairwell."},
@@ -737,7 +728,6 @@ func TestAutoplayGameSettingsSaveRefusedBeforePresetChecks(t *testing.T) {
 	autoplayStart(t, a, url.Values{"cycles": {"1"}})
 	<-a.Model.Started()
 
-	form := autoplayGameSettingsForm(g, g.DisplayName)
 	form.Set("narrator_mode", "interactive_fiction")
 	form.Set("system_preset_id", "system_default")
 	rec := a.Post("/games/"+a.Game.String()+"/settings", form)

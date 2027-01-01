@@ -160,11 +160,17 @@ func seedGuestPersona(worldKey ident.WorldKey) world.Persona {
 
 func requireChar(t *testing.T, a *harness.App, worldKey ident.WorldKey, id ident.CharacterID) world.Character {
 	t.Helper()
-	ch, err := a.Store.Character(context.Background(), worldKey, id)
+	details, err := a.Worlds.Details(context.Background(), worldKey)
 	if err != nil {
-		t.Fatalf("Character(%q, %q): %v", worldKey, id, err)
+		t.Fatalf("World(%q): %v", worldKey, err)
 	}
-	return ch
+	for _, ch := range details.Characters {
+		if ch.ID == id {
+			return ch
+		}
+	}
+	t.Fatalf("World %q has no Character %q", worldKey, id)
+	return world.Character{}
 }
 
 func baseRevision(t *testing.T, a *harness.App) uint64 {
@@ -444,11 +450,16 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 	contains(t, rec.Body.String(), "is deleted", "Test Intro")
 	expectBumped(t, a, before, rec)
 
-	if _, err := a.Store.Character(context.Background(), "redmist_estate", "gabriella"); err == nil {
-		t.Fatal("gabriella still present after delete")
+	for _, ch := range exportWorldShipped(t, a, "redmist_estate").Characters {
+		if ch.ID == "gabriella" {
+			t.Fatal("gabriella is still in the World after her delete")
+		}
 	}
-	if _, err := a.Store.Game(context.Background(), gid); err != nil {
-		t.Fatalf("active game missing after delete: %v", err)
+	if check := a.Get("/screen?parts=header,story-log&game=" + gid.String()); check.Code != http.StatusOK {
+		t.Fatalf("active game screen after delete = %d %s", check.Code, check.Body)
+	}
+	if check := a.Get("/fragment/games/" + gid.String() + "/settings"); check.Code != http.StatusOK {
+		t.Fatalf("active game settings after delete = %d %s", check.Code, check.Body)
 	}
 	storedW := storedWorld(t, a, "redmist_estate")
 	if len(seeded) != 2 || !reflect.DeepEqual(storedW.Triggers, seeded) {
@@ -756,8 +767,8 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	if rec := a.Get(catalogue.PathFor(validHash)); rec.Code != http.StatusNotFound {
 		t.Fatalf("valid PNG from failed saves was stored: %d", rec.Code)
 	}
-	if hashes, err := a.Store.ListImageHashes(context.Background()); err != nil || len(hashes) != 0 {
-		t.Fatalf("ListImageHashes after failed saves = (%v, %v), want empty", hashes, err)
+	if page := getHTML(t, a, editURI("test", "character/target")); strings.Contains(page, `data-path="`+world.UploadedImagePrefix) {
+		t.Fatalf("character picker listed uploaded images after failed saves:\n%s", page)
 	}
 	if rec := a.Get(catalogue.PathFor(missingHash)); rec.Code != http.StatusNotFound {
 		t.Fatalf("missing hash GET = %d, want 404", rec.Code)
@@ -1199,7 +1210,6 @@ func TestCharacterPageAndCopyPreservePersonaRelationship(t *testing.T) {
 	}
 }
 
-// deleteWorlds deletes the Worlds, and so their histories.
 func deleteWorlds(t *testing.T, a *harness.App, keys ...ident.WorldKey) {
 	t.Helper()
 	for _, key := range keys {
@@ -1221,7 +1231,6 @@ func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) 
 		},
 		{Key: "quiet_arrival", Loads: world.TriggerLoads{Characters: []ident.CharacterID{"gabriella"}}},
 	}
-	// A starting scenario without her, which only counts the deleted Trigger as fired.
 	other := w.Scenarios[0]
 	other.ID, other.Name, other.Characters = "other", "Other start", nil
 	other.FiredTriggers = []ident.TriggerKey{"quiet_arrival"}

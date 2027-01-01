@@ -70,7 +70,7 @@ func objectiveEvents(f *fieldSet, key ident.WorldKey, objective string, o *world
 	f.blocks = append(f.blocks, block{Heading: "Events and Nudges"}, block{Events: events})
 	if len(o.Loose) > 0 {
 		add := f.choiceOf("add_trigger", "Add an existing one", "Events and Nudges of no Objective.", optionList(o.Loose, ""))
-		add.Prompt = "Choose an Event or a Nudge"
+		add.Prompt, add.Adds = "Choose an Event or a Nudge", true
 		f.blocks = append(f.blocks, block{Choice: &add})
 	}
 }
