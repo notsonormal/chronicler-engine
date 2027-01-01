@@ -75,18 +75,18 @@ type tryBody struct {
 	Reason, Opening, Stopped string
 	Full, AllEnded           bool
 	// FromObjective is a run that starts at an Objective, which knows nothing of what came before.
-	FromObjective bool
-	Starts                   []tryChoiceGroup
-	Started                  []link
-	Turns                    []tryTurn
-	Rooms                    []tryChoiceGroup
-	Characters, Ends         []tryChoice
-	Room                     link
-	Objectives               []link
-	Loaded                   []link
-	Waiting                  []tryWaiting
-	Later                    int
-	Happened                 []tryHappened
+	FromObjective    bool
+	Starts           []tryChoiceGroup
+	Started          []link
+	Turns            []tryTurn
+	Rooms            []tryChoiceGroup
+	Characters, Ends []tryChoice
+	Room             link
+	Objectives       []link
+	Loaded           []link
+	Waiting          []tryWaiting
+	Later            int
+	Happened         []tryHappened
 }
 
 // WorldTry draws the screen "Try it".
@@ -134,7 +134,7 @@ func newTryBody(v worldeditor.TryPage) tryBody {
 		Played: len(v.Way.Steps) > 0,
 		Reason: v.Reason, Opening: v.Opening, Stopped: v.Stopped, Full: v.Full, AllEnded: v.Now.AllEnded,
 		FromObjective: v.Way.Objective != "",
-		Starts: tryStarts(v), Started: parts(v.Started), Later: v.Now.Later,
+		Starts:        tryStarts(v), Started: parts(v.Started), Later: v.Now.Later,
 	}
 	for _, t := range v.Turns {
 		turn := tryTurn{Text: t.Text, Ended: parts(t.Ended), Started: parts(t.Started), Loaded: parts(t.Loaded), Stuck: t.Stuck}
