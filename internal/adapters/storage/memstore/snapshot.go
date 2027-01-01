@@ -5,7 +5,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -204,28 +203,7 @@ func OpenFromSnapshot(cfg Config, snap Snapshot) (*Store, error) {
 			return nil, err
 		}
 	}
-	clockFn := cfg.Options.Clock
-	if clockFn == nil {
-		clockFn = func() time.Time { return time.Now().UTC() }
-	}
-	s := &memStore{
-		clock:           clockFn,
-		onCommit:        cfg.Options.OnCommit,
-		onStoryCommit:   cfg.Options.OnStoryCommit,
-		maxBytes:        cfg.MaxBytes,
-		shippedWorlds:   shipped.worlds,
-		shippedChars:    shipped.chars,
-		shippedPersonas: shipped.personas,
-		shippedPresets:  shipped.presets,
-		worlds:          map[ident.WorldKey]world.World{},
-		chars:           map[charKey]world.Character{},
-		personas:        map[ident.PersonaKey]world.Persona{},
-		presets:         map[ident.PresetID]preset.Preset{},
-		tombstones:      map[tombKey]bool{},
-		images:          map[string]world.Image{},
-		histories:       map[ident.WorldKey]world.History{},
-	}
-	s.games = newPlayEngine(s.now)
+	s := newStore(cfg, shipped)
 
 	if err := s.restoreImages(snap); err != nil {
 		return nil, err

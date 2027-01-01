@@ -47,8 +47,10 @@ func newEditing(t *testing.T, env *storetest.Env) *editing {
 	return &editing{t, env, worlds, catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)}
 }
 
-func (e *editing) contents(key ident.WorldKey) world.Contents {
+// contents reads the World "alpha" with its cards.
+func (e *editing) contents() world.Contents {
 	e.t.Helper()
+	const key = "alpha"
 	contents, _, err := e.env.Store.WorldHistory(e.t.Context(), key)
 	storetest.WantOK(e.t, "WorldHistory", err)
 	return contents.Clone()
@@ -72,8 +74,10 @@ func (e *editing) versions(key ident.WorldKey) []int {
 	return numbers
 }
 
-func (e *editing) version(key ident.WorldKey, number int) world.Contents {
+// version reads a version of the World "alpha".
+func (e *editing) version(number int) world.Contents {
 	e.t.Helper()
+	const key = "alpha"
 	contents, err := e.worlds.Version(e.t.Context(), key, number)
 	storetest.WantOK(e.t, "Version", err)
 	return contents.Clone()
@@ -131,22 +135,22 @@ func testSittings(t *testing.T, design storetest.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		e := newEditing(t, env)
 		const key = "alpha"
-		start := e.contents(key)
+		start := e.contents()
 		e.wantVersions("a World that was never edited", key)
 
 		e.describe(key, "one")
 		env.Clock.Advance(59 * time.Minute)
 		e.describe(key, "two")
-		first := e.contents(key)
+		first := e.contents()
 		e.wantVersions("two edits of one sitting", key, 1, 2)
-		e.want("version 1", e.version(key, 1), start)
+		e.want("version 1", e.version(1), start)
 
 		env.Clock.Advance(time.Hour)
 		e.describe(key, "three")
 		e.wantVersions("an edit after an hour", key, 1, 2, 3)
 		e.reopen(b)
-		e.want("version 2", e.version(key, 2), first)
-		e.want("version 3", e.version(key, 3), e.contents(key))
+		e.want("version 2", e.version(2), first)
+		e.want("version 3", e.version(3), e.contents())
 
 		// A sitting runs on while its edits are less than an hour apart, however long it takes.
 		for range 3 {
@@ -159,14 +163,14 @@ func testSittings(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "Undo", e.undo(key))
 		e.wantVersions("Undo in the sitting", key, 1, 2, 3)
 		env.Clock.Advance(2 * time.Hour)
-		before := e.contents(key)
+		before := e.contents()
 		storetest.WantOK(t, "Undo after an hour", e.undo(key))
 		e.wantVersions("Undo after an hour", key, 1, 2, 3, 4)
-		e.want("the version before that Undo", e.version(key, 3), before)
+		e.want("the version before that Undo", e.version(3), before)
 		env.Clock.Advance(2 * time.Hour)
 		storetest.WantOK(t, "Redo after an hour", e.redo(key))
 		e.wantVersions("Redo after an hour", key, 1, 2, 3, 4, 5)
-		e.want("version 2 after all that", e.version(key, 2), first)
+		e.want("version 2 after all that", e.version(2), first)
 
 		_, err := e.worlds.Version(t.Context(), key, 9)
 		storetest.WantErr(t, "a version that is not there", err, errtext.ErrNotFound)
@@ -200,7 +204,7 @@ func testRestoreShipped(t *testing.T, design storetest.Design) {
 		ctx := t.Context()
 		e := newEditing(t, env)
 		const key = "alpha"
-		start := e.contents(key)
+		start := e.contents()
 
 		aria := start.Characters["aria"]
 		aria.HeadshotImage = e.uploaded(string(portrait.Data))
@@ -215,21 +219,21 @@ func testRestoreShipped(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "delete a Persona", e.personas.Delete(ctx, key, "hero-alpha"))
 		env.Clock.Advance(2 * time.Hour)
 		e.describe(key, "Changed")
-		edited := e.contents(key)
+		edited := e.contents()
 
 		e.reopen(b)
 		storetest.WantOK(t, "Restore version 1", e.worlds.Restore(ctx, key, 1))
-		e.want("the restored World", e.contents(key), start)
+		e.want("the restored World", e.contents(), start)
 		e.wantImage("the image that a version names", aria.HeadshotImage, nil)
 		// A restore is a new version: the World before it stays one.
 		versions := e.versions(key)
-		e.want("the version before the restore", e.version(key, versions[len(versions)-2]), edited)
-		e.want("the newest version", e.version(key, versions[len(versions)-1]), start)
+		e.want("the version before the restore", e.version(versions[len(versions)-2]), edited)
+		e.want("the newest version", e.version(versions[len(versions)-1]), start)
 
 		storetest.WantOK(t, "Undo the restore", e.undo(key))
-		e.want("after Undo of the restore", e.contents(key), edited)
+		e.want("after Undo of the restore", e.contents(), edited)
 		storetest.WantOK(t, "Redo the restore", e.redo(key))
-		e.want("after Redo of the restore", e.contents(key), start)
+		e.want("after Redo of the restore", e.contents(), start)
 		for i, n := range e.versions(key)[1:] {
 			if n <= e.versions(key)[i] {
 				t.Fatalf("version numbers %v", e.versions(key))
@@ -244,10 +248,10 @@ func testUndoAndRedo(t *testing.T, design storetest.Design) {
 		const key = "alpha"
 		var states []world.Contents
 		for i := range world.UndoStepsKept + 5 {
-			states = append(states, e.contents(key))
+			states = append(states, e.contents())
 			e.describe(key, strings.Repeat("x", i+1))
 		}
-		last := e.contents(key)
+		last := e.contents()
 		e.reopen(b)
 		wantUndo := func(want bool) {
 			t.Helper()
@@ -260,7 +264,7 @@ func testUndoAndRedo(t *testing.T, design storetest.Design) {
 		wantUndo(true)
 		for i := range world.UndoStepsKept {
 			storetest.WantOK(t, "Undo", e.undo(key))
-			e.want("after Undo", e.contents(key), states[len(states)-1-i])
+			e.want("after Undo", e.contents(), states[len(states)-1-i])
 		}
 		storetest.WantErr(t, "a twenty-first Undo", e.undo(key), errtext.ErrInvalidInput)
 		wantUndo(false)
@@ -268,7 +272,7 @@ func testUndoAndRedo(t *testing.T, design storetest.Design) {
 		for range world.UndoStepsKept {
 			storetest.WantOK(t, "Redo", e.redo(key))
 		}
-		e.want("after every Redo", e.contents(key), last)
+		e.want("after every Redo", e.contents(), last)
 		storetest.WantErr(t, "Redo with nothing left", e.redo(key), errtext.ErrInvalidInput)
 
 		storetest.WantOK(t, "Undo", e.undo(key))
@@ -282,10 +286,10 @@ func testDeletedShippedCardComesBack(t *testing.T, design storetest.Design) {
 		ctx := t.Context()
 		e := newEditing(t, env)
 		const key = "alpha"
-		start := e.contents(key)
+		start := e.contents()
 		storetest.WantOK(t, "delete bram", e.characters.Delete(ctx, key, "bram"))
 		storetest.WantOK(t, "delete the Persona", e.personas.Delete(ctx, key, "hero-alpha"))
-		without := e.contents(key)
+		without := e.contents()
 		takeBram := func() error {
 			return storetest.SaveCharacter(ctx, e.env.Store, world.Character{WorldKey: key, ID: "bram"})
 		}
@@ -294,13 +298,13 @@ func testDeletedShippedCardComesBack(t *testing.T, design storetest.Design) {
 		e.reopen(b)
 		storetest.WantOK(t, "Undo", e.undo(key))
 		storetest.WantOK(t, "Undo", e.undo(key))
-		e.want("after Undo", e.contents(key), start)
+		e.want("after Undo", e.contents(), start)
 		storetest.WantOK(t, "Redo", e.redo(key))
 		storetest.WantOK(t, "Redo", e.redo(key))
-		e.want("after Redo", e.contents(key), without)
+		e.want("after Redo", e.contents(), without)
 		storetest.WantErr(t, "the key is reserved again", takeBram(), errtext.ErrKeyReserved)
 		storetest.WantOK(t, "Restore", e.worlds.Restore(ctx, key, 1))
-		e.want("after the restore", e.contents(key), start)
+		e.want("after the restore", e.contents(), start)
 	})
 }
 
@@ -326,7 +330,7 @@ func testRefusedRevert(t *testing.T, design storetest.Design) {
 
 		refused := func(name string, revert func() error) {
 			t.Helper()
-			before, history := e.contents(key), e.history(key)
+			before, history := e.contents(), e.history(key)
 			env.Commits.Reset()
 			err := revert()
 			storetest.WantErr(t, name, err, errtext.ErrInUse)
@@ -334,7 +338,7 @@ func testRefusedRevert(t *testing.T, design storetest.Design) {
 				t.Errorf("%s does not name the Game: %v", name, err)
 			}
 			storetest.AssertCommits(t, name, env.Commits, 0)
-			e.want(name, e.contents(key), before)
+			e.want(name, e.contents(), before)
 			if !reflect.DeepEqual(e.history(key), history) {
 				t.Fatalf("%s changed the history", name)
 			}
@@ -392,7 +396,7 @@ func testHistoryWriteFails(t *testing.T, design storetest.Design) {
 		}
 		e := newEditing(t, env)
 		const key = "alpha"
-		before := e.contents(key)
+		before := e.contents()
 		raw, err := sql.Open("sqlite", env.Path)
 		storetest.WantOK(t, "open raw", err)
 		defer func() { _ = raw.Close() }()
@@ -404,7 +408,7 @@ func testHistoryWriteFails(t *testing.T, design storetest.Design) {
 			t.Fatal("the edit was stored without its history")
 		}
 		storetest.AssertCommits(t, "a failed edit", env.Commits, 0)
-		e.want("after the failed edit", e.contents(key), before)
+		e.want("after the failed edit", e.contents(), before)
 		e.wantVersions("after the failed edit", key)
 	})
 }
@@ -413,7 +417,7 @@ func testHistoryOfEditsAtTheSameTime(t *testing.T, design storetest.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		e := newEditing(t, env)
 		const key = "alpha"
-		start := e.contents(key)
+		start := e.contents()
 		errs := make(chan error)
 		const editors = 8
 		for i := range editors {
@@ -430,7 +434,7 @@ func testHistoryOfEditsAtTheSameTime(t *testing.T, design storetest.Design) {
 		for range editors {
 			storetest.WantOK(t, "Undo", e.undo(key))
 		}
-		e.want("after every Undo", e.contents(key), start)
+		e.want("after every Undo", e.contents(), start)
 	})
 }
 

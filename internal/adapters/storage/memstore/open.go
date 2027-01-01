@@ -151,6 +151,20 @@ func OpenSnapshotStore(cfg Config) (*Store, error) {
 			return nil, err
 		}
 	}
+	s := newStore(cfg, shipped)
+	if shipped.hasSettings {
+		s.settings = cloneSettings(shipped.defaultSettings)
+		if cfg.ForceStopStoringPrompts {
+			s.settings.StopStoringPrompts = true
+		}
+		s.hasSettings = true
+		s.settingsBytes = settingsBytes(s.settings)
+	}
+	return &Store{memStore: s}, nil
+}
+
+// newStore gives a store that holds the shipped data and nothing else.
+func newStore(cfg Config, shipped *ShippedCache) *memStore {
 	clock := cfg.Options.Clock
 	if clock == nil {
 		clock = func() time.Time { return time.Now().UTC() }
@@ -173,15 +187,7 @@ func OpenSnapshotStore(cfg Config) (*Store, error) {
 		histories:       map[ident.WorldKey]world.History{},
 	}
 	s.games = newPlayEngine(s.now)
-	if shipped.hasSettings {
-		s.settings = cloneSettings(shipped.defaultSettings)
-		if cfg.ForceStopStoringPrompts {
-			s.settings.StopStoringPrompts = true
-		}
-		s.hasSettings = true
-		s.settingsBytes = settingsBytes(s.settings)
-	}
-	return &Store{memStore: s}, nil
+	return s
 }
 
 func (s *memStore) Close() error { return nil }
