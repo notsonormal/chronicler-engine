@@ -49,3 +49,14 @@ Then the page says that the Description does not seem to mention the exit north
 When the client saves a Description that mentions it
 Then the warning is gone
 ```
+
+#### Scenario 5: A World with one Room or without a Region has a Map
+
+```gherkin
+Given a World without a Region
+When the client opens its Map
+Then the Map says that the World has no Room yet
+Given a World with one Room
+When the client opens its Map
+Then the Map draws that Room
+```

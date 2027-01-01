@@ -31,3 +31,13 @@ Then every Room is on the picture again
 When the window is as narrow as a phone and the client chooses a moment with a few Rooms
 Then the picture fits the window
 ```
+
+#### Scenario 3: A large Map scrolls, and shows the Room that is chosen
+
+```gherkin
+Given the Map of a World with a Region of 150 Rooms
+When the client turns the wheel over the picture, and then presses an arrow key in it
+Then the picture scrolls down and to the side
+When the client chooses the last Room in the list of Rooms
+Then its box is in view, with its fields beside the Map
+```

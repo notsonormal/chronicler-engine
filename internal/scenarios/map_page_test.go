@@ -106,3 +106,27 @@ func TestARoomWarnsAboutAnExitThatItsDescriptionDoesNotMention(t *testing.T) {
 		t.Error("the warning stays")
 	}
 }
+
+// [docs/specs/map.md] SCENARIO: 5
+func TestMapOfAWorldWithOneRoomOrNoRegion(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		regions []world.Region
+		boxes   int
+		shows   string
+	}{
+		"no Region": {nil, 0, "This World has no Room yet."},
+		"one Room":  {[]world.Region{{ID: "house", Name: "House", Rooms: []world.Room{{ID: "only", Name: "The Only Room"}}}}, 1, "The Only Room"},
+	} {
+		w, chars, personas := triggerSeedWorld()
+		w.Map.Regions, w.Objectives, w.Triggers = c.regions, nil, nil
+		a := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+			s.Worlds, s.Characters, s.Personas = []world.World{w}, chars, personas
+		}))
+		page := mapOf(t, a)
+		contains(t, page, c.shows)
+		if n := strings.Count(page, "data-room-id="); n != c.boxes {
+			t.Errorf("%s: the Map has %d boxes, want %d", name, n, c.boxes)
+		}
+	}
+}

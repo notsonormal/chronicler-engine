@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { Engine } from "./support/engine";
 import { expect, openDashboard, test } from "./support/fixtures";
@@ -61,4 +63,43 @@ test("the Map shows what the player sees at a moment @chromium", async ({ page, 
   await show.selectOption({ label: "At “The small window”" });
   await expect(page.locator(".map-legend")).toContainText("the player knows");
   await expect.poll(() => page.locator("#world-map-picture").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
+/** A Region of 150 Rooms, 30 wide and 5 high, beside the shipped ones. */
+function addLargeRegion(dir: string): void {
+  const path = join(dir, "worlds/redmist_estate/map.json");
+  const map = JSON.parse(readFileSync(path, "utf8"));
+  const columns = 30;
+  const rooms = Array.from({ length: 150 }, (_, i) => ({
+    id: `big${i}`,
+    name: `Hall ${i + 1}`,
+    description: "A hall.",
+    exits: {
+      ...(i % columns > 0 ? { west: `big${i - 1}` } : {}),
+      ...(i % columns < columns - 1 ? { east: `big${i + 1}` } : {}),
+      ...(i >= columns ? { north: `big${i - columns}` } : {}),
+      ...(i < 150 - columns ? { south: `big${i + columns}` } : {}),
+    },
+    items: [],
+  }));
+  map.overworld.regions.push({ id: "big", name: "Barracks", travel_room: "big0", rooms });
+  writeFileSync(path, JSON.stringify(map));
+}
+
+// [docs/specs/browser_map.md] SCENARIO: 3
+test("a large Map scrolls with the mouse and the keyboard, and shows the Room that is chosen @chromium", async ({ page, launch }) => {
+  await openMap(page, await launch({}, { prepareData: addLargeRegion }), "redmist_estate");
+  const picture = page.locator("#world-map-picture");
+  const scrolled = () => picture.evaluate((el) => [el.scrollLeft, el.scrollTop]);
+
+  await picture.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await scrolled())[1]).toBeGreaterThan(0);
+  await picture.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await scrolled())[0]).toBeGreaterThan(0);
+
+  await page.locator(".map-bar select", { hasText: "Find a Room" }).selectOption({ label: "Hall 150 (Barracks)" });
+  await expect(drawerName(page)).toHaveValue("Hall 150");
+  await expect(box(page, "Hall 150")).toBeInViewport();
 });
