@@ -51,10 +51,13 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 	f.place(e)
 	f.meeting(e)
 
+	repeats := e.Repeat
 	if e.Kind == world.TriggerNudge {
-		f.number("every", "Repeat", "Leave empty to give the Nudge once.", "Narrations between two times", e.Every)
-	} else {
-		f.blocks = append(f.blocks, block{Check: &checkBlock{blockForm: f.form("repeat"), Name: "repeat", Label: "Repeat", On: e.Repeat}})
+		repeats = e.Every > 0
+	}
+	f.blocks = append(f.blocks, block{Check: &checkBlock{blockForm: f.form("repeat"), Name: "repeat", Label: "Repeat", On: repeats}})
+	if e.Kind == world.TriggerNudge && repeats {
+		f.number("every", "Every", "", "Narrations", e.Every)
 	}
 	f.blocks = append(f.blocks, block{Heading: "Brings in"})
 	f.parts("add_lore", "remove_lore", "Lore entries", "", "+ Lore entry", e.Lore, e.OtherLore, href(world.PartLoreEntry))

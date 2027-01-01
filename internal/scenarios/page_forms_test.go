@@ -219,6 +219,14 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 			} else if rec := a.Post(f.url, f.values); rec.Code != http.StatusOK {
 				t.Fatalf("POST %s %v = %d %q", f.url, f.values, rec.Code, rec.Body)
 			}
+			if name == "repeat" {
+				// A Nudge that stops repeating forgets its count, which its own field gives back.
+				for _, other := range forms {
+					if other.values.Has("every") {
+						other.post(t, a, other.values)
+					}
+				}
+			}
 		}
 	}
 }

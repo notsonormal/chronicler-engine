@@ -260,12 +260,17 @@ func (t *Trigger) editMeeting(meeting *MeetingCondition, cast []Character) error
 	return nil
 }
 
+// editHowOften changes the repeat. A Nudge repeats by its count, so repeat turns that count on,
+// as 1, or off.
 func (t *Trigger) editHowOften(repeat *bool, every *int) error {
-	if repeat != nil && *repeat != t.Repeat {
-		if t.Nudge != "" {
-			return errtext.New("A Nudge repeats by a count of Narrations.")
-		}
+	switch {
+	case repeat == nil:
+	case t.Nudge == "":
 		t.Repeat = *repeat
+	case !*repeat:
+		t.Every = nil
+	case count(t.Every) == 0:
+		t.Every = countOrNone(1)
 	}
 	if every == nil || *every == count(t.Every) {
 		return nil

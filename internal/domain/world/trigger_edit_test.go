@@ -174,7 +174,6 @@ func TestAnEditThatWouldBreakTheStoryIsRefused(t *testing.T) {
 		"a missing loaded Character":  {"bell", world.TriggerEdit{AddCharacter: "cy"}},
 		"a count below 0":             {"bell", world.TriggerEdit{After: new(-1)}},
 		"every on an Event":           {"alarm", world.TriggerEdit{Every: new(2)}},
-		"repeat on a Nudge":           {"hint", world.TriggerEdit{Repeat: new(true)}},
 		"a name on lore only":         {"bell", world.TriggerEdit{Name: new("Bell")}},
 		"a text on lore only":         {"bell", world.TriggerEdit{Text: new("Ring.")}},
 		"an Event without a name":     {"alarm", world.TriggerEdit{Name: new(" ")}},
@@ -188,6 +187,25 @@ func TestAnEditThatWouldBreakTheStoryIsRefused(t *testing.T) {
 	err := w.EditTrigger("gone", world.TriggerEdit{}, cast)
 	if !errors.Is(err, errtext.ErrNotFound) {
 		t.Errorf("edit of a missing Trigger = %v", err)
+	}
+}
+
+func TestTheRepeatOfANudgeTurnsItsCountOnAndOff(t *testing.T) {
+	t.Parallel()
+	w := storyWorld()
+	every := func() *int {
+		i := slices.IndexFunc(w.Triggers, func(t world.Trigger) bool { return t.Key == "hint" })
+		return w.Triggers[i].Every
+	}
+	editTrigger(t, w, "hint", world.TriggerEdit{Repeat: new(false)})
+	if every() != nil {
+		t.Fatalf("Every = %d, want none", *every())
+	}
+	editTrigger(t, w, "hint", world.TriggerEdit{Repeat: new(true)})
+	editTrigger(t, w, "hint", world.TriggerEdit{Every: new(4)})
+	editTrigger(t, w, "hint", world.TriggerEdit{Repeat: new(true)})
+	if got := every(); got == nil || *got != 4 {
+		t.Fatalf("Every = %v, want the count that it had", got)
 	}
 }
 
