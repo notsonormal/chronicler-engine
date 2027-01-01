@@ -334,28 +334,34 @@
         "key": "laurie_behind_the_forcefield",
         "narration": {
             "name": "Behind the Forcefield",
-            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. If he is somewhere else in the complex, her voice leads him there. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused, and flirts with him in front of Laurie: \"My, but you are taking your time about rescuing this jittery woman.\" She tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused, and flirts with him in front of Laurie: \"My, but you are taking your time about rescuing this jittery woman.\" She tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
-        "region_id": "research_complex",
+        "room_id": "detainment",
         "loads": {
             "characters": [
                 "katryn"
             ]
-        },
+        }
+    },
+    {
+        "key": "laurie_calls_out",
+        "nudge": "{{user}} hears Laurie's voice from the detainment room, the next room along the corridor. She calls for help, and she does not know that he is here. If he is already on his way to her, leave this out.",
+        "repeat": false,
+        "region_id": "research_complex",
         "objective": "the_empty_complex",
-        "after": 2
+        "after": 2,
+        "every": 2
     },
     {
         "key": "chadwick_attacks",
         "narration": {
             "name": "Chadwick Attacks",
-            "narration_prompt": "Chadwick comes to {{user}}, wherever he is in the complex, to keep him from the switch. He says little. He glares at {{user}}, and a blinding pain shoots through his skull.\n\nStop there, while Chadwick still attacks. {{user}} is in pain, but he can still act. Katryn is close by, and has not stepped in yet. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Chadwick is in the control room, between {{user}} and the switchboard. He says little. He glares at {{user}}, and a blinding pain shoots through his skull.\n\nStop there, while Chadwick still attacks. {{user}} is in pain, but he can still act. Katryn is close by, and has not stepped in yet. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
-        "region_id": "research_complex",
-        "objective": "the_switch",
-        "after": 3
+        "room_id": "control_room",
+        "objective": "the_switch"
     },
     {
         "key": "flip_the_switch",
@@ -386,7 +392,7 @@
     },
     {
         "key": "the_roof_fight_moves_on",
-        "nudge": "The fight on the roof moves on a step, and somebody helps {{user}}. Take the first of these that has not happened yet:\n1. Laurie pulls {{user}} behind the satellite dish, and the knives bounce off it.\n2. Laurie throws everything loose on the roof at Octal. He goes down for a moment, and {{user}} could reach him now.\n3. Katryn yells \"Use the battery!\". Laurie puts her hands on it, and Octal's own knives turn on him. He climbs into his helicopter, to ram them with it.\n4. The helicopter turns in the air and comes at them. Laurie stops its tail rotor. Octal jumps back onto the roof before it crashes, and lies there beaten.\nOnly one step now. If Octal has not attacked yet, or {{user}} is already winning in his own way, leave this out.",
+        "nudge": "The fight on the roof moves on a step, and somebody helps {{user}}. Take the first of these that has not happened yet:\n1. Laurie pulls {{user}} behind the satellite dish, and the knives bounce off it.\n2. Laurie throws everything loose on the roof at Octal. He goes down for a moment, and {{user}} could reach him now.\n3. Katryn has brought the PK battery up from the repository. She yells \"Use the battery!\". Laurie puts her hands on it, and Octal's own knives turn on him. He climbs into his helicopter, to ram them with it.\n4. The helicopter turns in the air and comes at them. Laurie stops its tail rotor. Octal jumps back onto the roof before it crashes, and lies there beaten.\nOnly one step now. If Octal has not attacked yet, or {{user}} is already winning in his own way, leave this out.",
         "repeat": false,
         "region_id": "research_complex",
         "objective": "the_roof",
