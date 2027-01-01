@@ -30,7 +30,7 @@ func dockOf(t *testing.T, w *jobsuite.World, game jobspec.GameID) jobspec.Dock {
 
 func TestEngine(t *testing.T) {
 	t.Parallel()
-	// Run Scenarios and Rapid sequentially so TLC runs one process at a time.
+	// TLC runs one process at a time.
 	t.Run("Scenarios", func(t *testing.T) { jobsuite.Run(t, newEngine, gate.TLC) })
 	t.Run("Rapid", func(t *testing.T) { jobsuite.Rapid(t, newEngine, gate.TLC) })
 }

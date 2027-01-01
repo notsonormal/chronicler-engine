@@ -6,10 +6,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// maxTries is the most Jobs that a scenario plays to make a write ahead due. When is one due is
-// not the spec's rule (section 5a, Q1): the design asks the story memory part. A scenario that
-// needs one therefore plays Jobs until the Observer says that an accept has one, and skips when
-// the design never does. Kept <= 10 so at most 30 Jobs run, within Trace.cfg's MaxJobs = 40.
+// Write-ahead timing belongs to StoryMemory (Q1), so scenarios probe until one becomes due.
+// Kept <= 10 so at most 30 Jobs run, within models/d1/Trace.cfg's MaxJobs = 40.
 const maxTries = 10
 
 func (c *check) LastStep(name string) (map[string]any, bool) {
@@ -27,7 +25,6 @@ func (c *check) HoldMemory() {
 	c.Model.HoldNext(jobspec.RoleStoryMemory)
 }
 
-// It answers false when the design never writes ahead.
 func (c *check) ImpersonateWithWriteAhead(fire bool) bool {
 	c.T.Helper()
 	words := 550
@@ -53,7 +50,6 @@ func (c *check) ImpersonateWithWriteAhead(fire bool) bool {
 	return false
 }
 
-// It answers false when the design never writes ahead.
 func (c *check) UseOnTypedInputWithWriteAhead(g jobspec.GameID) bool {
 	c.T.Helper()
 	longDraft := strings.Repeat("word ", 550)

@@ -10,9 +10,6 @@ func autoplayScenarios() []scenario {
 	return []scenario{
 		{Name: "run_plays_its_budget_and_holds_the_game", Covers: "R22, R23, R23d, R26, R32a, R33a, G34", Run: func(c *check) {
 			g := c.A()
-			// A Cycle is one Input and the Narration that answers it (the glossary of the spec, R23):
-			// an Impersonate Job writes the Input and a Continue Job the Narration. A Cycle of the
-			// label ends when the story ends on a Narration.
 			for range 4 {
 				c.Model.Next(jobspec.RoleNarrator, Plan{Hold: true})
 			}

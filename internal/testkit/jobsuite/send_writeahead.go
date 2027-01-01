@@ -6,8 +6,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// The write ahead is a Step whose due time is not the spec's (section 5a, Q1). These scenarios
-// play Jobs until the design says that one is due, and skip when it never is.
 func writeAheadScenarios() []scenario {
 	return []scenario{
 		{Name: "an_impersonate_job_holds_send_through_its_write_ahead", Covers: "R7, R13, R24, G39", Opts: []Option{WithSmallHistory()}, Run: func(c *check) {

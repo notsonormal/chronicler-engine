@@ -1,6 +1,8 @@
 package jobsuite
 
 import (
+	"slices"
+
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -18,18 +20,18 @@ func (c *check) DoneIs(g jobspec.GameID, i int, want []story.CompletedObjective)
 	}
 	m := msgs[i]
 	sw := m.Swipes[m.ActiveSwipeIndex]
-	if len(want) == 0 {
-		for k, st := range sw.State.Objectives {
-			if st.Status == story.ObjectiveDone && st.EndedAt != nil && *st.EndedAt == m.ID {
-				c.T.Errorf("Message %d of %s: objective %s ended unexpectedly: %+v", i, g, k, st)
-			}
-		}
-		return
-	}
 	for _, w := range want {
 		st, ok := sw.State.Objectives[w.Key]
 		if !ok || st.Status != story.ObjectiveDone || st.Quote != w.Quote || st.EndedAt == nil || *st.EndedAt != m.ID {
 			c.T.Errorf("Message %d of %s: objective %s = %+v, want done with quote %q at %d", i, g, w.Key, st, w.Quote, m.ID)
+		}
+	}
+	for k, st := range sw.State.Objectives {
+		if st.Status != story.ObjectiveDone || st.EndedAt == nil || *st.EndedAt != m.ID {
+			continue
+		}
+		if !slices.ContainsFunc(want, func(w story.CompletedObjective) bool { return w.Key == k }) {
+			c.T.Errorf("Message %d of %s: objective %s ended unexpectedly: %+v", i, g, k, st)
 		}
 	}
 }

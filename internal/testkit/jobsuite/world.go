@@ -22,14 +22,6 @@ import (
 
 type Constructor func(jobspec.Deps) jobspec.Engine
 
-// World is one Engine on the real store path with its test doubles and one open page, as
-// `models/d1/Trace.tla` expects a run: two Games, a page that shows one of them, and a log that
-// starts with `Start`.
-//
-// The page is the harness of the model. It names the Game that it last loaded in each request,
-// names no Game after its own reset, writes the `Typing` step before a typed, `/guide`,
-// `/impersonate` or `/options` Action, and keeps the Action box of each Game. A World is for one
-// test goroutine at a time, in a `testing/synctest` bubble.
 type World struct {
 	T      testing.TB
 	Eng    jobspec.Engine
@@ -54,14 +46,12 @@ type World struct {
 
 type Option func(*World)
 
-// The default is off, off.
 func Toggles(first, second bool) Option {
 	return func(w *World) { w.Toggle = [2]bool{first, second} }
 }
 
 const writeAheadHistoryLimit = 500
 
-// WithShipped applies fn to the Shipped fixtures before opening the store.
 func WithShipped(fn func(*ports.Shipped)) Option {
 	return func(w *World) {
 		prev := w.shippedMod
@@ -103,8 +93,7 @@ func realShipped() ports.Shipped {
 		if shipped.Worlds[i].Key != "alpha" {
 			continue
 		}
-		// Keep a single opening Scenario (one Swipe) and prevent background Triggers from
-		// firing unless a scenario enters the vault Room.
+		// Isolate scenarios from DefaultShipped background state; only entering vault fires a Trigger.
 		for _, sc := range shipped.Worlds[i].Scenarios {
 			if sc.ID == shipped.Worlds[i].DefaultScenarioID {
 				shipped.Worlds[i].Scenarios = []world.Scenario{sc}
@@ -132,8 +121,6 @@ func realShipped() ports.Shipped {
 	return shipped
 }
 
-// NewWorld builds the Engine over the real store path, writes `Start`, and loads the page on
-// the first Game, which is the stored Initial Game. Call it inside a synctest bubble.
 func NewWorld(t testing.TB, ctor Constructor, opts ...Option) *World {
 	t.Helper()
 	clock := NewClock()
@@ -263,8 +250,7 @@ func (w *World) build() jobspec.Engine {
 	})
 }
 
-// Restart ends the Engine and builds a new one over the same Store, as a new server process does.
-// Call it when no Job runs.
+// Precondition: no Job is running (Restart does not drain held Model calls before Close).
 func (w *World) Restart() {
 	w.Eng.Close()
 	w.Settle()
@@ -284,8 +270,6 @@ func (w *World) PageGame() jobspec.GameID {
 	return w.pageGame
 }
 
-// Settle waits until no goroutine of the engine can go on: every one waits on a held model
-// call, a Clock wait, or nothing. The effects of the requests so far are then all visible.
 func (w *World) Settle() { synctest.Wait() }
 
 func (w *World) Load() {
@@ -341,7 +325,7 @@ func (w *World) Send(a jobspec.Action) jobspec.Reply {
 	return w.Eng.Send(context.Background(), w.ref(), a)
 }
 
-// An `/options` or `/impersonate` Action is the command word, so the box is not empty (R28; the model sends a Continue only from an empty box).
+// R28: /options and /impersonate occupy the Action box, unlike empty-box Continue.
 func boxText(a jobspec.Action) string {
 	switch a.Kind {
 	case jobspec.Options:
@@ -455,7 +439,6 @@ func (w *World) Stop() jobspec.Reply {
 	return w.Eng.Stop(context.Background(), w.ref())
 }
 
-// The page is stale until its next Load.
 func (w *World) Reset() jobspec.Reply {
 	w.T.Helper()
 	r, _ := w.Eng.Reset(context.Background(), w.ref())
@@ -467,7 +450,7 @@ func (w *World) Reset() jobspec.Reply {
 	return r
 }
 
-// This page goes on showing its Game.
+// SwitchGame changes the server's initial Game only; this page keeps its Game until Load.
 func (w *World) SwitchGame(g jobspec.GameID) jobspec.Reply {
 	w.T.Helper()
 	return w.Eng.SwitchGame(context.Background(), g)
@@ -478,8 +461,6 @@ func (w *World) RemoveGame(g jobspec.GameID) jobspec.Reply {
 	return w.Eng.RemoveGame(context.Background(), w.ref(), g)
 }
 
-// Finish ends the Engine: it calls Close, and answers the model calls that still wait when Close
-// does not come back. Call it when the scenario is done and its log is taken.
 func (w *World) Finish() {
 	if w.closed {
 		return

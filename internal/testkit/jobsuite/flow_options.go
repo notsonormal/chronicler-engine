@@ -46,9 +46,7 @@ func optionsScenarios() []scenario {
 		}},
 		{Name: "options_step_that_cannot_read_the_settings_ends_the_job_with_the_line", Covers: "R18, R26, R37, G40", Run: func(c *check) {
 			g := c.A()
-			// R26: a Job reads the settings of its Game once, at its accept. A design that reads
-			// app-wide settings inside the Options Step meets this fault there. The contract has no
-			// "missing" kind of a model call, so the Model cannot fault the Step instead.
+			// FailMissing comes only from Store reads, not Model calls, so this probes an Options-Step read.
 			f := c.FailStore(ReadOp(jobspec.RecordSettings), Once())
 			c.HoldNext(jobspec.RoleOptions)
 			r := c.Options()

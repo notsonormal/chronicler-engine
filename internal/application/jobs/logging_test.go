@@ -91,7 +91,6 @@ func TestEngineLogsLifecycleFailuresStopPanicAndRedactsActionText(t *testing.T) 
 	})
 }
 
-// The two calls of the Quantify Step log the same message, so the Role tells them apart.
 func TestAFailedCallOfTheQuantifyStepIsLoggedWithItsRole(t *testing.T) {
 	t.Parallel()
 	for _, role := range []jobspec.Role{jobspec.RoleQuantifier, jobspec.RoleObjectiveCheck} {

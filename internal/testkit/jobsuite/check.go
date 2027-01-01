@@ -14,8 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// Untraced says that the run leaves the model (a story the model cannot make, a fault that it
-// does not hold, a request that names no Game): its log is not given to TLC.
 type scenario struct {
 	Name     string
 	Covers   string
@@ -41,14 +39,11 @@ func (c *check) SendTyped(text string) {
 	c.Settle()
 }
 
-// A failed assert marks the scenario failed and goes on, except where a later step cannot make sense (then it is a Fatal).
 type check struct {
 	*World
 	T *testing.T
 }
 
-// Checks the Accept500 state when the request answers 500 and answers true. When the request is
-// accepted it answers false and checks nothing.
 func (c *check) AcceptTimeRead(text string, kind jobspec.FailKind) bool {
 	c.T.Helper()
 	g := c.PageGame()
@@ -75,8 +70,6 @@ func (c *check) Accepted(what string, r jobspec.Reply) {
 	}
 }
 
-// Each non-empty line must equal the body line; a line starting with "~" must only be
-// contained in it; missing lines are not checked.
 func (c *check) Refused(what string, r jobspec.Reply, status int, reason jobspec.Reason, lines ...string) {
 	c.T.Helper()
 	if r.Refusal == nil {
@@ -400,7 +393,6 @@ type busyCall struct {
 	do          func(*check) jobspec.Reply
 }
 
-// writeCalls are the requests of the table of R25. The Messages that they name are the last one.
 func writeCalls() []busyCall {
 	return []busyCall{
 		{"Action", jobspec.WordsAction, func(c *check) jobspec.Reply { return c.Typed("more") }},

@@ -79,8 +79,7 @@ func failureScenarios() []scenario {
 				c.Accepted(string(k), c.Typed("go"))
 				note(string(k))
 			}
-			// A Room that does not exist stays missing for every read of the start state, so the
-			// fault holds until it is cleared. A design may read it at the accept (500, R37) or in the Job.
+			// Kept armed until Clear because a design may read the start state at accept (500, R37) or in the Job.
 			room := c.FailStore(ReadOp(jobspec.RecordStartState), With(jobspec.ErrNoRoom))
 			if r := c.Typed("go"); r.Refusal != nil && r.Refusal.Status != 500 {
 				c.Accepted("room", r)
@@ -101,9 +100,7 @@ func failureScenarios() []scenario {
 		}},
 		scenario{Name: "room_that_does_not_exist_and_save_failure_store_nothing", Covers: "R8, R37", Run: func(c *check) {
 			g := c.A()
-			// A Room that does not exist stays missing for every read of the start state, so the
-			// fault holds until it is cleared. The start state is read at the accept (500, R37 last
-			// paragraph) or in the Job (R8).
+			// Kept armed until Clear because a design may read the start state at accept (500, R37) or in the Job (R8).
 			room := c.FailStore(ReadOp(jobspec.RecordStartState), With(jobspec.ErrNoRoom))
 			if !c.AcceptTimeRead("go", jobspec.FailRoom) {
 				c.Settle()

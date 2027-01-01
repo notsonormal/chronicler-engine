@@ -15,10 +15,8 @@ import (
 
 type Op string
 
-// OpUpdate faults the commit of a whole Update.
 const (
-	// OpSetFailure is the write of a failure line (R38). The clear of a line, SetFailure(nil), is
-	// OpClearFailure: R38 says only that a line cannot be saved, and the spec has no failed clear.
+	// OpClearFailure splits out SetFailure(nil) because R38 covers only saving a failure line.
 	OpSetFailure           Op = "SetFailure"
 	OpClearFailure         Op = "ClearFailure"
 	OpSaveText             Op = "SaveText"
@@ -42,6 +40,7 @@ const (
 	OpSetRoom              Op = "SetRoom"
 	OpUpdate               Op = "Update"
 	OpRecordCall           Op = "RecordCall"
+	OpExists               Op = "Exists"
 	OpInitial              Op = "Initial"
 	OpSetInitial           Op = "SetInitial"
 	OpReset                Op = "Reset"
@@ -66,8 +65,6 @@ type FaultOpt func(*Fault)
 
 func ForGame(id jobspec.GameID) FaultOpt { return func(f *Fault) { f.game = id } }
 
-// A read answers the error inside a *jobspec.ReadError, except jobspec.ErrNoRoom, which a read
-// answers as it is.
 func With(err error) FaultOpt { return func(f *Fault) { f.err = err } }
 
 func Skip(n int) FaultOpt { return func(f *Fault) { f.skip = n } }
@@ -140,7 +137,7 @@ func wrapReadError(record jobspec.Record, err error) error {
 	return &jobspec.ReadError{Record: record, Err: err}
 }
 
-// realStore wraps a real jobspec.Store with failure injection and gate pause points only.
+// realStore wraps a real jobspec.Store with failure injection and hang-timeout parking only.
 type realStore struct {
 	gate
 	faultRegistry
@@ -229,7 +226,7 @@ func (s *realStore) RecordCall(ctx context.Context, call jobspec.CallRecord) (in
 }
 
 func (s *realStore) Exists(ctx context.Context, id jobspec.GameID) (bool, error) {
-	if err := s.writeCheck(ctx, OpInitial, 0); err != nil {
+	if err := s.writeCheck(ctx, OpExists, id); err != nil {
 		return false, err
 	}
 	return s.inner.Exists(ctx, id)

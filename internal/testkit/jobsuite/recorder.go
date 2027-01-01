@@ -15,8 +15,6 @@ type recStep struct {
 	Fields observe.Fields
 }
 
-// Recorder is the test Observer: it writes the NDJSON log that `models/d1/Trace.tla` reads and
-// notes each step that does not follow the contract of `observer.go`.
 type recorder struct {
 	gate
 	mu       sync.Mutex
@@ -35,7 +33,7 @@ func newRecorder() *recorder {
 	return r
 }
 
-// OnStep sets a function that is called, under the lock of the Recorder, for each step.
+// Calls fn under r.mu, so fn must not re-enter the recorder.
 func (r *recorder) OnStep(fn func(recStep)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

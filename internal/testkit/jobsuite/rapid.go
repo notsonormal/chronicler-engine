@@ -298,8 +298,6 @@ func (s *sequence) busyRequest() {
 	s.request(followUp)()
 }
 
-// A call cancelled by a Stop, reset or delete that ignores the cancel is still held: its answer
-// is the late answer of R29.
 func (s *sequence) release() {
 	held := s.w.Model.Pending("")
 	if len(held) == 0 {
@@ -318,7 +316,7 @@ func (s *sequence) release() {
 	}
 }
 
-// Clears any unmet fault after Typed because the model only covers read faults during accept.
+// Trace.tla covers read faults only during accept, so unmet faults must not carry over.
 func (s *sequence) sendWithReadFault() {
 	rec := rapid.SampledFrom([]jobspec.Record{jobspec.RecordSettings, jobspec.RecordStartState, jobspec.RecordGame}).Draw(s.rt, "record")
 	f := s.w.FailStore(ReadOp(rec), Once())

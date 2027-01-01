@@ -15,8 +15,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// A call returns the field that fits its Role; Panic makes the call panic in the goroutine of
-// the design (R40).
 type Answer struct {
 	Text             string
 	QuantifierResult jobspec.QuantifierResult
@@ -35,24 +33,18 @@ func Fail(kind jobspec.CallFailure) Answer {
 
 func Boom() Answer { return Answer{Panic: "boom in the model call"} }
 
-// Plan says what happens to the next call of a Role. A call takes the first Plan of its Role that
-// names its Game (or no Game); the Plan is then used up. With no Plan, the call gets the default
-// Answer of its Role, unless HoldAll is set.
 type Plan struct {
-	Game jobspec.GameID
-	Hold bool
-	// When set, a held call goes on waiting after its context ends; its answer is then the late
-	// answer of a stopped Job (R29).
+	Game         jobspec.GameID
+	Hold         bool
 	IgnoreCancel bool
 	Answer       *Answer
 }
 
 type Called struct {
-	Seq  int
-	Role jobspec.Role
-	Game jobspec.GameID
-	Call jobspec.Call
-	// Outcome is "answered", "failed", "panicked" or "cancelled", or "" while the call waits.
+	Seq     int
+	Role    jobspec.Role
+	Game    jobspec.GameID
+	Call    jobspec.Call
 	Outcome string
 }
 
@@ -84,7 +76,7 @@ var Roles = []jobspec.Role{
 	jobspec.RoleOptions, jobspec.RoleStoryMemory,
 }
 
-// Draft call identifier for Plan and Held; not a Role under R39.
+// Key for Plan and Held; Draft has no Role health under R39.
 const RoleDraft jobspec.Role = "Draft"
 
 func NewModel() *Model {
@@ -105,7 +97,6 @@ func newModelWithStore(store ports.Store) *Model {
 	return m
 }
 
-// For the Narrator and the Draft call an empty Text means a numbered text.
 func (m *Model) Default(role jobspec.Role, a Answer) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -133,14 +124,12 @@ func (m *Model) HoldAll(ignoreCancel bool) {
 	m.ignoreAll = ignoreCancel
 }
 
-// Already-held calls remain held.
 func (m *Model) ReleaseAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.holdAll = false
 }
 
-// Returns waiting held calls oldest first; cancelled calls are excluded unless IgnoreCancel is set.
 func (m *Model) Pending(role jobspec.Role) []*Held {
 	m.mu.Lock()
 	defer m.mu.Unlock()

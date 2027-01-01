@@ -4,19 +4,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// stopRow is a row of the table of R27: where the Job is held, and what the Records are after a
-// Stop.
 type stopRow struct {
 	name   string
 	covers string
 	opts   []Option
-	// hold names the Role whose call is held and which call of that Role (1 is the first).
-	hold  jobspec.Role
-	nth   int
-	fire  bool
-	setup func(c *check)
-	start func(c *check)
-	after func(c *check)
+	hold   jobspec.Role
+	nth    int
+	fire   bool
+	setup  func(c *check)
+	start  func(c *check)
+	after  func(c *check)
 }
 
 func (r stopRow) scenarios() []scenario {
