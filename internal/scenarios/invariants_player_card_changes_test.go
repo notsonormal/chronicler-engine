@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -405,22 +404,7 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	a.Act("Look.")
 	a.Done()
 
-	scenarioField := func() views.GameCardFieldView {
-		t.Helper()
-		card, err := a.Reader.GameCharacterCard(t.Context(), a.Game, story.CardCharacter, "ann")
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, f := range card.Fields {
-			if f.Field == story.FieldScenario {
-				return f
-			}
-		}
-		t.Fatal("missing scenario field on card")
-		return views.GameCardFieldView{}
-	}
-
-	field := scenarioField()
+	field := gameCharacterScenarioField(t, a)
 	if len(field.AppliedStoryChanges) != 1 {
 		t.Fatalf("AppliedStoryChanges = %+v, want 1", field.AppliedStoryChanges)
 	}
@@ -450,14 +434,14 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	}
 	a.Done()
 
-	afterRetry := scenarioField()
+	afterRetry := gameCharacterScenarioField(t, a)
 	if len(afterRetry.AppliedStoryChanges) != 1 || len(afterRetry.UndoneStoryChanges) != 0 || afterRetry.AppliedStoryChanges[0].NewText != "Retried writer scenario." {
 		t.Fatalf("after Retry active CardChanges = applied:%+v undone:%+v", afterRetry.AppliedStoryChanges, afterRetry.UndoneStoryChanges)
 	}
 	if rec := a.Post(fmt.Sprintf("/message/%d/swipe/0", lastID), nil); rec.Code != 200 {
 		t.Fatalf("switch swipe 0 = %d %s", rec.Code, rec.Body)
 	}
-	swipe0 := scenarioField()
+	swipe0 := gameCharacterScenarioField(t, a)
 	if len(swipe0.AppliedStoryChanges) != 0 || len(swipe0.UndoneStoryChanges) != 1 || swipe0.UndoneStoryChanges[0].NewText != "First writer scenario." {
 		t.Fatalf("swipe 0 CardChanges = applied:%+v undone:%+v", swipe0.AppliedStoryChanges, swipe0.UndoneStoryChanges)
 	}

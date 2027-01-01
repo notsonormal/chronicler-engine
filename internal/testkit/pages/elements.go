@@ -46,8 +46,8 @@ func Elements(text string) ([]*Element, error) {
 	return out, nil
 }
 
-// FormValues parses input and textarea values by name and returns the text of any <p> element
-// with class subClass.
+// FormValues reads text inputs, textareas, and the text of any <p> element with class subClass;
+// it ignores checkboxes, radios, and selects.
 func FormValues(text, subClass string) (fields map[string]string, sub string, err error) {
 	doc, err := html.Parse(strings.NewReader(text))
 	if err != nil {

@@ -19,18 +19,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func gameCharField(t *testing.T, a *harness.App, gameID ident.GameID, charID ident.CharacterID, field story.CardField) views.GameCardFieldView {
+func gameCharacterScenarioField(t *testing.T, a *harness.App) views.GameCardFieldView {
 	t.Helper()
-	card, err := a.Reader.GameCharacterCard(t.Context(), gameID, story.CardCharacter, charID)
+	card, err := a.Reader.GameCharacterCard(t.Context(), a.Game, story.CardCharacter, "ann")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range card.Fields {
-		if f.Field == field {
+		if f.Field == story.FieldScenario {
 			return f
 		}
 	}
-	t.Fatalf("field %s missing on character %s", field, charID)
+	t.Fatalf("field %s missing on character ann", story.FieldScenario)
 	return views.GameCardFieldView{}
 }
 
@@ -429,7 +429,7 @@ func TestUndoingAndRedoingStoryCardChangePersistsAcrossRewrite(t *testing.T) {
 	a.Act("Step past cut.")
 	a.Done()
 
-	scenField := gameCharField(t, a, a.Game, "ann", story.FieldScenario)
+	scenField := gameCharacterScenarioField(t, a)
 	if len(scenField.AppliedStoryChanges) != 1 {
 		t.Fatalf("AppliedStoryChanges = %+v, want 1", scenField.AppliedStoryChanges)
 	}
@@ -522,7 +522,7 @@ func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
 	if retryRec.Code != 200 {
 		t.Fatalf("resolved save = %d %s", retryRec.Code, retryRec.Body)
 	}
-	if f := gameCharField(t, a, a.Game, "ann", story.FieldScenario); f.LastEditor != story.EditorPlayer || f.EffectiveText != "Player typed draft scenario." {
+	if f := gameCharacterScenarioField(t, a); f.LastEditor != story.EditorPlayer || f.EffectiveText != "Player typed draft scenario." {
 		t.Fatalf("Scenario after resolve = %+v", f)
 	}
 	resolvedHTML := a.Get("/fragment/game/characters/ann").Body.String()
@@ -593,7 +593,7 @@ func TestBusyGameRefusesCardRoutesWithRouteWords(t *testing.T) {
 			t.Errorf("busy %s = %d %q, want [%q, Still thinking...]", tc.uri, rec.Code, lines, wantLine)
 		}
 	}
-	if f := gameCharField(t, a, a.Game, "ann", story.FieldScenario); f.LastEditor != story.EditorWorld || f.EffectiveText != "World Ann scenario." {
+	if f := gameCharacterScenarioField(t, a); f.LastEditor != story.EditorWorld || f.EffectiveText != "World Ann scenario." {
 		t.Fatalf("busy save mutated Scenario: %+v", f)
 	}
 	if cardHTML := a.Get("/fragment/game/characters/ann").Body.String(); strings.Contains(cardHTML, "Draft") || strings.Contains(cardHTML, "Changed by you") {

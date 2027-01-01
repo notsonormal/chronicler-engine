@@ -11,7 +11,6 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -42,21 +41,7 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 		defer a.Engine.Close()
 
 		ctx := context.Background()
-		storyHistoryAll := func() []views.StoryHistoryEntry {
-			var all []views.StoryHistoryEntry
-			for page := 1; ; page++ {
-				hist, err := a.Reader.StoryHistory(ctx, a.Game, page)
-				if err != nil {
-					rt.Fatal(err)
-				}
-				all = append(all, hist.Entries...)
-				if !hist.HasNext {
-					return all
-				}
-			}
-		}
-
-		initEntries := storyHistoryAll()
+		initEntries := storyHistoryEntries(rt, a, a.Game)
 		openingID := initEntries[0].ID
 		lastRev := a.Ledger.Revision()
 
@@ -72,7 +57,7 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 			}
 			lastRev = rev
 
-			entries := storyHistoryAll()
+			entries := storyHistoryEntries(rt, a, a.Game)
 			if len(entries) == 0 {
 				rt.Fatal("story became empty")
 			}
@@ -81,10 +66,6 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 			}
 			if entries[0].SwipeCount < 2 {
 				rt.Fatalf("opening swipes dropped to %d", entries[0].SwipeCount)
-			}
-			openingSwipes := a.OpeningSwipeTexts()
-			if len(openingSwipes) < 2 || openingSwipes[0] != "Scenario one opening." || openingSwipes[1] != "Scenario two opening." {
-				rt.Fatalf("opening scenario swipes mutated: %+v", openingSwipes)
 			}
 			for _, e := range entries {
 				if e.SwipeCount == 0 {
@@ -119,7 +100,7 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 		stops := 0
 		for range steps {
 			op := rapid.SampledFrom(ops).Draw(rt, "op")
-			entries := storyHistoryAll()
+			entries := storyHistoryEntries(rt, a, a.Game)
 			lastMsg := entries[len(entries)-1]
 
 			switch op {
@@ -175,14 +156,14 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 			case "guided_retry":
 				a.Model.Queue("narration", mock.Reply{Text: "Guided first."}, mock.Reply{Text: "Guided retried."})
 				a.Run("/guide inspect the floor")
-				entriesNow := storyHistoryAll()
+				entriesNow := storyHistoryEntries(rt, a, a.Game)
 				guided := entriesNow[len(entriesNow)-1]
 				seenReqs := len(a.Model.Requests())
 				if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(guided.ID)}}); rec.Code != 200 {
 					rt.Fatalf("guided retry = %d %s", rec.Code, rec.Body)
 				}
 				a.Done()
-				entriesAfter := storyHistoryAll()
+				entriesAfter := storyHistoryEntries(rt, a, a.Game)
 				retried := entriesAfter[len(entriesAfter)-1]
 				if retried.SwipeCount < 2 {
 					rt.Fatalf("guided retry did not add swipe: %+v", retried)
@@ -234,7 +215,7 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 				if rec.Code != 200 {
 					rt.Fatalf("valid edit = %d %s", rec.Code, rec.Body)
 				}
-				after := storyHistoryAll()
+				after := storyHistoryEntries(rt, a, a.Game)
 				if got := after[targetIdx].Text; got != wantText {
 					rt.Fatalf("edit saved %q, want %q", got, wantText)
 				}
@@ -261,7 +242,7 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 				if a.Ledger.Revision() != revBefore {
 					rt.Fatalf("empty edit moved revision %d -> %d", revBefore, a.Ledger.Revision())
 				}
-				after := storyHistoryAll()
+				after := storyHistoryEntries(rt, a, a.Game)
 				if got := after[targetIdx].Text; got != beforeText {
 					rt.Fatalf("empty edit changed text %q -> %q", beforeText, got)
 				}

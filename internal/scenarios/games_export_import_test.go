@@ -18,7 +18,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -405,19 +404,8 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	}
 	dst.Game = dstGID
 
-	dstExpRec := dst.Get(fmt.Sprintf("/games/%d/export", dstGID))
-	if dstExpRec.Code != http.StatusOK {
-		t.Fatalf("re-export imported game = %d: %s", dstExpRec.Code, dstExpRec.Body)
-	}
-	codec := datafiles.GameFileCodec{}
-	srcGF, err := codec.DecodeGameFile(expRec.Body.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
-	dstGF, err := codec.DecodeGameFile(dstExpRec.Body.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
+	srcGF := exportGameFile(t, src, srcGID)
+	dstGF := exportGameFile(t, dst, dstGID)
 	if len(dstGF.Messages) != len(srcGF.Messages) {
 		t.Fatalf("story length = %d, want %d", len(dstGF.Messages), len(srcGF.Messages))
 	}
@@ -610,14 +598,7 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 		t.Fatalf("import same = %d: %s", impSame.Code, impSame.Body)
 	}
 	sameID := activeGame(t, a)
-	sameExp := a.Get(fmt.Sprintf("/games/%d/export", sameID))
-	if sameExp.Code != http.StatusOK {
-		t.Fatalf("export same = %d: %s", sameExp.Code, sameExp.Body)
-	}
-	sameGF, err := (datafiles.GameFileCodec{}).DecodeGameFile(sameExp.Body.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
+	sameGF := exportGameFile(t, a, sameID)
 	if sameGF.Game.WorldKey != "dedup_world" || sameGF.Game.PersonaKey != "wp_dedup" || sameGF.Game.Settings.Presets.System != "custom_dedup" {
 		t.Fatalf("identical records were not reused: %+v", sameGF.Game)
 	}
@@ -651,14 +632,7 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 		t.Fatalf("import diff = %d: %s", impDiff.Code, impDiff.Body)
 	}
 	diffID := activeGame(t, a)
-	diffExp := a.Get(fmt.Sprintf("/games/%d/export", diffID))
-	if diffExp.Code != http.StatusOK {
-		t.Fatalf("export diff = %d: %s", diffExp.Code, diffExp.Body)
-	}
-	diffGF, err := (datafiles.GameFileCodec{}).DecodeGameFile(diffExp.Body.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
+	diffGF := exportGameFile(t, a, diffID)
 	if diffGF.Game.WorldKey == "dedup_world" || diffGF.Game.PersonaKey == "wp_dedup" || diffGF.Game.Settings.Presets.System == "custom_dedup" {
 		t.Fatalf("differing records were overwritten/reused instead of copied: %+v", diffGF.Game)
 	}

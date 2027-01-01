@@ -1273,6 +1273,15 @@ func readRewritePanel(t *testing.T, a *harness.App, msgID ident.MessageID) views
 	return rp
 }
 
+func firstDraftID(t *testing.T, a *harness.App, msgID ident.MessageID) ident.DraftID {
+	t.Helper()
+	rp := readRewritePanel(t, a, msgID)
+	if len(rp.Requests) == 0 || rp.Requests[0].Draft == nil {
+		t.Fatalf("message %d has no draft: %+v", msgID, rp)
+	}
+	return rp.Requests[0].Draft.ID
+}
+
 func previousDraftID(t *testing.T, a *harness.App, msgID ident.MessageID) ident.DraftID {
 	t.Helper()
 	rp := readRewritePanel(t, a, msgID)

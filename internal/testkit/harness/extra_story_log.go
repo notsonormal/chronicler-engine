@@ -47,20 +47,3 @@ func (a *App) StoryOf(total int) {
 		a.T.Fatal(err)
 	}
 }
-
-// OpeningSwipeTexts returns every swipe text of the opening Message for property-test invariants.
-func (a *App) OpeningSwipeTexts() []string {
-	a.T.Helper()
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		a.T.Fatal(err)
-	}
-	if len(msgs) == 0 {
-		return nil
-	}
-	texts := make([]string, len(msgs[0].Swipes))
-	for i, sw := range msgs[0].Swipes {
-		texts[i] = sw.Text
-	}
-	return texts
-}

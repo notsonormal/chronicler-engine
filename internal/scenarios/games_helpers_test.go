@@ -112,6 +112,24 @@ func storyEntriesOf(t *testing.T, a *harness.App, id ident.GameID) []views.Entry
 	return view.Entries
 }
 
+func storyHistoryEntries(tb fataler, a *harness.App, id ident.GameID) []views.StoryHistoryEntry {
+	if h, ok := tb.(interface{ Helper() }); ok {
+		h.Helper()
+	}
+	ctx := context.Background()
+	var all []views.StoryHistoryEntry
+	for page := 1; ; page++ {
+		hist, err := a.Reader.StoryHistory(ctx, id, page)
+		if err != nil {
+			tb.Fatal(err)
+		}
+		all = append(all, hist.Entries...)
+		if !hist.HasNext {
+			return all
+		}
+	}
+}
+
 func seedSampleStaticImages(t *testing.T, a *harness.App) {
 	t.Helper()
 	dir := filepath.Join(a.DataDirs[0], "images")

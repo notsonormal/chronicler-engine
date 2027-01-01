@@ -9,7 +9,6 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
-	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
@@ -17,18 +16,6 @@ import (
 func lastSwipeCount(t *testing.T, a *harness.App) int {
 	t.Helper()
 	return a.Last().SwipeCount
-}
-
-func firstDraftID(t *testing.T, a *harness.App, msgID ident.MessageID) ident.DraftID {
-	t.Helper()
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, msgID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rp.Requests) == 0 || rp.Requests[0].Draft == nil {
-		t.Fatalf("message %d has no draft: %+v", msgID, rp)
-	}
-	return rp.Requests[0].Draft.ID
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 28

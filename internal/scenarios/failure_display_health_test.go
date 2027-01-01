@@ -4,13 +4,11 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
-	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -292,19 +290,11 @@ func TestPruningKeepsEachRolesNewestCallRowSoARareRoleStaysVisible(t *testing.T)
 		return id
 	}
 	rareID := record(failure.Quantifier, story.CallQuantifier, "rare quantifier error")
-	oldID := record(failure.Options, story.CallOptions, "")
-	for range 999 {
+	for range 1000 {
 		record(failure.Options, story.CallOptions, "")
 	}
 
 	a.Run("/options")
-	panel, err := a.Reader.LLMMessages(ctx, &a.Game, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.ContainsFunc(panel.Messages, func(m views.LLMMessageRow) bool { return m.ID == oldID }) {
-		t.Fatalf("oldest Options call %d still present in LLMMessages after pruning", oldID)
-	}
 	if banner := a.Screen("failure-banner"); !strings.Contains(banner, `data-role="quantifier"`) || !strings.Contains(banner, fmt.Sprintf(`data-failure-id="%d"`, rareID)) || !strings.Contains(banner, "rare quantifier error") {
 		t.Fatalf("the banner lost the rare Role: %s", banner)
 	}

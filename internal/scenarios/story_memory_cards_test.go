@@ -16,6 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 )
 
 func withAnnScenario(personaScenario string) harness.Option {
@@ -74,11 +75,6 @@ func relationshipChange(card, with, text string, message ident.MessageID) map[st
 		"text":     text,
 		"message":  uint64(message),
 	}
-}
-
-func waitForMemoryEntry(a *harness.App, text string) {
-	a.T.Helper()
-	a.WaitForMemoryEntry(text)
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 33
@@ -154,7 +150,7 @@ func TestStoryMemoryOverlappingDelayedWriteAheadSkipsAlreadySavedEntries(t *test
 	if rec.Code != 200 {
 		t.Fatalf("second POST /action during write-ahead = %d %s", rec.Code, rec.Body)
 	}
-	waitForMemoryEntry(a, memSecondEntry)
+	a.WaitForMemoryEntry(memSecondEntry)
 
 	close(waGate)
 	a.Done()
@@ -286,13 +282,26 @@ func TestStoryMemoryHistoryCutOverlaysCardChangeWithoutModifyingStoredCards(t *t
 	}
 
 	charEdit := a.Get("/fragment/worlds/tower/characters/ann/edit")
-	if charEdit.Code != 200 || !strings.Contains(charEdit.Body.String(), `<textarea id="character-scenario" name="scenario" rows="3">Test scenario.</textarea>`) ||
-		strings.Contains(charEdit.Body.String(), "Ann guards the east vault.") {
+	if charEdit.Code != 200 {
 		t.Fatalf("stored character edit form = %d %s", charEdit.Code, charEdit.Body)
 	}
+	charFields, _, err := pages.FormValues(charEdit.Body.String(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if charFields["scenario"] != "Test scenario." || strings.Contains(charEdit.Body.String(), "Ann guards the east vault.") {
+		t.Fatalf("stored character scenario = %q (%s)", charFields["scenario"], charEdit.Body)
+	}
 	personaEdit := a.Get("/fragment/worlds/tower/personas/amy/edit")
-	if personaEdit.Code != 200 || !strings.Contains(personaEdit.Body.String(), `<textarea id="persona-scenario" name="scenario" rows="3">Test scenario.</textarea>`) {
+	if personaEdit.Code != 200 {
 		t.Fatalf("stored persona edit form = %d %s", personaEdit.Code, personaEdit.Body)
+	}
+	personaFields, _, err := pages.FormValues(personaEdit.Body.String(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if personaFields["scenario"] != "Test scenario." {
+		t.Fatalf("stored persona scenario = %q, want %q", personaFields["scenario"], "Test scenario.")
 	}
 }
 
@@ -609,7 +618,7 @@ func TestStoryMemoryDelayedWriteAheadSkipsDuplicateChangesAndAuthorEditConflictS
 	if rec.Code != 200 {
 		t.Fatalf("second POST /action = %d %s", rec.Code, rec.Body)
 	}
-	waitForMemoryEntry(a, memSecondEntry)
+	a.WaitForMemoryEntry(memSecondEntry)
 
 	close(waGate)
 	a.Done()

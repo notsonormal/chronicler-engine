@@ -123,23 +123,14 @@ func autoplayNarrationRequests(a *harness.App) []ports.ModelRequest {
 
 func autoplayStoryAfterOpening(t *testing.T, a *harness.App, id ident.GameID) []story.Row {
 	t.Helper()
-	ctx := context.Background()
-	var rows []story.Row
-	for page := 1; ; page++ {
-		hist, err := a.Reader.StoryHistory(ctx, id, page)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, e := range hist.Entries {
-			rows = append(rows, story.Row{
-				ID:          e.ID,
-				Kind:        e.Kind,
-				Text:        e.Text,
-				EventHeader: e.EventHeader,
-			})
-		}
-		if !hist.HasNext {
-			break
+	entries := storyHistoryEntries(t, a, id)
+	rows := make([]story.Row, len(entries))
+	for i, e := range entries {
+		rows[i] = story.Row{
+			ID:          e.ID,
+			Kind:        e.Kind,
+			Text:        e.Text,
+			EventHeader: e.EventHeader,
 		}
 	}
 	if len(rows) < 1 {

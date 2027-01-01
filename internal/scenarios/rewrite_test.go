@@ -129,10 +129,7 @@ func TestRewriteWritesDraftAndLeavesStoryUnchanged(t *testing.T) {
 			t.Errorf("panel missing %q:\n%s", want, panel)
 		}
 	}
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rp := readRewritePanel(t, a, narr.ID)
 	if rp.SwipeCount != 1 || rp.CurrentText != "The door creaks open." {
 		t.Fatalf("narration rewrite panel = %+v, want 1 swipe with original text", rp)
 	}
@@ -278,10 +275,7 @@ func TestRewriteNewDraftOmitsLastRequestDraftsFromPrompt(t *testing.T) {
 	if !strings.Contains(panel, `<span class="rewrite-draft-counter">2 / 2</span>`) {
 		t.Errorf("panel missing 2 / 2 counter: %s", panel)
 	}
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rp := readRewritePanel(t, a, narr.ID)
 	if len(rp.Requests) != 1 || rp.Requests[0].Arrows == nil || rp.Requests[0].Arrows.Counter != "2 / 2" ||
 		rp.Requests[0].Arrows.Previous == nil || rp.Requests[0].Arrows.Next != nil {
 		t.Fatalf("rewrite panel = %+v, want 1 request at 2 / 2", rp)
@@ -303,14 +297,7 @@ func TestRewriteShowSelectsDraftAndNextRequestRevisesIt(t *testing.T) {
 	postRewriteOK(t, a, narr.ID, "Make it longer")
 	postNewDraftOK(t, a, narr.ID)
 
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rp.Requests) == 0 || rp.Requests[0].Arrows == nil || rp.Requests[0].Arrows.Previous == nil {
-		t.Fatalf("missing previous draft arrow in %+v", rp)
-	}
-	draft1 := *rp.Requests[0].Arrows.Previous
+	draft1 := previousDraftID(t, a, narr.ID)
 	before := a.Rows()
 	postShowDraftOK(t, a, narr.ID, draft1)
 	if after := a.Rows(); !reflect.DeepEqual(after, before) {
@@ -476,10 +463,7 @@ func TestRewriteOpeningReadsNewAuthorsNoteAndShowsOpeningOnce(t *testing.T) {
 		!strings.Contains(user, "(No history yet - this is the start of the conversation)") {
 		t.Errorf("opening Draft prompt must hold no StoryMemory or history:\n%s", user)
 	}
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, open.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rp := readRewritePanel(t, a, open.ID)
 	if rp.SwipeCount != 1 || rp.CurrentText != open.Text {
 		t.Fatalf("opening rewrite panel = %+v", rp)
 	}
@@ -534,10 +518,7 @@ func TestUseDraftMakesSwipeActiveWhileQuantifierRunsAndMarksUsed(t *testing.T) {
 	}
 	<-a.Model.Started()
 
-	rpWhile, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rpWhile := readRewritePanel(t, a, narr.ID)
 	if rpWhile.SwipeCount != 2 || rpWhile.Swipe != 2 ||
 		rpWhile.CurrentText != "The old door opens with a long, slow creak." {
 		t.Fatalf("rewrite panel while held = %+v", rpWhile)
@@ -557,10 +538,7 @@ func TestUseDraftMakesSwipeActiveWhileQuantifierRunsAndMarksUsed(t *testing.T) {
 	a.Done()
 
 	requireIdle(t, a)
-	rpAfter, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rpAfter := readRewritePanel(t, a, narr.ID)
 	if rpAfter.SwipeCount != 2 || rpAfter.Swipe != 2 {
 		t.Fatalf("swipes after use = %+v", rpAfter)
 	}
@@ -693,10 +671,7 @@ func TestUseDraftOnTypedInputSkipsQuantifierAndKeepsDock(t *testing.T) {
 	seen := len(a.Model.Requests())
 	postUseDraftOK(t, a, inp.ID, draftID)
 
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, inp.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rp := readRewritePanel(t, a, inp.ID)
 	if rp.SwipeCount != 2 || rp.Swipe != 2 || rp.CurrentText != "I stride north, fast." {
 		t.Fatalf("input rewrite panel = %+v", rp)
 	}
@@ -868,10 +843,7 @@ func TestUseDraftCanFireTriggerAndRefusesNewRequestOnSupersededNarration(t *test
 		lines[1] != "The page showed a Message that is no longer the last one." {
 		t.Fatalf("409 lines = %q", lines)
 	}
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rp := readRewritePanel(t, a, narr.ID)
 	if len(rp.Requests) != 0 {
 		t.Fatalf("refused rewrite mutated the active Swipe chat: %+v", rp.Requests)
 	}
@@ -937,10 +909,7 @@ func TestUseDraftAlreadyUsedIsRefusedWith400(t *testing.T) {
 		lines[0] != "The Draft was not used: Draft not found." {
 		t.Fatalf("new Swipe use lines = %q", lines)
 	}
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rp := readRewritePanel(t, a, narr.ID)
 	if len(rp.Requests) != 0 {
 		t.Fatalf("new Swipe chat = %+v, want empty", rp.Requests)
 	}
@@ -974,10 +943,7 @@ func TestUseDraftOnOpeningFeedsContinueAndImpersonate(t *testing.T) {
 	postRewriteOK(t, a, open.ID, "Replace scene")
 	postUseDraftOK(t, a, open.ID, firstDraftID(t, a, open.ID))
 
-	rp, err := a.Reader.RewritePanel(t.Context(), a.Game, open.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rp := readRewritePanel(t, a, open.ID)
 	if rp.SwipeCount != 2 || rp.CurrentText != "Rewritten opening scene." {
 		t.Fatalf("opening after use = %+v", rp)
 	}
@@ -1103,14 +1069,7 @@ func TestShowDraftOfEarlierRequestRefusedWith400(t *testing.T) {
 	narr := a.Last()
 	postRewriteOK(t, a, narr.ID, "First")
 	postNewDraftOK(t, a, narr.ID)
-	rpBefore, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rpBefore.Requests) == 0 || rpBefore.Requests[0].Arrows == nil || rpBefore.Requests[0].Arrows.Previous == nil {
-		t.Fatalf("missing earlier draft arrow in %+v", rpBefore)
-	}
-	hiddenDraft := *rpBefore.Requests[0].Arrows.Previous
+	hiddenDraft := previousDraftID(t, a, narr.ID)
 	postRewriteOK(t, a, narr.ID, "Second")
 
 	rec := a.Post("/rewrite/show", url.Values{
@@ -1124,10 +1083,7 @@ func TestShowDraftOfEarlierRequestRefusedWith400(t *testing.T) {
 		lines[0] != "The Draft was not shown: Only a Draft of the last request can be shown." {
 		t.Fatalf("lines = %q", lines)
 	}
-	rpAfter, err := a.Reader.RewritePanel(t.Context(), a.Game, narr.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rpAfter := readRewritePanel(t, a, narr.ID)
 	if len(rpAfter.Requests) != 2 || rpAfter.Requests[0].Draft == nil || rpAfter.Requests[0].Draft.Text != "R1 D2." {
 		t.Fatalf("first request shown draft changed: %+v", rpAfter.Requests)
 	}

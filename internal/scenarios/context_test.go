@@ -61,7 +61,7 @@ func TestContextMatchesThePromptSentByTheNextAction(t *testing.T) {
 			Queue("memory", sceneWithChanges([]string{"Ann"}, memFirstEntry,
 				scenarioChange("Ann", "Test scenario.", "Ann waits at the gate.", 1)))
 		a.Run("look")
-		waitForMemoryEntry(a, memFirstEntry)
+		a.WaitForMemoryEntry(memFirstEntry)
 
 		action := memInputShorterThanStandIn
 		next, err := a.StoryView.NextNarratorPrompt(t.Context(), a.Game, action)
@@ -99,7 +99,7 @@ func TestContextMatchesThePromptSentByTheNextAction(t *testing.T) {
 		a.Model.Queue("narration", mock.Reply{Text: memNearACutNarration}).
 			Queue("memory", sceneReply(memFirstEntry))
 		a.Run("look")
-		waitForMemoryEntry(a, memFirstEntry)
+		a.WaitForMemoryEntry(memFirstEntry)
 
 		action := strings.TrimSpace(inputAsLongAsStandIn())
 		next, err := a.StoryView.NextNarratorPrompt(t.Context(), a.Game, action)
@@ -210,7 +210,7 @@ func TestContextShowsOrderedSlicesCapacityAndCompanionMeters(t *testing.T) {
 	a.Model.Queue("narration", mock.Reply{Text: memNearACutNarration}).
 		Queue("memory", sceneReply(memFirstEntry))
 	a.Run("look")
-	waitForMemoryEntry(a, memFirstEntry)
+	a.WaitForMemoryEntry(memFirstEntry)
 
 	v, err := a.Reader.Context(t.Context(), a.Game, false)
 	if err != nil {
