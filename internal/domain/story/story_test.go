@@ -1,6 +1,7 @@
 package story_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -166,5 +167,90 @@ func TestNudgesAndEventsSettingsDefaultAndValidate(t *testing.T) {
 	}
 	if _, err := (story.GameSettings{Events: "bogus"}).NormalizeAndCheck(); err == nil {
 		t.Fatal("expected error for unknown Events")
+	}
+}
+
+func TestGameSettingsValidateChecksValuesInOrder(t *testing.T) {
+	t.Parallel()
+	validBase := story.GameSettings{
+		NarratorMode: world.ModeNovel,
+		Perspective:  world.PerspectiveThird,
+		Tense:        world.TensePast,
+	}
+	if err := validBase.Validate(); err != nil {
+		t.Fatalf("Validate with empty optional modes: %v", err)
+	}
+	validFull := validBase
+	validFull.Nudges = story.NudgesOff
+	validFull.Events = story.EventsManual
+	if err := validFull.Validate(); err != nil {
+		t.Fatalf("Validate with explicit modes: %v", err)
+	}
+
+	cases := []struct {
+		name string
+		gs   story.GameSettings
+		want string
+	}{
+		{
+			name: "narrator mode first",
+			gs: story.GameSettings{
+				NarratorMode: "bad-mode",
+				Perspective:  "bad-persp",
+				Tense:        "bad-tense",
+				Nudges:       "bad-nudges",
+				Events:       "bad-events",
+			},
+			want: "Unknown narrator mode: bad-mode",
+		},
+		{
+			name: "perspective second",
+			gs: story.GameSettings{
+				NarratorMode: world.ModeNovel,
+				Perspective:  "bad-persp",
+				Tense:        "bad-tense",
+				Nudges:       "bad-nudges",
+				Events:       "bad-events",
+			},
+			want: "Unknown narrative perspective: bad-persp",
+		},
+		{
+			name: "tense third",
+			gs: story.GameSettings{
+				NarratorMode: world.ModeNovel,
+				Perspective:  world.PerspectiveThird,
+				Tense:        "bad-tense",
+				Nudges:       "bad-nudges",
+				Events:       "bad-events",
+			},
+			want: "Unknown narrative tense: bad-tense",
+		},
+		{
+			name: "nudges fourth",
+			gs: story.GameSettings{
+				NarratorMode: world.ModeNovel,
+				Perspective:  world.PerspectiveThird,
+				Tense:        world.TensePast,
+				Nudges:       "bad-nudges",
+				Events:       "bad-events",
+			},
+			want: "Unknown nudges setting: bad-nudges",
+		},
+		{
+			name: "events fifth",
+			gs: story.GameSettings{
+				NarratorMode: world.ModeNovel,
+				Perspective:  world.PerspectiveThird,
+				Tense:        world.TensePast,
+				Events:       "bad-events",
+			},
+			want: "Unknown events setting: bad-events",
+		},
+	}
+	for _, tc := range cases {
+		err := tc.gs.Validate()
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: Validate() = %v, want %q", tc.name, err, tc.want)
+		}
 	}
 }
