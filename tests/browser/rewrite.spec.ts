@@ -819,99 +819,129 @@ test("opening the panel keeps the end of the Message being rewritten in view", n
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 16
-test("the header names the active Swipe and Clear chat shows only when the chat holds a request", async ({ page, launch }) => {
-  const validQuantifier = JSON.stringify({ characters_present: [], movement: { destination: null } });
-  const engine = await launch({
-    narration: [
-      { text: "Original narration." },
-      { text: "Draft one." },
-    ],
-    quantifier: [{ text: validQuantifier }],
+test("the header names the active Swipe, shows Clear chat only with requests, and stays on one line at 1280, 768 and 375 px", needsLayout, async ({ context, launch }) => {
+  test.setTimeout(60_000);
+  await test.step("active Swipe title and Clear chat visibility", async () => {
+    const page = await context.newPage();
+    try {
+      const validQuantifier = JSON.stringify({ characters_present: [], movement: { destination: null } });
+      const engine = await launch({
+        narration: [
+          { text: "Original narration." },
+          { text: "Draft one." },
+        ],
+        quantifier: [{ text: validQuantifier }],
+      });
+      await slowTheTimer(page);
+      await openDashboard(page, engine);
+
+      await sendAction(page, "look");
+      await pollUntilCount(page, page.locator(ENTRIES), 3);
+      await pollUntilReady(page);
+
+      const lastEntry = page.locator(ENTRIES).last();
+      await lastEntry.locator(".rewrite-btn").click();
+      await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
+      await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite");
+      await expect(page.locator("#rewrite-panel .rewrite-clear")).toHaveCount(0);
+
+      await sendRewriteRequest(page, "Shorter");
+      await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
+      await pollUntilReady(page);
+      await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite");
+      await expect(page.locator("#rewrite-panel .rewrite-clear")).toBeVisible();
+
+      await page.locator("#rewrite-panel .rewrite-use").click();
+      await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "2 / 2");
+      await pollUntilReady(page);
+      await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite · Swipe 2 of 2");
+      await expect(page.locator("#rewrite-panel .rewrite-clear")).toHaveCount(0);
+
+      await lastEntry.locator('.swipe-controls .swipe-btn[title="Previous swipe"]').click();
+      await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "1 / 2");
+      await pollUntilContainText(page, page.locator("#rewrite-panel .rewrite-title"), "Rewrite · Swipe 1 of 2");
+      await expect(page.locator("#rewrite-panel .rewrite-clear")).toBeVisible();
+      await expect(page.locator("#rewrite-panel .rewrite-request")).toHaveText("Shorter");
+    } finally {
+      await page.close();
+    }
   });
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
 
-  await sendAction(page, "look");
-  await pollUntilCount(page, page.locator(ENTRIES), 3);
-  await pollUntilReady(page);
+  await test.step("one-line header and control targets at 1280, 768 and 375 px", async () => {
+    const page = await context.newPage();
+    try {
+      const engine = await launch({ narration: [{ text: "Draft one." }] });
+      await slowTheTimer(page);
+      await openDashboard(page, engine);
 
-  const lastEntry = page.locator(ENTRIES).last();
-  await lastEntry.locator(".rewrite-btn").click();
-  await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
-  await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite");
-  await expect(page.locator("#rewrite-panel .rewrite-clear")).toHaveCount(0);
+      await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
+      await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
+      await sendRewriteRequest(page, "Shorter");
+      await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
+      await pollUntilReady(page);
 
-  await sendRewriteRequest(page, "Shorter");
-  await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
-  await pollUntilReady(page);
-  await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite");
-  await expect(page.locator("#rewrite-panel .rewrite-clear")).toBeVisible();
-
-  await page.locator("#rewrite-panel .rewrite-use").click();
-  await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "2 / 2");
-  await pollUntilReady(page);
-  await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite · Swipe 2 of 2");
-  await expect(page.locator("#rewrite-panel .rewrite-clear")).toHaveCount(0);
-
-  await lastEntry.locator('.swipe-controls .swipe-btn[title="Previous swipe"]').click();
-  await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "1 / 2");
-  await pollUntilContainText(page, page.locator("#rewrite-panel .rewrite-title"), "Rewrite · Swipe 1 of 2");
-  await expect(page.locator("#rewrite-panel .rewrite-clear")).toBeVisible();
-  await expect(page.locator("#rewrite-panel .rewrite-request")).toHaveText("Shorter");
-});
-
-// [docs/specs/browser_rewrite.md] SCENARIO: 16
-test("the Rewrite header stays on one line at 1280, 768 and 375 px", needsLayout, async ({ page, launch }) => {
-  const engine = await launch({ narration: [{ text: "Draft one." }] });
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-
-  await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
-  await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
-  await sendRewriteRequest(page, "Shorter");
-  await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
-  await pollUntilReady(page);
-
-  for (const width of [1280, 768, 375]) {
-    await page.setViewportSize({ width, height: 800 });
-    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
-    const look = await page.evaluate(() => {
-      const title = document.querySelector("#rewrite-panel .rewrite-title")!;
-      const clear = document.querySelector("#rewrite-panel .rewrite-clear")!;
-      const close = document.querySelector("#rewrite-panel .rewrite-close")!;
-      const header = document.querySelector("#rewrite-panel .rewrite-header")!;
-      const current = document.querySelector("#rewrite-panel .rewrite-current")!;
-      const remove = document.querySelector("#rewrite-panel .rewrite-remove")!;
-      const panel = document.getElementById("rewrite-panel")!;
-      title.textContent = "Rewrite · Swipe 2 of 3";
-      const box = (el: Element) => el.getBoundingClientRect();
-      return {
-        header: box(header).toJSON(),
-        title: box(title).toJSON(),
-        clear: box(clear).toJSON(),
-        close: box(close).toJSON(),
-        current: box(current).toJSON(),
-        remove: box(remove).toJSON(),
-        panel: box(panel).toJSON(),
-        overflow: document.body.scrollWidth > document.documentElement.clientWidth,
-      };
-    });
-    expect(look.overflow, `${width}px has no horizontal overflow`).toBe(false);
-    expect(look.header.height, `${width}px header is one row`).toBeLessThanOrEqual(50);
-    for (const item of [look.title, look.clear, look.close]) {
-      expect(item.top, `${width}px controls share a row`).toBeGreaterThanOrEqual(look.header.top);
-      expect(item.bottom, `${width}px controls share a row`).toBeLessThanOrEqual(look.header.bottom + 0.5);
-      expect(item.left, `${width}px controls stay inside`).toBeGreaterThanOrEqual(look.header.left);
-      expect(item.right, `${width}px controls stay inside`).toBeLessThanOrEqual(look.header.right + 0.5);
+      for (const width of [1280, 768, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+        const look = await page.evaluate(() => {
+          const title = document.querySelector("#rewrite-panel .rewrite-title")!;
+          const clear = document.querySelector("#rewrite-panel .rewrite-clear")!;
+          const close = document.querySelector("#rewrite-panel .rewrite-close")!;
+          const header = document.querySelector("#rewrite-panel .rewrite-header")!;
+          const current = document.querySelector("#rewrite-panel .rewrite-current")!;
+          const remove = document.querySelector("#rewrite-panel .rewrite-remove")!;
+          const panel = document.getElementById("rewrite-panel")!;
+          title.textContent = "Rewrite · Swipe 2 of 3";
+          const box = (el: Element) => el.getBoundingClientRect();
+          const probe = (token: string, property: "color" | "backgroundColor") => {
+            const span = document.createElement("span");
+            span.style.setProperty(property === "color" ? "color" : "background-color", `var(${token})`);
+            document.body.appendChild(span);
+            const value = getComputedStyle(span)[property];
+            span.remove();
+            return value;
+          };
+          const clearStyle = getComputedStyle(clear);
+          return {
+            header: box(header).toJSON(),
+            title: box(title).toJSON(),
+            clear: box(clear).toJSON(),
+            close: box(close).toJSON(),
+            current: box(current).toJSON(),
+            remove: box(remove).toJSON(),
+            panel: box(panel).toJSON(),
+            clearBackground: clearStyle.backgroundColor,
+            clearColor: clearStyle.color,
+            clearBorderColor: clearStyle.borderTopColor,
+            orangeTint: probe("--color-tint-orange", "backgroundColor"),
+            orangeAccent: probe("--color-accent-orange", "color"),
+            overflow: document.body.scrollWidth > document.documentElement.clientWidth,
+          };
+        });
+        expect(look.overflow, `${width}px has no horizontal overflow`).toBe(false);
+        expect(look.header.height, `${width}px header is one row`).toBeLessThanOrEqual(50);
+        for (const item of [look.title, look.clear, look.close]) {
+          expect(item.top, `${width}px controls share a row`).toBeGreaterThanOrEqual(look.header.top);
+          expect(item.bottom, `${width}px controls share a row`).toBeLessThanOrEqual(look.header.bottom + 0.5);
+          expect(item.left, `${width}px controls stay inside`).toBeGreaterThanOrEqual(look.header.left);
+          expect(item.right, `${width}px controls stay inside`).toBeLessThanOrEqual(look.header.right + 0.5);
+        }
+        expect(look.title.left, `${width}px title lines up with the chat`).toBeCloseTo(look.current.left, 0);
+        expect(look.clear.height, `${width}px Clear chat height`).toBeCloseTo(28, 1);
+        expect(look.clearBackground, `${width}px Clear chat background`).toBe(look.orangeTint);
+        expect(look.clearColor, `${width}px Clear chat text`).toBe(look.orangeAccent);
+        expect(look.clearBorderColor, `${width}px Clear chat border`).toBe(look.orangeAccent);
+        for (const target of [look.clear, look.close, look.remove]) {
+          expect(target.height, `${width}px target height`).toBeGreaterThanOrEqual(28);
+          expect(target.width, `${width}px target width`).toBeGreaterThanOrEqual(28);
+        }
+        expect(look.title.right, `${width}px title stays before Clear chat`).toBeLessThanOrEqual(look.clear.left);
+        expect(look.clear.right, `${width}px Clear chat stays before Close`).toBeLessThanOrEqual(look.close.left);
+      }
+    } finally {
+      await page.close();
     }
-    expect(look.title.left, `${width}px title lines up with the chat`).toBeCloseTo(look.current.left, 0);
-    for (const target of [look.clear, look.close, look.remove]) {
-      expect(target.height, `${width}px target height`).toBeGreaterThanOrEqual(28);
-      expect(target.width, `${width}px target width`).toBeGreaterThanOrEqual(28);
-    }
-    expect(look.title.right, `${width}px title stays before Clear chat`).toBeLessThanOrEqual(look.clear.left);
-    expect(look.clear.right, `${width}px Clear chat stays before Close`).toBeLessThanOrEqual(look.close.left);
-  }
+  });
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 17
@@ -1001,6 +1031,31 @@ test("every Draft has a label and shows its full text", needsLayout, async ({ pa
     expect(request.x + request.width, "the request stands at the right side").toBeGreaterThan(draft.x + draft.width);
     expect(draft.x, "the Draft stands at the left side").toBeLessThan(request.x);
   }
+
+  const colors = await page.evaluate(() => {
+    const root = document.getElementById("rewrite-panel")!;
+    const probeColor = (token: string) => {
+      const span = document.createElement("span");
+      span.style.color = `var(${token})`;
+      document.body.appendChild(span);
+      const value = getComputedStyle(span).color;
+      span.remove();
+      return value;
+    };
+    const label = root.querySelector<HTMLElement>(".rewrite-draft-label")!;
+    const use = root.querySelector<HTMLElement>(".rewrite-use")!;
+    const useStyle = getComputedStyle(use);
+    return {
+      labelColor: getComputedStyle(label).color,
+      green: probeColor("--color-accent-green-bright"),
+      useColor: useStyle.color,
+      useBorder: useStyle.borderTopColor,
+      ok: probeColor("--color-accent-ok"),
+    };
+  });
+  expect(colors.labelColor).toBe(colors.green);
+  expect(colors.useColor).toBe(colors.ok);
+  expect(colors.useBorder).toBe(colors.ok);
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 19
@@ -1043,6 +1098,16 @@ test("after Use this and after a swipe switch, the panel shows the top of the ne
   await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "1 / 2");
   await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  const usedColors = await page.evaluate(() => {
+    const span = document.createElement("span");
+    span.style.color = "var(--color-accent-green-bright)";
+    document.body.appendChild(span);
+    const green = getComputedStyle(span).color;
+    span.remove();
+    const usedLabel = document.querySelector<HTMLElement>("#rewrite-panel .rewrite-used-label")!;
+    return { usedLabelColor: getComputedStyle(usedLabel).color, green };
+  });
+  expect(usedColors.usedLabelColor).toBe(usedColors.green);
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 20

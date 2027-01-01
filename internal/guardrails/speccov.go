@@ -7,19 +7,13 @@ import (
 	"strings"
 )
 
-// A test names the scenario it covers on the line above it:
-//
-//	// [docs/specs/actions.md] SCENARIO: 12
-//	func TestSendStartsAJob(t *testing.T) {
-//
-// The test follows within five lines, and has one tag.
-
 var (
 	scenarioHeading = regexp.MustCompile(`^#{1,6}\s+Scenario\s+(\d+):`)
 	scenarioMention = regexp.MustCompile(`(?i)\bscenarios?\s+\d+\b`)
 	tagComment      = regexp.MustCompile(`^\s*//\s*\[([^\]]+)\]\s*SCENARIO:\s*(\d+)\s*$`)
 	goTest          = regexp.MustCompile(`^func\s+(Test\w*)\(`)
 	tsTest          = regexp.MustCompile(`^\s*test\(`)
+	tsDisabledTest  = regexp.MustCompile(`^\s*(test(?:\.describe)?(?:\.(?:serial|parallel))*\.(?:skip|fixme|only))\(`)
 )
 
 const tagLookahead = 5
@@ -30,6 +24,7 @@ const layoutChecks = browserDir + "layout.spec.ts"
 const (
 	browserDir   = "tests/browser/"
 	scenariosDir = "internal/scenarios/"
+	bootstrapDir = "internal/bootstrap/"
 )
 
 type CoverageInput struct {
@@ -54,9 +49,15 @@ type tag struct {
 	anchorLine int
 }
 
+type disabledTest struct {
+	line int
+	call string
+}
+
 type testFile struct {
-	tags  []tag
-	tests []testAnchor
+	tags     []tag
+	tests    []testAnchor
+	disabled []disabledTest
 }
 
 type testAnchor struct {
@@ -78,6 +79,11 @@ func scanTestFile(path, text string) testFile {
 		return "", false
 	}
 	for i, line := range lines {
+		if isTS {
+			if m := tsDisabledTest.FindStringSubmatch(line); m != nil {
+				tf.disabled = append(tf.disabled, disabledTest{line: i + 1, call: m[1]})
+			}
+		}
 		if name, ok := anchorAt(i); ok {
 			tf.tests = append(tf.tests, testAnchor{line: i + 1, name: name})
 		}
@@ -126,6 +132,13 @@ func CheckCoverage(in CoverageInput) Coverage {
 	for _, path := range paths {
 		tf := scanTestFile(path, in.Tests[path])
 		inBrowser := strings.HasPrefix(path, browserDir)
+		inScenarios := strings.HasPrefix(path, scenariosDir)
+		inBootstrap := strings.HasPrefix(path, bootstrapDir)
+		if inBrowser {
+			for _, d := range tf.disabled {
+				problem("%s:%d uses %s: skipped, fixme, and focused browser tests are not allowed", path, d.line, d.call)
+			}
+		}
 		tagsOf := map[int][]tag{}
 		for _, t := range tf.tags {
 			tagsOf[t.anchorLine] = append(tagsOf[t.anchorLine], t)
@@ -139,6 +152,8 @@ func CheckCoverage(in CoverageInput) Coverage {
 				problem("%s:%d tags a browser_* spec from outside %s", t.file, t.line, browserDir)
 			case !isBrowserSpec && inBrowser:
 				problem("%s:%d tags a non-browser_* spec from %s", t.file, t.line, browserDir)
+			case !isBrowserSpec && !inScenarios && !inBootstrap:
+				problem("%s:%d tags a non-browser_* spec from outside %s or %s", t.file, t.line, scenariosDir, bootstrapDir)
 			}
 			if tagged[t.spec] == nil {
 				tagged[t.spec] = map[string][]tag{}
@@ -150,9 +165,9 @@ func CheckCoverage(in CoverageInput) Coverage {
 				problem("%s:%d carries %d tags: a test has one tag", path, anchor, len(tags))
 			}
 		}
-		if (strings.HasPrefix(path, scenariosDir) && !isScenarioInvariantFile(path)) || (inBrowser && path != layoutChecks) {
+		if inBrowser && path != layoutChecks {
 			for _, test := range tf.tests {
-				if len(tagsOf[test.line]) == 0 && test.name != "TestMain" {
+				if len(tagsOf[test.line]) == 0 {
 					problem("%s:%d %s has no SCENARIO tag", path, test.line, test.name)
 				}
 			}
@@ -176,17 +191,20 @@ func CheckCoverage(in CoverageInput) Coverage {
 		}
 		sort.Strings(ids)
 		for _, id := range ids {
-			if len(tagged[spec][id]) == 0 {
+			switch tags := tagged[spec][id]; len(tags) {
+			case 0:
 				problem("scenario %s of %s has no test", id, spec)
+			case 1:
+			default:
+				locs := make([]string, len(tags))
+				for i, t := range tags {
+					locs[i] = fmt.Sprintf("%s:%d", t.file, t.line)
+				}
+				problem("scenario %s of %s has %d tests (%s): one scenario, one test", id, spec, len(tags), strings.Join(locs, ", "))
 			}
 		}
 	}
 	return cov
-}
-
-func isScenarioInvariantFile(path string) bool {
-	rest, ok := strings.CutPrefix(path, scenariosDir)
-	return ok && !strings.Contains(rest, "/") && strings.HasPrefix(rest, "invariants_") && strings.HasSuffix(rest, "_test.go")
 }
 
 func baseName(path string) string {
@@ -196,7 +214,6 @@ func baseName(path string) string {
 	return path
 }
 
-// A spec heading is a declaration rather than a reference, so CheckReferences skips it.
 func CheckReferences(texts map[string]string, specFiles []string) []string {
 	names := make([]string, len(specFiles))
 	for i, spec := range specFiles {

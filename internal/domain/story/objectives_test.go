@@ -84,7 +84,6 @@ func TestNeedsThatGoInACircleDoNotHang(t *testing.T) {
 	})
 }
 
-// [docs/specs/objectives.md] SCENARIO: 15
 func TestADoneObjectiveSkipsWhatItNeedsThroughTwoSteps(t *testing.T) {
 	t.Parallel()
 	objectives := objectivesNeeding(
@@ -158,7 +157,6 @@ func TestAnObjectiveWaitsUntilEveryNeedHasEnded(t *testing.T) {
 	}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 15
 func TestADoneObjectiveAndItsNeedInOneStepAreBothDone(t *testing.T) {
 	t.Parallel()
 	objectives := objectivesNeeding([]ident.ObjectiveKey{"a"}, []ident.ObjectiveKey{"b", "a"})

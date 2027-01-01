@@ -37,7 +37,6 @@ func nudgeKeys(triggers []world.Trigger) []ident.TriggerKey {
 	return keys
 }
 
-// [docs/specs/triggers.md] SCENARIO: 12
 func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *testing.T) {
 	t.Parallel()
 	tea := nudgeTrigger("tea", "Offer tea.", nil, "", nil, "kitchen")
@@ -84,7 +83,6 @@ func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *tes
 	}
 }
 
-// [docs/specs/triggers.md] SCENARIO: 13
 func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFails(t *testing.T) {
 	t.Parallel()
 	every, after := 3, 2
@@ -123,7 +121,6 @@ func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFa
 	}
 }
 
-// [docs/specs/triggers.md] SCENARIO: 13
 func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *testing.T) {
 	t.Parallel()
 	every := 3
@@ -166,7 +163,6 @@ func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *te
 	}
 }
 
-// [docs/specs/triggers.md] SCENARIO: 14
 func TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue(t *testing.T) {
 	t.Parallel()
 	every := 3
@@ -196,7 +192,6 @@ func TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue(t *testing.T) {
 	}
 }
 
-// [docs/specs/triggers.md] SCENARIO: 12
 func TestANudgeWithEveryStaysDueWhenItsKeyHasFired(t *testing.T) {
 	t.Parallel()
 	every := 2

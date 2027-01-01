@@ -20,7 +20,6 @@ func newNudgesProofApp(t *testing.T) *proofApp {
 	return newObjectivesProofApp(t, st)
 }
 
-// [docs/specs/triggers.md] SCENARIO: 15
 func TestNudgeBlocksMatchGolden(t *testing.T) {
 	t.Parallel()
 

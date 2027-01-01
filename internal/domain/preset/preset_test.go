@@ -170,7 +170,6 @@ func TestAPresetCloneSharesNothing(t *testing.T) {
 	}
 }
 
-// [docs/specs/worlds.md] SCENARIO: 27
 func TestStoryFrameAndWritingStyleRenderAndEmptyLeavesNoTrace(t *testing.T) {
 	t.Parallel()
 	vars := preset.NewVars("Julian")

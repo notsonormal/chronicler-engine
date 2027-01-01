@@ -1,7 +1,9 @@
 package jobs_test
 
 import (
+	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 
@@ -290,6 +292,72 @@ func TestAutoplayTraceValid(t *testing.T) {
 		t.Logf("TLC checked %d logs, refused %d", batch.Len(), len(refused))
 		for _, r := range refused {
 			t.Errorf("TLC REFUSED %s", r)
+		}
+	})
+}
+
+type holdStoryStore struct {
+	jobspec.Store
+	arm     *atomic.Bool
+	entered *atomic.Bool
+	free    chan struct{}
+}
+
+func (h holdStoryStore) Story(ctx context.Context, g jobspec.GameID) (jobspec.Story, error) {
+	s, err := h.Store.Story(ctx, g)
+	if h.arm.CompareAndSwap(true, false) {
+		h.entered.Store(true)
+		<-h.free
+	}
+	return s, err
+}
+
+func TestStopWhileAutoplayRunReadsNextJobCancelsStart(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		arm, entered, free := &atomic.Bool{}, &atomic.Bool{}, make(chan struct{})
+		freed := false
+		releaseFree := func() {
+			if !freed {
+				freed = true
+				close(free)
+			}
+		}
+		w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+			d.Store = holdStoryStore{d.Store, arm, entered, free}
+			d.StoryMemory = nil
+			return jobs.New(d)
+		}, jobsuite.Toggles(false, false))
+		defer func() {
+			releaseFree()
+			w.Finish()
+		}()
+
+		n := 3
+		w.Model.HoldNext(jobspec.RoleQuantifier)
+		if r := w.Autoplay(&n); r.Refusal != nil {
+			t.Fatalf("Autoplay refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		h := w.Model.Pending(jobspec.RoleQuantifier)[0]
+		arm.Store(true)
+		h.Default()
+		w.Settle()
+		if !entered.Load() {
+			t.Fatal("the run never read its next Job")
+		}
+		done := make(chan jobspec.Reply, 1)
+		go func() { done <- w.Stop() }()
+		w.Settle()
+		calls := len(w.Model.Calls())
+		releaseFree()
+		w.Settle()
+		<-done
+		if st := w.Eng.Status(t.Context(), w.A()); st.Busy {
+			t.Errorf("busy after Stop: %+v", st)
+		}
+		if got := len(w.Model.Calls()); got != calls {
+			t.Fatalf("%d model calls after Stop", got-calls)
 		}
 	})
 }

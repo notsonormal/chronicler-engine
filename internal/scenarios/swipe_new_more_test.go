@@ -3,6 +3,7 @@ package scenarios_test
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -74,26 +75,60 @@ func TestEventRetryReplacesEventNarrationWithNewSwipe(t *testing.T) {
 // [docs/specs/swipe_new.md] SCENARIO: 13
 func TestEventRetryStartsFromStateOfSwipeBeforeEvent(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
-		s.Worlds[0].Characters = append(s.Worlds[0].Characters, world.Character{
-			ID:        "gabriella",
-			CardSheet: world.CardSheet{Name: "Gabriella", Inventory: []string{}},
-		})
-		s.Worlds[0].Scenarios[0].Characters = nil
-	}))
-	a.Model.Queue("narration", mock.Reply{Text: "Main."}, mock.Reply{Text: "Retried event."})
-	a.Model.Queue("quantifier", harness.QuantifierResult("", ""), harness.QuantifierResult("", ""))
-	a.Run("look")
-	evState := story.CloneSwipeState(a.Last().State)
-	evState.CharactersPresent = []ident.CharacterID{"gabriella"}
-	evState.Encounters["gabriella"] = story.Encounter{TimesMet: 1}
-	seedEventNarration(t, a, evState, story.EventRecord{TriggerKey: "meet", Name: "Meeting", Direction: "Gabriella enters."})
+	t.Run("resets encounter state", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+			s.Worlds[0].Characters = append(s.Worlds[0].Characters, world.Character{
+				ID:        "gabriella",
+				CardSheet: world.CardSheet{Name: "Gabriella", Inventory: []string{}},
+			})
+			s.Worlds[0].Scenarios[0].Characters = nil
+		}))
+		a.Model.Queue("narration", mock.Reply{Text: "Main."}, mock.Reply{Text: "Retried event."})
+		a.Model.Queue("quantifier", harness.QuantifierResult("", ""), harness.QuantifierResult("", ""))
+		a.Run("look")
+		evState := story.CloneSwipeState(a.Last().State)
+		evState.CharactersPresent = []ident.CharacterID{"gabriella"}
+		evState.Encounters["gabriella"] = story.Encounter{TimesMet: 1}
+		seedEventNarration(t, a, evState, story.EventRecord{TriggerKey: "meet", Name: "Meeting", Direction: "Gabriella enters."})
 
-	retryLast(t, a)
-	last := a.Last()
-	if last.SwipeCount != 2 || len(last.State.CharactersPresent) != 0 || last.State.Encounters["gabriella"].TimesMet != 0 {
-		t.Fatalf("event retry carried encounter: %+v", last.State)
-	}
+		retryLast(t, a)
+		last := a.Last()
+		if last.SwipeCount != 2 || len(last.State.CharactersPresent) != 0 || last.State.Encounters["gabriella"].TimesMet != 0 {
+			t.Fatalf("event retry carried encounter: %+v", last.State)
+		}
+	})
+
+	t.Run("keeps room chosen by hand", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t,
+			harness.WithSeed(harness.TwoRoomsSeed(false)),
+			harness.WithSeed(triggerSeed(world.Trigger{
+				Key: "omen", Narration: &world.TriggerNarration{Name: "Omen", Direction: "A bell tolls."},
+			})),
+		)
+		choose := func(msg ident.MessageID, room string) {
+			t.Helper()
+			postExpectEmpty200(t, a, fmt.Sprintf("/message/%d/room", msg), url.Values{"room_id": {room}})
+		}
+		retryStandsIn := func(want ident.RoomID) {
+			t.Helper()
+			a.Model.Queue("narration", mock.Reply{Text: "The bell again."}).Queue("quantifier", harness.QuantifierResult("", ""))
+			retryLast(t, a)
+			if got := readDebugState(t, a).CurrentRoomID; got != string(want) {
+				t.Errorf("after the Retry the player stands in %q, want %q", got, want)
+			}
+		}
+		choose(a.Last().ID, "room2")
+		a.Model.Queue("narration", mock.Reply{Text: "You wait."}, mock.Reply{Text: "The bell draws you back."}).
+			Queue("quantifier", harness.QuantifierResult("", ""), harness.QuantifierResult("room_1", ""))
+		a.Run("wait")
+
+		retryStandsIn("room2")
+
+		choose(a.Last().ID, "room_1")
+		retryStandsIn("room_1")
+	})
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 15
@@ -499,7 +534,6 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
 		harness.TwoRoomsSeed(false)(s)
 		s.Worlds[0].OptionsAlwaysOn = true
-		// Seeded for room_1 to verify event retries do not fire triggers when moving there.
 		s.Worlds[0].Triggers = []world.Trigger{{
 			Key: "back_home", RoomID: "room_1", Narration: &world.TriggerNarration{Name: "Home", Direction: "A door creaks."},
 		}}

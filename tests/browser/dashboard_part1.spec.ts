@@ -274,7 +274,6 @@ test("a new narration and a changed option set are announced once", async ({ pag
   await expect(page.locator("#narration-announcer")).toHaveText("");
   await expect(page.locator("#options-announcer")).toHaveText("");
 
-  // Load an initial option set before watching changes for the transition assertions.
   await sendAction(page, "/options");
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
@@ -338,23 +337,6 @@ test("the status display's open Details disclosure survives a load", async ({ pa
   );
   expect(sameToggle).toBe(true);
 
-  await page.keyboard.press("Escape");
-  await expect(popover).toBeHidden();
-});
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 13
-test("an open Details box survives a scroll that leaves its button in place, and closes when its button moves", async ({ page, launch }) => {
-  const engine = await launch({ narration: [FAILED_NARRATION] });
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-  await sendAction(page, "wait");
-  const toggle = page.locator("#status-display .error-details-toggle");
-  await pollUntilVisible(page, toggle);
-  await toggle.click();
-  const popover = page.locator("#status-error-popover");
-  await expect(popover).toBeVisible();
-
-  // A dispatched event reaches the listeners at once, so nothing has to be waited for.
   const hiddenAfterScrollOf = (selector: string) =>
     page.evaluate((scrolled) => {
       document.querySelector(scrolled)!.dispatchEvent(new Event("scroll"));
@@ -363,6 +345,11 @@ test("an open Details box survives a scroll that leaves its button in place, and
   expect(await hiddenAfterScrollOf("#story-log")).toBe(false);
   expect(await hiddenAfterScrollOf("#status-error-popover")).toBe(false);
   expect(await hiddenAfterScrollOf("#main-content")).toBe(true);
+
+  await toggle.click();
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
 });
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 14

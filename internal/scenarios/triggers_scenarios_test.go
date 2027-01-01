@@ -146,56 +146,107 @@ func TestOneShotTriggerDoesNotRefireOnSecondAction(t *testing.T) {
 // [docs/specs/actions.md] SCENARIO: 8
 func TestRegionScopedTriggerFiresInAuthoredAndAddedRoomsOfRegion(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
-		w := &s.Worlds[0]
-		w.Map.Regions = []world.Region{
-			{ID: "mall", Name: "Mall", Rooms: []world.Room{{ID: "fountain", Name: "Fountain", Description: "A stone fountain."}}},
-			{ID: "valley", Name: "Valley", Rooms: []world.Room{{ID: "valley_road", Name: "Valley Road", Description: "A winding road."}}},
-		}
-		w.Scenarios[0].StartingRoomID = "fountain"
-		w.Scenarios[0].Characters = nil
-		w.Triggers = []world.Trigger{
-			{
-				Key:       "valley_arrival",
-				RegionID:  "valley",
-				Narration: &world.TriggerNarration{Name: "Valley Arrival", Direction: "Cold wind sweeps the valley."},
-			},
-			{
-				Key:       "valley_echo",
-				RegionID:  "valley",
-				Repeat:    true,
-				Narration: &world.TriggerNarration{Name: "Valley Echo", Direction: "Distant hum in the valley."},
-			},
-		}
-	}))
-	a.Model.Queue("narration",
-		mock.Reply{Text: "You reach the valley road."},
-		mock.Reply{Text: "A cold wind greets you."},
-		mock.Reply{Text: "You slip into an old shed."},
-		mock.Reply{Text: "The hum reaches even inside the shed."},
-		mock.Reply{Text: "You head back to the mall."},
-	).Queue("quantifier",
-		harness.QuantifierResult("valley_road", ""),
-		harness.QuantifierResult("", ""),
-		harness.QuantifierResult("Old Shed", "A rusted shed."),
-		harness.QuantifierResult("", ""),
-		harness.QuantifierResult("fountain", ""),
-	)
+	t.Run("authored and inherited rooms", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+			w := &s.Worlds[0]
+			w.Map.Regions = []world.Region{
+				{ID: "mall", Name: "Mall", Rooms: []world.Room{{ID: "fountain", Name: "Fountain", Description: "A stone fountain."}}},
+				{ID: "valley", Name: "Valley", Rooms: []world.Room{{ID: "valley_road", Name: "Valley Road", Description: "A winding road."}}},
+			}
+			w.Scenarios[0].StartingRoomID = "fountain"
+			w.Scenarios[0].Characters = nil
+			w.Triggers = []world.Trigger{
+				{
+					Key:       "valley_arrival",
+					RegionID:  "valley",
+					Narration: &world.TriggerNarration{Name: "Valley Arrival", Direction: "Cold wind sweeps the valley."},
+				},
+				{
+					Key:       "valley_echo",
+					RegionID:  "valley",
+					Repeat:    true,
+					Narration: &world.TriggerNarration{Name: "Valley Echo", Direction: "Distant hum in the valley."},
+				},
+			}
+		}))
+		a.Model.Queue("narration",
+			mock.Reply{Text: "You reach the valley road."},
+			mock.Reply{Text: "A cold wind greets you."},
+			mock.Reply{Text: "You slip into an old shed."},
+			mock.Reply{Text: "The hum reaches even inside the shed."},
+			mock.Reply{Text: "You head back to the mall."},
+		).Queue("quantifier",
+			harness.QuantifierResult("valley_road", ""),
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("Old Shed", "A rusted shed."),
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("fountain", ""),
+		)
 
-	a.Run("walk to valley")
-	a.Run("enter old shed")
-	added := a.Last().State.AddedRooms["added_old_shed"]
-	if added.RegionID != "valley" {
-		t.Fatalf("added room RegionID = %q, want valley (%+v)", added.RegionID, added)
-	}
-	a.Run("return to mall")
+		a.Run("walk to valley")
+		a.Run("enter old shed")
+		added := a.Last().State.AddedRooms["added_old_shed"]
+		if added.RegionID != "valley" {
+			t.Fatalf("added room RegionID = %q, want valley (%+v)", added.RegionID, added)
+		}
+		a.Run("return to mall")
 
-	headers := eventHeadersOf(a.Rows())
-	want := []string{"Valley Arrival", "Valley Echo"}
-	if !slices.Equal(headers, want) {
-		t.Fatalf("event headers = %v, want %v", headers, want)
-	}
-	requireIdle(t, a)
+		headers := eventHeadersOf(a.Rows())
+		want := []string{"Valley Arrival", "Valley Echo"}
+		if !slices.Equal(headers, want) {
+			t.Fatalf("event headers = %v, want %v", headers, want)
+		}
+		requireIdle(t, a)
+	})
+
+	t.Run("quantifier named region", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t,
+			harness.WithSeed(twoRegionsSeed),
+			harness.WithSeed(triggerSeed(world.Trigger{
+				Key: "valley_bell", RegionID: "valley",
+				Narration: &world.TriggerNarration{Name: "Bell", Direction: "A bell tolls in the valley."},
+			})),
+		)
+		a.Model.Queue("narration", mock.Reply{Text: "You walk."}, mock.Reply{Text: "A bell tolls."}).
+			Queue("quantifier",
+				moveWithRegion("Guard Shack", `,"new_room_region":"valley"`),
+				moveWithRegion("Bell Tower", `,"new_room_region":"mall"`),
+			)
+
+		a.Run("go to the guard shack")
+
+		last := a.Last()
+		if last.Kind != story.MessageEventNarration {
+			t.Fatalf("the last Message is %s, want the event Narration", last.Kind)
+		}
+		if got := last.State.AddedRooms["added_guard_shack"].RegionID; got != "valley" {
+			t.Errorf("Region of the first added Room = %q, want valley", got)
+		}
+		if got := last.State.AddedRooms["added_bell_tower"].RegionID; got != "mall" {
+			t.Errorf("Region of the Room that the event added = %q, want mall", got)
+		}
+		var narrationCalls int
+		for _, req := range a.Model.Requests() {
+			if mock.KindOf(req) == "narration" {
+				narrationCalls++
+			}
+		}
+		if narrationCalls != 2 {
+			t.Fatalf("narration model calls = %d, want 2 (Action + Event)", narrationCalls)
+		}
+		log := storyLogEntries(a)
+		if action, event := log[len(log)-2], log[len(log)-1]; action.Location != "Guard Shack" || event.Location != "Bell Tower" || event.Event != "Bell" {
+			t.Fatalf("story-log headers = (%q, %q) / (%q, %q)", action.Location, action.Event, event.Location, event.Event)
+		}
+		if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_bell_tower" {
+			t.Fatalf("debug state CurrentRoomID = %q, want added_bell_tower", dbg.CurrentRoomID)
+		}
+		if m := rmMap(t, a); m.Title != "Mall" {
+			t.Fatalf("Room map Title = %q, want Mall (Region of added_bell_tower)", m.Title)
+		}
+	})
 }
 
 // [docs/specs/actions.md] SCENARIO: 9
