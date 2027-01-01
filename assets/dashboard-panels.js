@@ -85,7 +85,8 @@ document.addEventListener(
   true,
 );
 
-// The group of the part that is shown opens once, even if the person had folded it.
+// The group of the part that is shown opens once, even if the person had folded it, and the list
+// scrolls to the part.
 let revealedWorldPart = "";
 
 function revealWorldPart(panel, saved) {
@@ -93,11 +94,14 @@ function revealWorldPart(panel, saved) {
   const id = selected ? selected.id : "";
   if (id === revealedWorldPart) return;
   revealedWorldPart = id;
-  const group = selected && selected.closest("details[data-tree-node]");
-  if (!group) return;
-  group.open = true;
-  saved[group.dataset.treeNode] = true;
-  writeWorldsOpenNodes(saved);
+  if (!selected) return;
+  const group = selected.closest("details[data-tree-node]");
+  if (group) {
+    group.open = true;
+    saved[group.dataset.treeNode] = true;
+    writeWorldsOpenNodes(saved);
+  }
+  selected.scrollIntoView({ block: "nearest" });
 }
 
 document.addEventListener("screen:loaded", function (evt) {

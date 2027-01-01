@@ -28,6 +28,10 @@ And the client switches to the Games tab and back to the Worlds tab
 Then the Trigger stays selected and the group stays open
 When the client reloads the page
 Then the Trigger stays selected
+When the client selects a Character far down a short list and reloads the page
+Then the list shows the selected Character
+When the client scrolls the list and the screen loads after a save
+Then the list keeps its scroll position and its folds
 ```
 
 #### Scenario 3: A selection click during a screen load drops the stale answer

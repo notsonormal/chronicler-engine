@@ -5,7 +5,7 @@ import { needsLayout, needsRealClicks } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
 import { askNow, bumpRevision, holdScreenLoads, slowTheTimer } from "./support/screen";
-import { openGroup, openWorldEditor, selectPart } from "./support/worlds";
+import { openGroup, openWorldEditor, partLink, selectPart } from "./support/worlds";
 
 async function openWorldsTab(page: Page): Promise<void> {
   await page.locator('[data-tab="worlds"]').click();
@@ -94,6 +94,23 @@ test("the selected part and an open group survive a screen load, a tab change an
   await page.reload();
   await waitForScreen(page);
   await stillThere();
+
+  // A part far down the list is scrolled into view when the page opens with it.
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await selectPart(page, "character", "gabriella");
+  await page.reload();
+  await waitForScreen(page);
+  await expect(partLink(page, "character", "gabriella")).toBeInViewport();
+
+  // A save loads the screen again: the list keeps its scroll position and its folds.
+  await openGroup(page, "Objectives");
+  const list = page.locator("#world-list-body");
+  await list.evaluate((el) => (el.scrollTop = 30));
+  await bumpRevision(page, engine);
+  await askNow(page);
+  await waitForScreen(page);
+  expect(await list.evaluate((el) => el.scrollTop)).toBe(30);
+  await expect(objectives).toHaveAttribute("open", "");
 });
 
 // [docs/specs/browser_worlds.md] SCENARIO: 3

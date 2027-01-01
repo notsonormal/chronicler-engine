@@ -416,3 +416,13 @@ When the client saves the name of the World settings as blanks
 Then the response is a 400 that says the World was not saved
 And the World is unchanged
 ```
+
+#### Scenario 42: A selection of the former tree opens the page or the part
+
+```gherkin
+Given a browser tab that still holds a selection of the former tree
+When the client asks for world_address=world:<key>
+Then the page of that World shows
+When it names a part or the story of the World
+Then the editor shows with that part, or the nearest screen that exists
+```

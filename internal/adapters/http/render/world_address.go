@@ -81,6 +81,9 @@ type WorldAddress struct {
 
 // ParseWorldAddress never fails: an address that names no screen gives the nearest one that exists.
 func ParseWorldAddress(raw string) WorldAddress {
+	if rest, old := strings.CutPrefix(raw, oldAddressPrefix); old {
+		raw = fromOldAddress(rest)
+	}
 	segments := strings.Split(raw, "/")
 	for i, segment := range segments {
 		decoded, err := url.PathUnescape(segment)
@@ -121,4 +124,22 @@ func (a WorldAddress) String() string {
 		segments[i] = url.PathEscape(segment)
 	}
 	return strings.Join(segments, "/")
+}
+
+// oldAddressPrefix starts a selection of the tree that the editor replaced. A tab of the browser
+// can still hold one: "world:<key>", "world:<key>:<group or story>" or "world:<key>:<kind>:<part>".
+const oldAddressPrefix = "world:"
+
+func fromOldAddress(rest string) string {
+	parts := strings.Split(rest, ":")
+	address := string(ScreenWorld) + "/" + parts[0]
+	switch {
+	case len(parts) == 2 && parts[1] == string(ScreenStory):
+		return address + "/" + string(ScreenStory)
+	case len(parts) == 2:
+		return address + "/" + string(ScreenEdit)
+	case len(parts) == 3:
+		return address + "/" + string(ScreenEdit) + "/" + parts[1] + "/" + parts[2]
+	}
+	return address
 }

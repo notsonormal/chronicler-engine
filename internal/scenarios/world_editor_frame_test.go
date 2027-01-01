@@ -105,3 +105,21 @@ func TestARefusedSettingSaysWhyAndChangesNothing(t *testing.T) {
 		t.Errorf("a refused save changed the World: %+v", after.WorldMeta)
 	}
 }
+
+// [docs/specs/worlds.md] SCENARIO: 42
+func TestASelectionOfTheFormerTreeOpensThePageOrThePart(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("w:1", "First World", "novel", "third")
+	a := appWithSingleWorld(t, w)
+
+	for old, now := range map[string]string{
+		"world:w%3A1":                   "world/w:1",
+		"world:w%3A1:characters":        "world/w:1/edit",
+		"world:w%3A1:story":             "world/w:1/story",
+		"world:w%3A1:objective:missing": "world/w:1/edit",
+		"world:missing":                 "worlds",
+		"free:persona:nobody":           "worlds",
+	} {
+		contains(t, getHTML(t, a, worldScreenURI(old)), `data-world-address="`+now+`"`)
+	}
+}
