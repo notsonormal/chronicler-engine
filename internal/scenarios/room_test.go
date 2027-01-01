@@ -409,14 +409,14 @@ func TestDeleteLastMessageRestoresPreviousMessageRoom(t *testing.T) {
 }
 
 // [docs/specs/room.md] SCENARIO: 10
-func TestLegacyAddedRoomIDSurvivesNewAddedRoomAndRemainsWalkable(t *testing.T) {
+func TestEarlierAddedRoomIDSurvivesNewAddedRoomAndRemainsWalkable(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
 	enableRoomChange(t, a)
 	a.PutState(func(s *story.SwipeState) {
 		s.AddedRooms = map[ident.RoomID]story.AddedRoom{
-			"dynamic_1700000000": {ID: "dynamic_1700000000", Name: "Old Pier", Description: "Creaking planks."},
-			"added_harbor":       {ID: "added_harbor", Name: "Harbor", Description: "Salt spray."},
+			"added_old_pier": {ID: "added_old_pier", Name: "Old Pier", Description: "Creaking planks."},
+			"added_harbor":   {ID: "added_harbor", Name: "Harbor", Description: "Salt spray."},
 		}
 	})
 	a.Model.Queue("narration", mock.Reply{Text: "You enter the market."}).
@@ -427,7 +427,7 @@ func TestLegacyAddedRoomIDSurvivesNewAddedRoomAndRemainsWalkable(t *testing.T) {
 	dbg := readDebugState(t, a)
 	dlg := a.Get(fmt.Sprintf("/fragment/message/%d/room", last.ID))
 	added := addedRoomsSection(dlg.Body.String())
-	for _, want := range []string{"dynamic_1700000000", "added_harbor", "added_new_market"} {
+	for _, want := range []string{"added_old_pier", "added_harbor", "added_new_market"} {
 		if !slices.Contains(dbg.AddedRooms, want) {
 			t.Errorf("debug state missing added room %q: %+v", want, dbg.AddedRooms)
 		}
@@ -437,10 +437,10 @@ func TestLegacyAddedRoomIDSurvivesNewAddedRoomAndRemainsWalkable(t *testing.T) {
 	}
 
 	a.Model.Queue("narration", mock.Reply{Text: "You return to the pier."}).
-		Queue("quantifier", harness.QuantifierResult("dynamic_1700000000", ""))
+		Queue("quantifier", harness.QuantifierResult("added_old_pier", ""))
 	a.Run("return to pier")
-	if got := readDebugState(t, a).CurrentRoomID; got != "dynamic_1700000000" {
-		t.Fatalf("current room = %q, want dynamic_1700000000", got)
+	if got := readDebugState(t, a).CurrentRoomID; got != "added_old_pier" {
+		t.Fatalf("current room = %q, want added_old_pier", got)
 	}
 }
 

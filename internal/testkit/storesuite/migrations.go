@@ -10,6 +10,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
@@ -22,7 +23,8 @@ func migrationsGroup() group {
 		Name: "migrations",
 		Scenarios: []scenario{
 			{Name: "ordered_immutable_ddl_only", Run: testMigrationsContract},
-			{Name: "step_by_step_and_incremental_resume", Run: testMigrationsStepAndResume},
+			{Name: "step_by_step_and_reopen", Run: testMigrationsStepAndReopen},
+			{Name: "older_version_rolls_back", Run: testOlderVersionRollsBack},
 			{Name: "schema_too_new_no_mutation_or_sidecars", Run: testSchemaTooNew},
 			{Name: "wal_foreign_keys_and_bad_paths", Run: testWALAndBadPaths},
 		},
@@ -72,7 +74,7 @@ func testMigrationsContract(t *testing.T, design storetest.Design) {
 	}
 }
 
-func testMigrationsStepAndResume(t *testing.T, design storetest.Design) {
+func testMigrationsStepAndReopen(t *testing.T, design storetest.Design) {
 	if design.Migrations == nil || design.OpenSQLite == nil {
 		t.Fatal("design.Migrations or OpenSQLite is nil")
 	}
@@ -115,6 +117,58 @@ func testMigrationsStepAndResume(t *testing.T, design storetest.Design) {
 		t.Fatalf("user_version after reopening the stepped database = %d, want %d", got, newest)
 	}
 	assertIntegrityAndFK(t, checkDB, "after reopening the stepped database")
+}
+
+func testOlderVersionRollsBack(t *testing.T, design storetest.Design) {
+	if design.Migrations == nil || design.OpenSQLite == nil {
+		t.Fatal("design.Migrations or OpenSQLite is nil")
+	}
+	newest := newestMigrationVersion(design.Migrations())
+	older := newest - 1
+	if older <= 0 {
+		t.Fatalf("newest Migration Version = %d, want an older positive Version to test", newest)
+	}
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "older.db")
+	st, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite fresh database", err)
+	gid, err := st.CreateGame(ctx, story.NewGame{
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "kept", DisplayName: "Kept Game", Settings: storetest.SampleGameSettings(),
+	})
+	storetest.WantOK(t, "CreateGame on fresh database", err)
+	storetest.WantOK(t, "close fresh database", st.Close())
+
+	db := openRawSQLite(t, path)
+	storetest.WantOK(t, "set older user_version", func() error {
+		_, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", older))
+		return err
+	}())
+	if got := queryUserVersion(t, db); got != older {
+		t.Fatalf("user_version before reopen = %d, want %d", got, older)
+	}
+	storetest.WantOK(t, "close older database", db.Close())
+
+	reopened, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: storetest.DefaultShipped()})
+	if reopened != nil {
+		_ = reopened.Close()
+		t.Fatal("OpenSQLite returned a store for an older non-empty database")
+	}
+	if err == nil {
+		t.Fatal("OpenSQLite on an older non-empty database succeeded, want the Migration to fail")
+	}
+
+	check := openRawSQLite(t, path)
+	if got := queryUserVersion(t, check); got != older {
+		t.Fatalf("user_version after failed Migration = %d, want %d (transaction rolled back)", got, older)
+	}
+	var name string
+	if err := check.QueryRowContext(ctx, "SELECT name FROM games WHERE id=?", gid).Scan(&name); err != nil {
+		t.Fatalf("committed Game missing after failed Migration: %v", err)
+	}
+	if name != "kept" {
+		t.Fatalf("Game name after failed Migration = %q, want %q", name, "kept")
+	}
+	assertIntegrityAndFK(t, check, "after failed older-version Migration")
 }
 
 func testSchemaTooNew(t *testing.T, design storetest.Design) {

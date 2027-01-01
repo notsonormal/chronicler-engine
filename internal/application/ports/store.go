@@ -17,8 +17,9 @@ import (
 
 const DefaultLLMMessagesLimit = 50
 
-// A database at a Version skips every Migration up to and including it. A folded schema is one
-// Migration at the newest Version.
+// A database at a Version skips every Migration up to and including it, so never edit one in
+// place: a schema change adds a Migration with a higher Version. A folded schema is one Migration
+// at the newest Version.
 type Migration struct {
 	Version int
 	Name    string
