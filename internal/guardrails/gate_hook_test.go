@@ -26,7 +26,7 @@ func repoEnv(environ []string, cache string) []string {
 	return cleanEnv(environ, "CHRONICLER_GATE_REUSE_DIR="+cache, "PYTHONDONTWRITEBYTECODE=1")
 }
 
-func gitOutputEnv(t *testing.T, dir string, environ []string, args ...string) string {
+func runGitEnv(t *testing.T, dir string, environ []string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
@@ -35,12 +35,11 @@ func gitOutputEnv(t *testing.T, dir string, environ []string, args ...string) st
 	if err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
-	return strings.TrimSpace(string(out))
 }
 
-func gitOutput(t *testing.T, dir string, args ...string) string {
+func runGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	return gitOutputEnv(t, dir, os.Environ(), args...)
+	runGitEnv(t, dir, os.Environ(), args...)
 }
 
 type hookRepo struct {
@@ -90,7 +89,7 @@ func newHookRepo(t *testing.T) *hookRepo {
 
 func (r *hookRepo) gitAt(dir string, args ...string) {
 	r.t.Helper()
-	gitOutputEnv(r.t, dir, r.environ, args...)
+	runGitEnv(r.t, dir, r.environ, args...)
 }
 
 func (r *hookRepo) git(args ...string) {

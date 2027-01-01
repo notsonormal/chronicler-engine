@@ -53,9 +53,7 @@ gate._browser_runner = lambda: types.SimpleNamespace(missing_lightpanda=lambda: 
 gate.shutil.which = lambda tool: "/usr/bin/" + tool
 gate.setup_env = lambda: None
 
-changed_env = os.environ.get("GATE_TEST_CHANGED_FILES", "")
-if changed_env:
-    gate._changed_files = lambda rev: json.loads(changed_env)
+gate._changed_files = lambda: json.loads(os.environ.get("GATE_TEST_CHANGED_FILES", "[]"))
 
 args = [] if mode == "everyday" else mode.split()
 sys.argv = ["scripts/gate.py", *args]
@@ -101,7 +99,7 @@ func runGateChanged(t *testing.T, repoRoot string, changed []string) gateRunResu
 	if err != nil {
 		t.Fatal(err)
 	}
-	return runGateWithEnv(t, repoRoot, "--merge --changed-since HEAD", false, []string{"GATE_TEST_CHANGED_FILES=" + string(raw)})
+	return runGateWithEnv(t, repoRoot, "--merge", false, []string{"GATE_TEST_CHANGED_FILES=" + string(raw)})
 }
 
 func stepNames(events []string) []string {
@@ -286,6 +284,14 @@ func TestTheMergeGateSkipsStepsUnaffectedByChangedFiles(t *testing.T) {
 		}
 	})
 
+	t.Run("an unknown change list runs the full gate", func(t *testing.T) {
+		t.Parallel()
+		res := runGateChanged(t, repo.Root, nil)
+		if got := stepNames(res.Events); !slices.Equal(got, fullSteps) {
+			t.Fatalf("unknown change list steps:\n got %v\nwant %v", got, fullSteps)
+		}
+	})
+
 	t.Run("an empty change list runs the full gate", func(t *testing.T) {
 		t.Parallel()
 		res := runGateChanged(t, repo.Root, []string{})
@@ -298,7 +304,7 @@ func TestTheMergeGateSkipsStepsUnaffectedByChangedFiles(t *testing.T) {
 	})
 }
 
-func TestChangedFilesUsesBothSidesOfRenamesAndRefusesDirtyCheckout(t *testing.T) {
+func TestChangedFilesComparesTheCheckoutWithOriginMain(t *testing.T) {
 	t.Parallel()
 	source, _ := repoFiles(t)
 	repoDir := t.TempDir()
@@ -316,57 +322,55 @@ func TestChangedFilesUsesBothSidesOfRenamesAndRefusesDirtyCheckout(t *testing.T)
 		}
 		writeCheckoutFile(t, repoDir, rel, string(raw))
 	}
-	gitOutput(t, repoDir, "init", "-q", "-b", "main")
-	gitOutput(t, repoDir, "config", "user.name", "Test")
-	gitOutput(t, repoDir, "config", "user.email", "test@localhost")
+	runGit(t, repoDir, "init", "-q", "-b", "main")
+	runGit(t, repoDir, "config", "user.name", "Test")
+	runGit(t, repoDir, "config", "user.email", "test@localhost")
 	writeCheckoutFile(t, repoDir, "internal/a/x.go", "package a\n")
 	writeCheckoutFile(t, repoDir, "internal/é.go", "package internal\n")
 	writeCheckoutFile(t, repoDir, "internal/keep.go", "package internal\n")
-	gitOutput(t, repoDir, "add", "-A")
-	gitOutput(t, repoDir, "commit", "-q", "-m", "base")
-	base := gitOutput(t, repoDir, "rev-parse", "HEAD")
-	if err := os.MkdirAll(filepath.Join(repoDir, "docs"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	gitOutput(t, repoDir, "mv", "internal/a/x.go", "docs/x.md")
-	writeCheckoutFile(t, repoDir, "internal/é.go", "package internal\n// changed\n")
-	gitOutput(t, repoDir, "add", "-A")
-	gitOutput(t, repoDir, "commit", "-q", "-m", "rename")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "base")
 
-	type result struct {
-		Code  int      `json:"code"`
-		Paths []string `json:"paths"`
-		Err   string   `json:"err"`
-	}
-	run := func() result {
-		cmd := exec.Command("python3", "-c", changedFilesHarness, repoDir, base)
+	run := func() []string {
+		cmd := exec.Command("python3", "-c", changedFilesHarness, repoDir)
 		cmd.Dir = repoDir
 		cmd.Env = append(cleanEnv(os.Environ()), "PYTHONDONTWRITEBYTECODE=1")
-		out, err := cmd.CombinedOutput()
+		out, err := cmd.Output()
 		if err != nil {
 			t.Fatalf("run changed files harness: %v\n%s", err, out)
 		}
-		var got result
+		var got []string
 		if err := json.Unmarshal(out, &got); err != nil {
-			t.Fatalf("decode changed files result %q: %v", out, err)
+			t.Fatalf("decode changed files %q: %v", out, err)
 		}
 		return got
 	}
-
-	clean := run()
-	if clean.Code != 0 {
-		t.Fatalf("clean checkout exited %d: %s", clean.Code, clean.Err)
-	}
-	for _, path := range []string{"internal/a/x.go", "docs/x.md", "internal/é.go"} {
-		if !slices.Contains(clean.Paths, path) {
-			t.Errorf("changed paths %v do not include %q", clean.Paths, path)
-		}
+	if got := run(); got != nil {
+		t.Fatalf("changed files without origin/main = %v, want none known", got)
 	}
 
-	writeCheckoutFile(t, repoDir, "internal/keep.go", "package internal\n// dirty\n")
-	dirty := run()
-	if dirty.Code != 2 || !strings.Contains(dirty.Err, "--changed-since needs a committed checkout") {
-		t.Fatalf("dirty checkout exited %d with %q", dirty.Code, dirty.Err)
+	runGit(t, repoDir, "checkout", "-q", "-b", "upstream")
+	writeCheckoutFile(t, repoDir, "internal/upstream.go", "package internal\n")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "upstream")
+	runGit(t, repoDir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	runGit(t, repoDir, "checkout", "-q", "main")
+	if err := os.MkdirAll(filepath.Join(repoDir, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repoDir, "mv", "internal/a/x.go", "docs/x.md")
+	writeCheckoutFile(t, repoDir, "internal/é.go", "package internal\n// changed\n")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "rename")
+
+	writeCheckoutFile(t, repoDir, "internal/keep.go", "package internal\n// uncommitted\n")
+	writeCheckoutFile(t, repoDir, "internal/new.go", "package internal\n")
+
+	got := run()
+	slices.Sort(got)
+	want := []string{"docs/x.md", "internal/a/x.go", "internal/keep.go", "internal/new.go", "internal/é.go"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("changed files:\n got %v\nwant %v", got, want)
 	}
 }
 
@@ -415,21 +419,13 @@ cases = json.loads(sys.argv[2])
 print(json.dumps([[reuse.unaffected(step, paths) for step in ("browser", "race", "rapid", "traces")] for paths in cases]))
 `
 
-const changedFilesHarness = `import contextlib, importlib.util, io, json, os, pathlib, sys
-root, rev = sys.argv[1], sys.argv[2]
+const changedFilesHarness = `import importlib.util, json, os, pathlib, sys
+root = sys.argv[1]
 spec = importlib.util.spec_from_file_location("gate_under_test", os.path.join(root, "scripts", "gate.py"))
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 gate.ROOT = pathlib.Path(root)
-err = io.StringIO()
-code = 0
-paths = []
-with contextlib.redirect_stderr(err):
-    try:
-        paths = gate._changed_files(rev)
-    except SystemExit as e:
-        code = e.code
-print(json.dumps({"code": code, "paths": paths, "err": err.getvalue()}))
+print(json.dumps(gate._changed_files()))
 `
 
 func TestReuseUnaffectedUsesEachStepsExclusions(t *testing.T) {
@@ -817,11 +813,11 @@ func TestApp(t *testing.T) {
 	}
 }
 `)
-	gitOutput(t, repoDir, "init", "-q", "-b", "main")
-	gitOutput(t, repoDir, "config", "user.name", "Test")
-	gitOutput(t, repoDir, "config", "user.email", "test@localhost")
-	gitOutput(t, repoDir, "add", "-A")
-	gitOutput(t, repoDir, "commit", "-q", "-m", "initial")
+	runGit(t, repoDir, "init", "-q", "-b", "main")
+	runGit(t, repoDir, "config", "user.name", "Test")
+	runGit(t, repoDir, "config", "user.email", "test@localhost")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "initial")
 
 	stepNum := 0
 	nextLog := func() string {

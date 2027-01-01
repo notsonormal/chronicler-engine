@@ -5,10 +5,11 @@
                                diagram check and the Go tests without the race detector
     scripts/gate.py --merge    the full gate: adds the race detector, rapid suites, trace
                                validation and all browser tests
-    scripts/gate.py --merge --changed-since <rev>
-                               the merge gate with steps skipped when no change since <rev> affects them
     scripts/gate.py --release  merge gate with fresh runs (-count=1, no reuse, forced traces,
                                Chromium only, Windows build)
+
+The merge gate skips each slow step that reads none of the files changed since the branch left
+`origin/main`. With no changed file, or no `origin/main`, it runs every step.
 
 The merge gate holds `gate_slot.SLOT` (`CHRONICLER_GATE_SLOT=0` disables it); the everyday gate
 takes no slot. Unless `CHRONICLER_GATE_REUSE=0`, the Go race tests outside `internal/guardrails`,
@@ -275,21 +276,23 @@ def _quick_checks(merge: bool) -> None:
     _step("gofmt", _format_check)
 
 
-def _changed_files(rev: str) -> list[str]:
-    status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=False)
-    if status.returncode != 0:
-        die(f"cannot read checkout state: {status.stderr.strip()}")
-    if status.stdout.strip():
-        die("--changed-since needs a committed checkout: the checkout has changes")
-    done = subprocess.run(
-        ["git", "diff", "--name-only", "--no-renames", "-z", rev, "HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        check=False,
-    )
-    if done.returncode != 0:
-        die(f"cannot list files changed since {rev}: {done.stderr.decode(errors='replace').strip()}")
-    return [path for path in done.stdout.decode().split("\0") if path]
+def _git(*args: str) -> bytes | None:
+    done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
+    return done.stdout if done.returncode == 0 else None
+
+
+def _changed_files() -> list[str] | None:
+    """The files that differ from where the branch left origin/main, uncommitted and untracked ones
+    included. None when git cannot tell."""
+    base = _git("merge-base", "origin/main", "HEAD")
+    if base is None:
+        return None
+    # Without --no-renames, git lists only the new path of a moved file.
+    tracked = _git("diff", "--name-only", "--no-renames", "-z", base.decode().strip())
+    untracked = _git("ls-files", "--others", "--exclude-standard", "-z")
+    if tracked is None or untracked is None:
+        return None
+    return [os.fsdecode(path) for path in (tracked + untracked).split(b"\0") if path]
 
 
 LINT_INPUT_FILES = ("go.mod", "go.sum", ".golangci.yml", "mise.toml", "scripts/gate.py")
@@ -351,21 +354,18 @@ def main() -> int:
     setup_env()
     os.chdir(ROOT)
 
-    usage = "usage: scripts/gate.py [--merge [--changed-since <rev>] | --release]"
+    usage = "usage: scripts/gate.py [--merge | --release]"
     args = sys.argv[1:]
     merge = False
     release = False
     label = "merge gate"
     fresh: list[str] = []
-    changed_since = None
+    changed = None
     if not args:
         pass
-    elif args[0] == "--merge":
+    elif args == ["--merge"]:
         merge = True
-        if len(args) == 3 and args[1] == "--changed-since":
-            changed_since = args[2]
-        elif len(args) != 1:
-            die(usage)
+        changed = _changed_files() or None
     elif args == ["--release"]:
         merge = True
         release = True
@@ -376,9 +376,6 @@ def main() -> int:
         os.environ["CHRONICLER_BROWSER"] = "chromium"
     else:
         die(usage)
-    changed = _changed_files(changed_since) if changed_since else None
-    if changed == []:
-        changed = None
 
     signal_map = {
         signal.SIGINT: ("INT", 130),

@@ -48,4 +48,4 @@ jobs:
           mise exec -- npm ci
           mise exec -- npx playwright install --with-deps chromium-headless-shell
       - name: Run merge gate
-        run: python3 scripts/gate.py --merge --changed-since HEAD^1
+        run: python3 scripts/gate.py --merge
