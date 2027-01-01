@@ -47,7 +47,7 @@ OTHER_STEPS_ONLY = (
 # and it runs in every gate.
 # internal/guardrails runs uncached in scripts/gate.py so it always checks root *.md,
 # .agents/skills/, scripts/hooks/, scripts/gate_tree_pass.py, and tests/browser/. Non-guardrail
-# packages (render, server) still read docs/, so docs/ stays in the race key.
+# packages (render, server) read docs/, so docs/ is in the race key.
 NOT_READ = {
     "browser": SHARED_NOT_READ + r"|models/|internal/guardrails/|internal/testkit/|.*_test\.go$|" + OTHER_STEPS_ONLY,
     "race": NON_DOCS_NOT_READ + r"|tests/browser/",

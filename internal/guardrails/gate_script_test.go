@@ -630,25 +630,15 @@ func TestApp(t *testing.T) {
 		return fmt.Sprintf("%s/step-%d.log", logDir, stepNum)
 	}
 	actions := []raceReuseAction{
-		// 0: Cold run: both guardrails and app run, pass stored.
 		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		// 1: Unchanged run: guardrails runs, race step is skipped.
 		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		// 2: Changing CODING_STANDARDS.md keeps the race key identical and still runs guardrails.
 		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nkeep clean\nupdated\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		// 3: A guardrail-breaking edit to CODING_STANDARDS.md fails even when race is cached.
 		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nFORBIDDEN\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		// 4: Changing docs/ changes the race key (non-guardrail packages read docs/) so race runs.
 		{Writes: map[string]string{"CODING_STANDARDS.md": "# Rules\nkeep clean\nupdated\n", "docs/specs/screen.md": "# Screen\nupdated\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		// 5: Changing data/ input changes the race key and runs race.
 		{Writes: map[string]string{"data/input.txt": "OK2\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		// 6: Changing a Go file changes the race key and runs race.
 		{Writes: map[string]string{"internal/app/app.go": "package app\n\nfunc Value() string { return \"v2\" }\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
-		// 7: CHRONICLER_GATE_REUSE=0 forces race to run even when a stored pass exists.
 		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog(), "CHRONICLER_GATE_REUSE": "0"}},
-		// 8: A failing race run forgets an existing pass for that key.
 		{Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog(), "CHRONICLER_GATE_REUSE": "0", "FORCE_APP_TEST_FAIL": "1"}},
-		// 9: A failing race run with new inputs does not store a pass.
 		{Writes: map[string]string{"data/input.txt": "FAIL\n"}, Env: map[string]string{"GATE_REUSE_TEST_LOG": nextLog()}},
 	}
 	results := runRaceReuseSuite(t, repoDir, cacheDir, logDir, actions)
