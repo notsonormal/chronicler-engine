@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,12 +23,19 @@ type CharacterFormContext struct {
 }
 
 type CharacterDeleteImpact struct {
-	WorldKey           ident.WorldKey
-	WorldName          string
-	CharacterKey       ident.CharacterID
-	CharacterName      string
-	GameCount          int
-	TriggerNames       []string
+	WorldKey      ident.WorldKey
+	WorldName     string
+	CharacterKey  ident.CharacterID
+	CharacterName string
+	GameCount     int
+	// ScenarioNames are the starting scenarios that she leaves.
+	ScenarioNames []string
+	// TriggerNames are the Triggers that stay and wait for her, so they never come.
+	TriggerNames []string
+	// UnloadedNames are the Triggers that stay and no longer bring her in.
+	UnloadedNames []string
+	// DeletedNames are the Triggers that go, because they did nothing but bring her in.
+	DeletedNames       []string
 	RelationshipOwners []string
 }
 
@@ -243,6 +251,35 @@ func (s *Characters) Update(ctx context.Context, worldKey ident.WorldKey, key id
 	return prepared, nil
 }
 
+// Add puts a new Character with that name into the World and gives her id.
+func (s *Characters) Add(ctx context.Context, worldKey ident.WorldKey, name string) (ident.CharacterID, error) {
+	return addPart(ctx, s.worlds, worldKey, func(c *world.Contents, tag string) (ident.CharacterID, error) {
+		return c.AddCharacter(name, tag)
+	})
+}
+
+// Edit changes the fields that edit names. An uploaded portrait takes the place of the one that
+// edit names for its slot.
+func (s *Characters) Edit(
+	ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID, edit world.CharacterEdit, uploads PortraitUploads,
+) (world.AlsoChanged, error) {
+	var uploaded world.CardSheet
+	images, err := uploads.AttachTo(&uploaded)
+	if err != nil {
+		return world.AlsoChanged{}, err
+	}
+	if uploaded.ProfileImage != "" {
+		edit.ProfileImage = &uploaded.ProfileImage
+	}
+	if uploaded.HeadshotImage != "" {
+		edit.HeadshotImage = &uploaded.HeadshotImage
+	}
+	return s.worlds.changeContents(ctx, worldKey, func(c *world.Contents) (world.AlsoChanged, error) {
+		c.NewImages = images
+		return c.EditCharacter(key, edit)
+	})
+}
+
 func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) (CharacterDeleteImpact, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -278,27 +315,54 @@ func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, 
 		}
 		return owners[i] < owners[j]
 	})
+	// The delete itself, on a copy, says what it will change.
+	after := world.NewContents(w.Clone(), chars, nil)
+	changes, err := after.DeleteCharacter(key)
+	if err != nil {
+		return CharacterDeleteImpact{}, err
+	}
+	var scenarioNames, unloaded, deleted []string
+	for _, sc := range w.Scenarios {
+		if slices.Contains(changes.Scenarios, sc.ID) {
+			scenarioNames = append(scenarioNames, sc.Name)
+		}
+	}
+	stay := w
+	stay.Triggers = nil
+	for _, tr := range w.Triggers {
+		switch {
+		case slices.ContainsFunc(changes.Triggers, func(t world.Trigger) bool { return t.Key == tr.Key }):
+			deleted = append(deleted, tr.DisplayName())
+		case slices.Contains(changes.Loads, tr.Key):
+			unloaded = append(unloaded, tr.DisplayName())
+			stay.Triggers = append(stay.Triggers, tr)
+		default:
+			stay.Triggers = append(stay.Triggers, tr)
+		}
+	}
 	return CharacterDeleteImpact{
+		ScenarioNames:      scenarioNames,
+		UnloadedNames:      unloaded,
+		DeletedNames:       deleted,
 		WorldKey:           w.Key,
 		WorldName:          w.Name,
 		CharacterKey:       ch.ID,
 		CharacterName:      ch.Name,
 		GameCount:          counts[worldKey],
-		TriggerNames:       triggerNamesFor(w, key),
+		TriggerNames:       triggerNamesFor(stay, key),
 		RelationshipOwners: owners,
 	}, nil
 }
 
-func (s *Characters) Delete(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) error {
+func (s *Characters) Delete(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) (world.AlsoChanged, error) {
 	if _, err := s.requireWorld(ctx, worldKey); err != nil {
-		return err
+		return world.AlsoChanged{}, err
 	}
-	return s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+	return s.worlds.changeContents(ctx, worldKey, func(c *world.Contents) (world.AlsoChanged, error) {
 		if _, ok := c.Characters[key]; !ok {
-			return characterNotFound(key)
+			return world.AlsoChanged{}, characterNotFound(key)
 		}
-		delete(c.Characters, key)
-		return nil
+		return c.DeleteCharacter(key)
 	})
 }
 

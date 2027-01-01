@@ -207,7 +207,7 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 		card.Description, card.HeadshotImage = sheet.Description, sheet.HeadshotImage
 		_, err = characters.Update(ctx, key, id, card, catalogue.PortraitUploads{})
 	case "delete character":
-		err = characters.Delete(ctx, key, ident.CharacterID(pick(characterIDs)))
+		_, err = characters.Delete(ctx, key, ident.CharacterID(pick(characterIDs)))
 	case "new persona":
 		_, err = personas.Create(ctx, key, world.Persona{Key: ident.PersonaKey(newKey), CardSheet: sheet}, catalogue.PortraitUploads{})
 	case "change persona":

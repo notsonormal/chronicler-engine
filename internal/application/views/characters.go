@@ -70,7 +70,10 @@ type CharacterDeleteConfirm struct {
 	CharacterKey       string
 	CharacterName      string
 	GameCount          int
+	ScenarioNames      []string
 	TriggerNames       []string
+	UnloadedNames      []string
+	DeletedNames       []string
 	RelationshipOwners []string
 	DeleteAction       string
 	SubmitLabel        string
@@ -183,7 +186,10 @@ func BuildCharacterDeleteConfirm(impact catalogue.CharacterDeleteImpact) Charact
 		CharacterKey:       ck,
 		CharacterName:      impact.CharacterName,
 		GameCount:          impact.GameCount,
+		ScenarioNames:      impact.ScenarioNames,
 		TriggerNames:       impact.TriggerNames,
+		UnloadedNames:      impact.UnloadedNames,
+		DeletedNames:       impact.DeletedNames,
 		RelationshipOwners: impact.RelationshipOwners,
 		DeleteAction:       "/worlds/" + wk + "/characters/" + ck + "/delete",
 		SubmitLabel:        "Delete " + impact.CharacterName,

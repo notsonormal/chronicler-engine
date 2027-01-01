@@ -441,7 +441,7 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot str
 }
 
 // w must be the World after the edit.
-func AddedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges) string {
+func AddedNote(w world.World, key ident.ObjectiveKey, changes world.AlsoChanged) string {
 	note := quotedNames(w, []ident.ObjectiveKey{key}) + " is added."
 	if len(changes.Needs) > 0 {
 		note += " " + quotedNames(w, changes.Needs) + pluralWord(len(changes.Needs), " now waits for it.", " now wait for it.")
@@ -449,7 +449,7 @@ func AddedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges
 	return note + startsNote(w, changes)
 }
 
-func EditedNote(w world.World, changes world.StoryChanges) string {
+func EditedNote(w world.World, changes world.AlsoChanged) string {
 	return strings.TrimSpace(needsNote(w, changes) + startsNote(w, changes))
 }
 
@@ -480,7 +480,7 @@ func UndoneNote(edited, restored world.World) string {
 	}
 }
 
-func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges) string {
+func DeletedNote(w world.World, gone world.Objective, changes world.AlsoChanged) string {
 	note := "“" + gone.DisplayName() + "” is deleted."
 	if n := len(changes.Triggers); n > 0 {
 		names := make([]string, n)
@@ -492,7 +492,7 @@ func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges
 	return note + needsNote(w, changes) + startsNote(w, changes)
 }
 
-func needsNote(w world.World, changes world.StoryChanges) string {
+func needsNote(w world.World, changes world.AlsoChanged) string {
 	note := ""
 	for _, key := range changes.Needs {
 		o, _ := w.Objective(key)
@@ -505,7 +505,7 @@ func needsNote(w world.World, changes world.StoryChanges) string {
 	return note
 }
 
-func startsNote(w world.World, changes world.StoryChanges) string {
+func startsNote(w world.World, changes world.AlsoChanged) string {
 	var note strings.Builder
 	for _, sc := range w.Scenarios {
 		if !slices.Contains(changes.Scenarios, sc.ID) {

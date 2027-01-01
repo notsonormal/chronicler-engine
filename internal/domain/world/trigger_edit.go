@@ -391,6 +391,35 @@ func (w *World) DeleteTrigger(key ident.TriggerKey) error {
 	return nil
 }
 
+// unload takes what drop names out of what each Trigger loads. A Trigger that only brought that in
+// is deleted, because it would do nothing, unless an Objective ends with it.
+func (w *World) unload(drop func(*TriggerLoads), changes *AlsoChanged) {
+	triggers := slices.Clone(w.Triggers)
+	var emptied []Trigger
+	for i, t := range triggers {
+		loads := t.Loads
+		drop(&loads)
+		if len(loads.Lore) == len(t.Loads.Lore) && len(loads.Characters) == len(t.Loads.Characters) {
+			continue
+		}
+		triggers[i].Loads = loads
+		_, ends := w.endedBy(t.Key, "")
+		if len(loads.Lore)+len(loads.Characters) == 0 && t.Nudge == "" && t.Narration == nil && !ends {
+			emptied = append(emptied, t)
+			continue
+		}
+		changes.Loads = append(changes.Loads, t.Key)
+	}
+	for _, t := range emptied {
+		triggers = slices.DeleteFunc(triggers, func(o Trigger) bool { return o.Key == t.Key })
+	}
+	w.Triggers = triggers
+	for _, t := range emptied {
+		changes.Triggers = append(changes.Triggers, t)
+		w.unfire(t.Key)
+	}
+}
+
 // unfire takes a deleted Trigger out of what each Scenario counts as already fired.
 func (w *World) unfire(key ident.TriggerKey) {
 	for s := range w.Scenarios {

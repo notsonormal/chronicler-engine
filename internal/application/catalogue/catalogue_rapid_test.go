@@ -573,7 +573,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 			case "delete_char":
 				wk := m.pickWorldKey(rt)
 				cid := m.pickCharID(rt)
-				err := charsSvc.Delete(ctx, wk, cid)
+				_, err := charsSvc.Delete(ctx, wk, cid)
 				ck := charRefKey{wk, cid}
 				_, worldExists := m.worlds[wk]
 				_, charExists := m.chars[ck]

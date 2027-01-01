@@ -153,13 +153,8 @@ func (s *Triggers) Add(ctx context.Context, worldKey ident.WorldKey, draft world
 
 // Edit changes the fields that edit names.
 func (s *Triggers) Edit(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, edit world.TriggerEdit) error {
-	// An edit of a World must not call the store, so the Characters are read first.
-	details, err := s.worlds.Details(ctx, worldKey)
-	if err != nil {
-		return err
-	}
-	return s.worlds.edit(ctx, worldKey, func(w *world.World) error {
-		return refused(w.EditTrigger(triggerKey, edit, details.Characters))
+	return s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+		return refused(c.World.EditTrigger(triggerKey, edit, c.CharacterList()))
 	})
 }
 

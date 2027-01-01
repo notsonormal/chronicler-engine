@@ -240,7 +240,7 @@ func TestCreatingACharacterRefusesBlankNamesBadDuplicateAndDeletedSeedKeysAndDup
 			makeChar(w.Key, "removed_seed", "Removed Seed"),
 		}
 	})
-	if err := a.Characters.Delete(context.Background(), "test", "removed_seed"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "test", "removed_seed"); err != nil {
 		t.Fatalf("delete removed_seed: %v", err)
 	}
 
@@ -545,7 +545,7 @@ func TestEditingOrDeletingADeletedCharacterOrMissingWorldAnswers404(t *testing.T
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Characters = []world.Character{makeChar(w.Key, "gabriella", "Gabriella")}
 	})
-	if err := a.Characters.Delete(context.Background(), "redmist_estate", "gabriella"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "redmist_estate", "gabriella"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -773,7 +773,7 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Characters = []world.Character{makeChar(w.Key, "shipped_tomb", "Shipped Tomb")}
 	})
-	if err := a.Characters.Delete(context.Background(), w.Key, "shipped_tomb"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), w.Key, "shipped_tomb"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1090,7 +1090,7 @@ func TestCopyingACharacterToOtherWorldsKeepsOrSuffixesKeyAndLeavesRunningGameUnc
 		}
 		s.Personas = []world.Persona{seedGuestPersona("source_keep")}
 	}))
-	if err := a.Characters.Delete(context.Background(), "tombstone_world", "gabriella"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "tombstone_world", "gabriella"); err != nil {
 		t.Fatal(err)
 	}
 	rowsBefore := a.Rows()
@@ -1173,7 +1173,7 @@ func TestCharacterCopyRefusesSelfWorldClashesInvalidSourceAndMissingRecords(t *t
 		}
 		s.Personas = nil
 	}))
-	if err := a.Characters.Delete(context.Background(), "source_world", "gone_char"); err != nil {
+	if _, err := a.Characters.Delete(context.Background(), "source_world", "gone_char"); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Worlds.Delete(context.Background(), "gone_world"); err != nil {
