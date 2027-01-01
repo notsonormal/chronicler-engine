@@ -406,7 +406,7 @@ func TestStoryMemoryPersonaRelationshipReachesNarrationImpersonateAndOptions(t *
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d %s", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 	newCard, err := a.Reader.GameCharacterCard(context.Background(), a.Game, story.CardPersona, "")
 	if err != nil {
 		t.Fatal(err)

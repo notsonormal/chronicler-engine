@@ -47,8 +47,8 @@ const (
 	OpSetRoom              Op = "SetRoom"
 	OpUpdate               Op = "Update"
 	OpRecordCall           Op = "RecordCall"
-	OpActive               Op = "Active"
-	OpSetActive            Op = "SetActive"
+	OpInitial              Op = "Initial"
+	OpSetInitial           Op = "SetInitial"
 	OpReset                Op = "Reset"
 	OpDelete               Op = "Delete"
 )
@@ -170,15 +170,15 @@ func (g *gameRec) clone() *gameRec {
 // One mutex serializes everything including Update, so holding a Tx across a wait blocks all Games.
 type Store struct {
 	gate
-	mu        sync.Mutex
-	games     map[jobspec.GameID]*gameRec
-	active    jobspec.GameID
-	hasActive bool
-	seq       int
-	calls     []jobspec.CallRecord
-	faults    []*Fault
-	firedNext []*jobspec.Fired
-	updates   int
+	mu         sync.Mutex
+	games      map[jobspec.GameID]*gameRec
+	initial    jobspec.GameID
+	hasInitial bool
+	seq        int
+	calls      []jobspec.CallRecord
+	faults     []*Fault
+	firedNext  []*jobspec.Fired
+	updates    int
 }
 
 var _ jobspec.Store = (*Store)(nil)
@@ -197,8 +197,8 @@ func (s *Store) AddGame(name string, optionsAfterNarration bool) jobspec.GameID 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	g := s.newGame(jobspec.Settings{Name: name, OptionsAfterNarration: optionsAfterNarration})
-	if !s.hasActive {
-		s.active, s.hasActive = g.id, true
+	if !s.hasInitial {
+		s.initial, s.hasInitial = g.id, true
 	}
 	return g.id
 }
@@ -1166,7 +1166,7 @@ func (s *Store) Exists(ctx context.Context, id jobspec.GameID) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if err := s.check(OpActive, 0); err != nil {
+	if err := s.check(OpInitial, 0); err != nil {
 		return false, err
 	}
 	_, ok := s.games[id]
@@ -1179,12 +1179,12 @@ func (s *Store) Initial(ctx context.Context) (jobspec.GameID, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, false, err
 	}
-	if err := s.check(OpActive, 0); err != nil {
+	if err := s.check(OpInitial, 0); err != nil {
 		return 0, false, err
 	}
-	if s.hasActive {
-		if _, ok := s.games[s.active]; ok {
-			return s.active, true, nil
+	if s.hasInitial {
+		if _, ok := s.games[s.initial]; ok {
+			return s.initial, true, nil
 		}
 	}
 	var best jobspec.GameID
@@ -1199,19 +1199,19 @@ func (s *Store) Initial(ctx context.Context) (jobspec.GameID, bool, error) {
 	return 0, false, nil
 }
 
-func (s *Store) SetActive(ctx context.Context, id jobspec.GameID) error {
+func (s *Store) SetInitial(ctx context.Context, id jobspec.GameID) error {
 	s.lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := s.check(OpSetActive, id); err != nil {
+	if err := s.check(OpSetInitial, id); err != nil {
 		return err
 	}
 	if _, err := s.game(id); err != nil {
 		return err
 	}
-	s.active, s.hasActive = id, true
+	s.initial, s.hasInitial = id, true
 	return nil
 }
 
@@ -1231,7 +1231,7 @@ func (s *Store) Reset(ctx context.Context, id jobspec.GameID) (jobspec.GameID, e
 	g := s.newGame(old.settings)
 	g.playerChanges = slices.Clone(old.playerChanges)
 	delete(s.games, id)
-	s.active, s.hasActive = g.id, true
+	s.initial, s.hasInitial = g.id, true
 	return g.id, nil
 }
 
@@ -1248,8 +1248,8 @@ func (s *Store) Delete(ctx context.Context, id jobspec.GameID) error {
 		return err
 	}
 	delete(s.games, id)
-	if s.hasActive && s.active == id {
-		s.hasActive = false
+	if s.hasInitial && s.initial == id {
+		s.hasInitial = false
 	}
 	return nil
 }
@@ -1425,7 +1425,7 @@ func (s *Store) Digest() string {
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	fmt.Fprintf(&b, "active=%d/%v;", s.active, s.hasActive)
+	fmt.Fprintf(&b, "initial=%d/%v;", s.initial, s.hasInitial)
 	for _, id := range ids {
 		g := s.games[id]
 		fmt.Fprintf(&b, "%d{%+v fail=%s dock=%q/%s mem=%q pc=%d cc=%+v", g.id, g.settings, lineText(g.failure), g.dock.Offered, failureText(g.dock.Failure), g.memory, len(g.playerChanges), g.cardChanges)

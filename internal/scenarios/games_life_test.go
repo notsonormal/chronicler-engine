@@ -170,7 +170,7 @@ func TestCreateWithDisplayNameAndGameSettingsPersistsAllValues(t *testing.T) {
 	if rec.Code != 200 || rec.Body.Len() != 0 {
 		t.Fatalf("POST /games = %d %q", rec.Code, rec.Body)
 	}
-	id := activeGame(t, a)
+	id := initialGame(t, a)
 	got := a.GameSettingsFormValues(id)
 	want := url.Values{
 		"display_name":              {"The Long Road"},
@@ -208,27 +208,27 @@ func TestCreateWithDisallowedPresetIsRefusedNamingPreset(t *testing.T) {
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "Novel Only System") {
 		t.Fatalf("POST /games = %d %s", rec.Code, rec.Body)
 	}
-	if activeGame(t, a) != before || len(a.GameNames()) != 1 {
-		t.Fatalf("active=%d, games=%v", activeGame(t, a), a.GameNames())
+	if initialGame(t, a) != before || len(a.GameNames()) != 1 {
+		t.Fatalf("initial=%d, games=%v", initialGame(t, a), a.GameNames())
 	}
 }
 
 // [docs/specs/games.md] SCENARIO: 12
-func TestSwitchToExistingGameAnswersEmpty200AndMakesItActive(t *testing.T) {
+func TestSwitchToExistingGameAnswersEmpty200AndMakesItTheInitialGame(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	id1 := a.Game
 	id2 := a.StartGame("tower", "amy", nil)
-	if activeGame(t, a) != id2 {
-		t.Fatalf("setup active = %d, want %d", activeGame(t, a), id2)
+	if initialGame(t, a) != id2 {
+		t.Fatalf("setup initial = %d, want %d", initialGame(t, a), id2)
 	}
 
 	rec := a.Post("/games/"+id1.String()+"/switch", nil)
 	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get("HX-Refresh") != "" {
 		t.Fatalf("switch = %d body=%q headers=%v", rec.Code, rec.Body, rec.Header())
 	}
-	if activeGame(t, a) != id1 {
-		t.Fatalf("active = %d, want %d", activeGame(t, a), id1)
+	if initialGame(t, a) != id1 {
+		t.Fatalf("initial = %d, want %d", initialGame(t, a), id1)
 	}
 }
 
@@ -243,7 +243,7 @@ func TestSwitchToUnknownGameIDAnswers400(t *testing.T) {
 }
 
 // [docs/specs/games.md] SCENARIO: 14
-func TestJobContinuesForOwnGameWhileAnotherGameIsActive(t *testing.T) {
+func TestJobContinuesForOwnGameWhileAnotherGameIsTheInitialGame(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	gameA := a.Game
@@ -260,9 +260,9 @@ func TestJobContinuesForOwnGameWhileAnotherGameIsActive(t *testing.T) {
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("create Game B = %d %s", rec.Code, rec.Body)
 	}
-	gameB := activeGame(t, a)
+	gameB := initialGame(t, a)
 	if gameB == gameA {
-		t.Fatal("Game B did not become active")
+		t.Fatal("Game B did not become the initial Game")
 	}
 	a.Game = gameB
 	a.Act("action for B")
@@ -289,19 +289,19 @@ func TestJobContinuesForOwnGameWhileAnotherGameIsActive(t *testing.T) {
 }
 
 // [docs/specs/games.md] SCENARIO: 15
-func TestSwitchRejectedByStorageAnswers500AndKeepsActiveGame(t *testing.T) {
+func TestSwitchRejectedByStorageAnswers500AndKeepsInitialGame(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	id1 := a.Game
 	id2 := a.StartGame("tower", "amy", nil)
-	a.Faults.Fail("SetActiveGame", errors.New("switch write rejected"))
+	a.Faults.Fail("SetInitialGame", errors.New("switch write rejected"))
 
 	rec := a.Post("/games/"+id1.String()+"/switch", nil)
 	if rec.Code != 500 || !strings.Contains(rec.Body.String(), "switch write rejected") {
 		t.Fatalf("switch = %d %s", rec.Code, rec.Body)
 	}
-	if activeGame(t, a) != id2 {
-		t.Fatalf("active = %d, want %d", activeGame(t, a), id2)
+	if initialGame(t, a) != id2 {
+		t.Fatalf("initial = %d, want %d", initialGame(t, a), id2)
 	}
 }
 
@@ -339,14 +339,14 @@ func TestDeleteUnknownGameIDIsIdempotent(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	saved := a.Game
-	active := a.StartGame("tower", "amy", nil)
+	initial := a.StartGame("tower", "amy", nil)
 
 	rec := a.Post("/games/99999999/delete", nil)
 	if rec.Code != 200 {
 		t.Fatalf("delete unknown = %d %s", rec.Code, rec.Body)
 	}
-	if activeGame(t, a) != active {
-		t.Fatalf("active changed to %d", activeGame(t, a))
+	if initialGame(t, a) != initial {
+		t.Fatalf("initial changed to %d", initialGame(t, a))
 	}
 	if panel := a.Screen("games"); !strings.Contains(panel, `id="game-row-`+saved.String()+`"`) {
 		t.Errorf("saved game missing from panel: %s", panel)
@@ -1199,7 +1199,7 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 				}
 				postExpectEmpty200(t, a, "/games", form)
 
-				g := a.GameSettingsFormValues(activeGame(t, a))
+				g := a.GameSettingsFormValues(initialGame(t, a))
 				if got := g.Get("objective_check_preset_id"); got != string(settings.DefaultObjectiveCheckPreset) {
 					t.Errorf("Objective check preset = %q, want the built-in one", got)
 				}
@@ -1280,7 +1280,7 @@ func TestNewGameStartsWithAllowRoomChangeOffAndWorldHasNoSuchField(t *testing.T)
 		t.Errorf("World form unexpectedly carries Allow changing the Room: %s", worldForm.Body)
 	}
 	postExpectEmpty200(t, a, "/games", harness.CreateForm(t, a, "tower", "amy"))
-	id := activeGame(t, a)
+	id := initialGame(t, a)
 	form := openSettingsForm(t, a, id)
 	if regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*checked`).MatchString(form) {
 		t.Error("new Game's Allow changing the Room checkbox is checked")
@@ -1349,7 +1349,7 @@ func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testin
 	if created.Code != 200 {
 		t.Fatalf("POST /games = %d %s", created.Code, created.Body)
 	}
-	id := activeGame(t, a)
+	id := initialGame(t, a)
 	formHTML := openSettingsForm(t, a, id)
 	if got := selected(t, formHTML, "nudges").Value; got != "normal" {
 		t.Errorf("default nudges selected = %q, want normal", got)

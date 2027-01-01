@@ -66,7 +66,7 @@ func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) 
 }
 
 func (s *Service) Initial(ctx context.Context) (ident.GameID, bool, error) {
-	return ports.InitialGame(ctx, s.store)
+	return ports.ResolveInitialGame(ctx, s.store)
 }
 
 func (s *Service) Exists(ctx context.Context, id ident.GameID) (bool, error) {
@@ -205,9 +205,9 @@ func RequireShippedWorld(worlds []world.World, worldKey ident.WorldKey) error {
 }
 
 func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
-	// Saved Games are read lazily so a damaged save cannot block a healthy active Game.
+	// Saved Games are read lazily so a damaged save cannot block a healthy initial Game.
 	seen := map[ident.GameID]bool{}
-	for _, candidates := range []func(context.Context) ([]story.Game, error){s.activeGame, s.savedGames} {
+	for _, candidates := range []func(context.Context) ([]story.Game, error){s.initialGame, s.savedGames} {
 		list, err := candidates(ctx)
 		if err != nil {
 			return 0, err
@@ -225,15 +225,15 @@ func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey 
 				return 0, err
 			}
 			if ok {
-				return g.ID, s.store.SetActiveGame(ctx, g.ID)
+				return g.ID, s.store.SetInitialGame(ctx, g.ID)
 			}
 		}
 	}
 	return s.newBootGame(ctx, worldKey, personaKey)
 }
 
-func (s *Service) activeGame(ctx context.Context) ([]story.Game, error) {
-	id, ok, err := s.store.ActiveGame(ctx)
+func (s *Service) initialGame(ctx context.Context) ([]story.Game, error) {
+	id, ok, err := s.store.InitialGame(ctx)
 	if err != nil || !ok {
 		return nil, err
 	}

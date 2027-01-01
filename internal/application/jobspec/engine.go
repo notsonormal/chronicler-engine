@@ -25,11 +25,11 @@ type Revision uint64
 type RefKind int
 
 const (
-	// Refused when the named Game is not the active Game (R31).
+	// Refused when the named Game is gone (R31).
 	NamesGame RefKind = iota
 	// Refused like a stale page (R31); the page sends it after its own reset or create.
 	NamesNoGame
-	// Acts on the active Game (R31a).
+	// Acts on the stored initial Game (R31a).
 	NamesNothing
 )
 
@@ -174,7 +174,7 @@ const (
 	NoMessageTail          = ": The request names no Message."
 	StaleLead              = "The Game is gone, so "
 	StaleWhy               = "The request named a Game that does not exist."
-	NoActiveGame           = "No active game"
+	NoInitialGame          = "No active game"
 	DraftRequestEmpty      = "The Draft was not started: The request is empty."
 	DraftNoRequest         = "The Draft was not started: The chat has no request yet."
 	DraftNotShown          = "The Draft was not shown: Draft not found."

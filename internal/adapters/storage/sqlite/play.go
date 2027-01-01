@@ -40,7 +40,7 @@ func (p *playStore) Update(ctx context.Context, gameID ident.GameID, fn func(por
 	return nil
 }
 
-func activeID(ctx context.Context, q queryer) (ident.GameID, bool, error) {
+func initialID(ctx context.Context, q queryer) (ident.GameID, bool, error) {
 	var id ident.GameID
 	err := q.QueryRowContext(ctx, "SELECT game_id FROM active_game WHERE id=1").Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -59,24 +59,24 @@ func activeID(ctx context.Context, q queryer) (ident.GameID, bool, error) {
 	return id, true, nil
 }
 
-func setActive(ctx context.Context, q queryer, id ident.GameID) error {
+func setInitial(ctx context.Context, q queryer, id ident.GameID) error {
 	_, err := q.ExecContext(ctx, "INSERT INTO active_game(id,game_id) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET game_id=excluded.game_id", id)
 	return err
 }
 
-func (p *playStore) ActiveGame(ctx context.Context) (ident.GameID, bool, error) {
+func (p *playStore) InitialGame(ctx context.Context) (ident.GameID, bool, error) {
 	type res struct {
 		id ident.GameID
 		ok bool
 	}
 	r, err := view(ctx, p.db, func(q queryer) (res, error) {
-		id, ok, err := activeID(ctx, q)
+		id, ok, err := initialID(ctx, q)
 		return res{id, ok}, err
 	})
 	return r.id, r.ok, err
 }
 
-func (p *playStore) SetActiveGame(ctx context.Context, id ident.GameID) error {
+func (p *playStore) SetInitialGame(ctx context.Context, id ident.GameID) error {
 	return p.db.write(ctx, func(q queryer) error {
 		ok, err := exists(ctx, q, "SELECT 1 FROM games WHERE id=?", id)
 		if err != nil {
@@ -85,7 +85,7 @@ func (p *playStore) SetActiveGame(ctx context.Context, id ident.GameID) error {
 		if !ok {
 			return fmt.Errorf("%w: game %d", errtext.ErrNotFound, id)
 		}
-		return setActive(ctx, q, id)
+		return setInitial(ctx, q, id)
 	})
 }
 
@@ -147,7 +147,7 @@ func (p *playStore) start(ctx context.Context, q queryer, g story.Game, w world.
 	if err != nil {
 		return 0, err
 	}
-	if err := setActive(ctx, q, gid); err != nil {
+	if err := setInitial(ctx, q, gid); err != nil {
 		return 0, err
 	}
 	return gid, nil
@@ -261,11 +261,11 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 		if newName == old.Name {
 			return fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, newName)
 		}
-		wasActive, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1 AND game_id=?", id)
+		wasInitial, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1 AND game_id=?", id)
 		if err != nil {
 			return err
 		}
-		hasAnyActive, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1")
+		hasAnyInitial, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1")
 		if err != nil {
 			return err
 		}
@@ -275,8 +275,8 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 		if err != nil {
 			return err
 		}
-		if wasActive || !hasAnyActive {
-			if err := setActive(ctx, q, nid); err != nil {
+		if wasInitial || !hasAnyInitial {
+			if err := setInitial(ctx, q, nid); err != nil {
 				return err
 			}
 		}

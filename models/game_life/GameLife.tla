@@ -21,7 +21,7 @@ ASSUME /\ MaxRev >= 1
 
 VARIABLES
     exists,      \* [Games -> BOOLEAN]: whether a Game occupies the slot
-    active,      \* active Game slot, or NoGame
+    active,      \* stored initial Game slot, or NoGame
     busy,        \* [Games -> BOOLEAN]: whether a Job holds the Game
     sendHeld,    \* [Games -> BOOLEAN]: whether Send and Game settings are held
     gen,         \* [Games -> 0..MaxGen]: incarnation counter per slot
@@ -246,7 +246,7 @@ TypeOK ==
     /\ lastTarget \in Games \cup {NoGame}
 
 \* L1: active is either NoGame or an existing Game.
-ActiveGameValid == active # NoGame => exists[active]
+InitialGameValid == active # NoGame => exists[active]
 
 \* L6: only an existing Game can be busy, and only a busy Game can hold Send.
 BusyGameExists == \A g \in Games : busy[g] => exists[g]

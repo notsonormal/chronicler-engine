@@ -31,7 +31,7 @@ func TestResetClearsPreviousGameStoryHistory(t *testing.T) {
 	if rec := a.Post("/reset", nil); rec.Code != 200 {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 	rows := a.Rows()
 	if len(rows) != 1 || !story.IsNarrationKind(rows[0].Kind) || rows[0].Text != "You stand on the roof." {
 		t.Fatalf("rows after reset = %+v", rows)
@@ -52,7 +52,7 @@ func TestActionAfterResetProducesFreshInput(t *testing.T) {
 	if rec := a.Post("/reset", nil); rec.Code != 200 {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 	a.Run("look around")
 
 	rows := a.Rows()
@@ -90,7 +90,7 @@ func TestResetWhileJobRunsLeavesNewGameWithOpeningNarrationOnly(t *testing.T) {
 
 	newID, ok, _ := r.games.Initial(context.Background())
 	if !ok || newID == r.game {
-		t.Fatalf("active after reset = (%d, %v), old = %d", newID, ok, r.game)
+		t.Fatalf("initial after reset = (%d, %v), old = %d", newID, ok, r.game)
 	}
 	msgs, err := r.store.Story(context.Background(), newID)
 	if err != nil {
@@ -102,7 +102,7 @@ func TestResetWhileJobRunsLeavesNewGameWithOpeningNarrationOnly(t *testing.T) {
 }
 
 // [docs/specs/reset.md] SCENARIO: 4
-func TestResetAnswersEmpty200WithoutRefreshAndActivatesNewGame(t *testing.T) {
+func TestResetAnswersEmpty200WithoutRefreshAndMakesNewGameTheInitialGame(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	before := a.Game
@@ -111,9 +111,9 @@ func TestResetAnswersEmpty200WithoutRefreshAndActivatesNewGame(t *testing.T) {
 	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get("HX-Refresh") != "" {
 		t.Fatalf("POST /reset = %d body=%q headers=%v", rec.Code, rec.Body, rec.Header())
 	}
-	after := activeGame(t, a)
+	after := initialGame(t, a)
 	if after == before {
-		t.Fatalf("active Game did not change from %d", before)
+		t.Fatalf("initial Game did not change from %d", before)
 	}
 }
 
@@ -150,9 +150,9 @@ func TestResetKeepsDisplayNameAndGameSettings(t *testing.T) {
 	if rec := a.Post("/reset", nil); rec.Code != 200 {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
 	}
-	newID := activeGame(t, a)
+	newID := initialGame(t, a)
 	if newID == oldID {
-		t.Fatal("active Game did not change")
+		t.Fatal("initial Game did not change")
 	}
 	gotForm, found, err := a.Reader.GameSettingsForm(context.Background(), newID)
 	if err != nil || !found {
@@ -190,7 +190,7 @@ func TestResetKeepsPresetNotInStorage(t *testing.T) {
 	if rec := a.Post("/reset", nil); rec.Code != 200 {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
 	}
-	newID := activeGame(t, a)
+	newID := initialGame(t, a)
 	gotForm, found, err := a.Reader.GameSettingsForm(ctx, newID)
 	if err != nil || !found {
 		t.Fatalf("GameSettingsForm(%d) = (found=%v, err=%v)", newID, found, err)
@@ -239,7 +239,7 @@ func TestResetWhileQuantifierOrOptionsCallHeldLeavesNewGameUntouched(t *testing.
 
 		newID, ok, _ := r.games.Initial(context.Background())
 		if !ok || newID == r.game {
-			t.Fatalf("active after reset = (%d, %v)", newID, ok)
+			t.Fatalf("initial after reset = (%d, %v)", newID, ok)
 		}
 		msgs, err := r.store.Story(context.Background(), newID)
 		if err != nil {
@@ -374,7 +374,7 @@ func TestResetKeepsPlayerChanges(t *testing.T) {
 	if rec := a.Post("/reset", nil); rec.Code != 200 {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 
 	card := a.Get("/fragment/game/characters/ann").Body.String()
 	contains(t, card, "Player Ann scenario kept across reset.", "Changed by you", "World Ann personality.")

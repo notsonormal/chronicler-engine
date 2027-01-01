@@ -111,7 +111,7 @@ func TestAutoplayResetOfGameEndsItsRun(t *testing.T) {
 	if rec := a.Post("/reset", url.Values{}); rec.Code != http.StatusOK {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body.String())
 	}
-	afterGame := activeGame(t, a)
+	afterGame := initialGame(t, a)
 	a.WaitLate(1)
 	autoplayDoneGame(a, afterGame)
 

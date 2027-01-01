@@ -82,11 +82,11 @@ func cloneGameRec(g *gameRec) *gameRec {
 }
 
 type playEngine struct {
-	Now       func() time.Time
-	HasActive bool
-	ActiveID  ident.GameID
-	Games     map[ident.GameID]*gameRec
-	Seqs      idSeqs
+	Now           func() time.Time
+	HasInitial    bool
+	InitialGameID ident.GameID
+	Games         map[ident.GameID]*gameRec
+	Seqs          idSeqs
 }
 
 func newPlayEngine(now func() time.Time) *playEngine {
@@ -150,22 +150,22 @@ func (e *playEngine) CountGamesUsingPreset(id ident.PresetID) int {
 	return count
 }
 
-func (e *playEngine) ActiveGame() (ident.GameID, bool, error) {
-	if !e.HasActive {
+func (e *playEngine) InitialGame() (ident.GameID, bool, error) {
+	if !e.HasInitial {
 		return 0, false, nil
 	}
-	if _, ok := e.Games[e.ActiveID]; !ok {
+	if _, ok := e.Games[e.InitialGameID]; !ok {
 		return 0, false, &ports.ReadError{Record: failure.RecordGame, Err: errtext.ErrNotFound}
 	}
-	return e.ActiveID, true, nil
+	return e.InitialGameID, true, nil
 }
 
-func (e *playEngine) SetActiveGame(id ident.GameID) error {
+func (e *playEngine) SetInitialGame(id ident.GameID) error {
 	if _, ok := e.Games[id]; !ok {
 		return fmt.Errorf("%w: game %d", errtext.ErrNotFound, id)
 	}
-	e.ActiveID = id
-	e.HasActive = true
+	e.InitialGameID = id
+	e.HasInitial = true
 	return nil
 }
 
@@ -219,8 +219,8 @@ func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona, c
 	if err != nil {
 		return 0, 0, err
 	}
-	e.ActiveID = gid
-	e.HasActive = true
+	e.InitialGameID = gid
+	e.HasInitial = true
 	return gid, sz, nil
 }
 
@@ -273,9 +273,9 @@ func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
 	if _, ok := e.Games[id]; !ok {
 		return false, nil
 	}
-	if e.HasActive && e.ActiveID == id {
-		e.HasActive = false
-		e.ActiveID = 0
+	if e.HasInitial && e.InitialGameID == id {
+		e.HasInitial = false
+		e.InitialGameID = 0
 	}
 	delete(e.Games, id)
 	return true, nil

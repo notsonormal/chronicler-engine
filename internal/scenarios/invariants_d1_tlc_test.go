@@ -99,7 +99,7 @@ func TestProductionD1Trace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.SetActiveGame(ctx, g1); err != nil {
+	if err := a.Store.SetInitialGame(ctx, g1); err != nil {
 		t.Fatal(err)
 	}
 	form1, ok1, err := a.Reader.GameSettingsForm(ctx, g1)

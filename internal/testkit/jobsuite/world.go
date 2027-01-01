@@ -50,7 +50,7 @@ func Toggles(first, second bool) Option {
 }
 
 // NewWorld builds the Engine from the ctor with the doubles, writes `Start` and loads the page
-// on the first Game, which is the active Game. Call it inside a synctest bubble.
+// on the first Game, which is the stored initial Game. Call it inside a synctest bubble.
 func NewWorld(t testing.TB, ctor Constructor, opts ...Option) *World {
 	t.Helper()
 	s := NewStore()

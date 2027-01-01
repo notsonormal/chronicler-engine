@@ -442,11 +442,11 @@ func TestResetDeletesChatsOfOldGame(t *testing.T) {
 	postRewriteOK(t, a, oldNarr.ID, "Shorter")
 
 	postExpectEmpty200(t, a, "/reset", nil)
-	active, ok, _ := a.Games.Initial(context.Background())
+	initial, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
-		t.Fatal("no active game after reset")
+		t.Fatal("no initial Game after reset")
 	}
-	a.Game = active
+	a.Game = initial
 
 	newOpen := a.Last()
 	moved := rewritePanelHTML(t, a, oldNarr.ID)

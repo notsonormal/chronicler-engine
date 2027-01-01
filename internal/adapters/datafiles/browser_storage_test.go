@@ -242,8 +242,8 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		StopStoringPrompts: true,
 	}
 	inState := datafiles.BrowserStorageState{
-		HasActive: true,
-		ActiveID:  7,
+		HasInitial:    true,
+		InitialGameID: 7,
 		Seqs: datafiles.BrowserStorageSeqs{
 			Game: 7, Msg: 12, Req: 3, Draft: 4, Mem: 5, Card: 6, HistoryCut: 8, PlayerCard: 9,
 		},
@@ -1065,9 +1065,9 @@ func TestBrowserStorageStateValidationRejectsMalformedInputs(t *testing.T) {
 		state datafiles.BrowserStorageState
 		want  string
 	}{
-		{"active_true_zero_id", datafiles.BrowserStorageState{HasActive: true, ActiveID: 0}, "active game id must be positive"},
-		{"active_true_neg_id", datafiles.BrowserStorageState{HasActive: true, ActiveID: -1}, "active game id must be positive"},
-		{"active_false_nonzero", datafiles.BrowserStorageState{HasActive: false, ActiveID: 2}, "active game id must be zero"},
+		{"active_true_zero_id", datafiles.BrowserStorageState{HasInitial: true, InitialGameID: 0}, "active game id must be positive"},
+		{"active_true_neg_id", datafiles.BrowserStorageState{HasInitial: true, InitialGameID: -1}, "active game id must be positive"},
+		{"active_false_nonzero", datafiles.BrowserStorageState{HasInitial: false, InitialGameID: 2}, "active game id must be zero"},
 		{"neg_seq_game", datafiles.BrowserStorageState{Seqs: datafiles.BrowserStorageSeqs{Game: -1}}, "seqs must be non-negative"},
 		{"neg_seq_msg", datafiles.BrowserStorageState{Seqs: datafiles.BrowserStorageSeqs{Msg: -1}}, "seqs must be non-negative"},
 		{"neg_seq_req", datafiles.BrowserStorageState{Seqs: datafiles.BrowserStorageSeqs{Req: -1}}, "seqs must be non-negative"},

@@ -241,7 +241,7 @@ func TestStampOfAnswerIsStampAfterItsWrite(t *testing.T) {
 			t.Fatalf("%s: code=%d stamp=%q changes=%q want=%q", label, rec.Code, rec.Header().Get("X-Revision"), now, want)
 		}
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 	form := a.GameSettingsFormValues(a.Game)
 	form.Set("display_name", "A New Name")
 	stampIs("settings save", a.Post("/games/"+a.Game.String()+"/settings", form), 200, "")
@@ -449,7 +449,7 @@ func TestStaleStopDoesNotStopActiveGamesJob(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 6
-func TestRequestWithoutHeaderOrWithActiveGameActsOnActiveGame(t *testing.T) {
+func TestRequestWithoutHeaderUsesInitialGameAndHeaderUsesNamedGame(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	first := a.Game
