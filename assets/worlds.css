@@ -327,9 +327,25 @@ a.btn-cyan {
     font-weight: 600;
 }
 
+/* The button stays in view. The error of the whole form stands in the same bar, and a field that
+   is scrolled to stops above it. */
 .world-quick .form-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+    position: sticky;
+    bottom: -48px;
+    padding: 12px 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-primary);
+}
+
+.world-quick .form-actions .inline-error-slot {
+    flex-basis: 100%;
+}
+
+.world-quick :is(input, textarea, .inline-error-slot) {
+    scroll-margin-bottom: 72px;
 }
 
 .world-field {
@@ -353,6 +369,10 @@ a.btn-cyan {
         overflow-y: visible;
         flex: none;
         padding: 12px 16px 32px;
+    }
+
+    .world-quick .form-actions {
+        bottom: 0;
     }
 
     .world-person {

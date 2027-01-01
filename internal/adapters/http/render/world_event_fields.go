@@ -3,6 +3,7 @@ package render
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
@@ -42,14 +43,17 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 	if len(timing) > 0 {
 		timing[0] = "Comes: " + timing[0]
 	}
-	f.blocks = append(f.blocks, block{Sentences: append(timing,
-		"The engine cannot see what the player did. To wait for that, let it end an Objective, and let this come after.")})
+	// One paragraph, and the two buttons before the long count: a new Event then shows all three
+	// conditions without scrolling.
+	f.sentence(strings.Join(timing, " "))
+	f.blocks = append(f.blocks, block{Hint: "The engine cannot see what the player did. To wait for that, let it end " +
+		"an Objective, and let this come after."})
+	f.place(e)
+	f.meeting(e)
 	f.number("after", "After Narrations", "Counted from the start of "+e.CountedFrom+". Leave empty for no count. "+
 		"One Narration is one reply of the narrator, usually one for each thing the player does; "+
 		"a written opening and the scene of an Event do not count.",
 		"Narrations", e.After)
-	f.place(e)
-	f.meeting(e)
 
 	repeats := e.Repeat
 	if e.Kind == world.TriggerNudge {
