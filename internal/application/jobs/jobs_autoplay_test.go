@@ -72,7 +72,7 @@ func TestStopBetweenJobsIsolatesNewerRunAndAction(t *testing.T) {
 
 			hB.Release()
 			w.Settle()
-			if got := w.Store.Peek(w.A()).Kinds(); got != "Narr Imp Narr" {
+			if got := w.StoryKinds(w.A()); got != "Narr Imp Narr" {
 				t.Fatalf("story kinds = %q, want Narr Imp Narr", got)
 			}
 			if st := w.Eng.Status(t.Context(), w.A()); st.Busy || st.State != jobspec.StatusIdle {
@@ -116,7 +116,7 @@ func TestStopBetweenJobsIsolatesNewerRunAndAction(t *testing.T) {
 			}
 			w.Model.Pending(jobspec.RoleNarrator)[0].Default()
 			w.Settle()
-			if got := w.Store.Peek(w.A()).Kinds(); got != "Narr Imp Input Narr" {
+			if got := w.StoryKinds(w.A()); got != "Narr Imp Input Narr" {
 				t.Fatalf("story kinds = %q, want Narr Imp Input Narr", got)
 			}
 			if st := w.Eng.Status(t.Context(), w.A()); st.Busy || st.State != jobspec.StatusIdle {
@@ -160,7 +160,7 @@ func TestAutoplayTraceValid(t *testing.T) {
 
 			h.Release()
 			w.Settle()
-			if got := w.Store.Peek(w.A()).Kinds(); got != "Narr Imp Narr Imp Narr" {
+			if got := w.StoryKinds(w.A()); got != "Narr Imp Narr Imp Narr" {
 				t.Fatalf("story kinds = %q, want Narr Imp Narr Imp Narr", got)
 			}
 			if w.Rec.Count(jobspec.ActRunRelease) != 1 {
@@ -186,7 +186,7 @@ func TestAutoplayTraceValid(t *testing.T) {
 			}
 			held.Default()
 			w.Settle()
-			if got := w.Store.Peek(w.A()).Kinds(); got != "Narr" {
+			if got := w.StoryKinds(w.A()); got != "Narr" {
 				t.Fatalf("story kinds after live Stop = %q, want Narr", got)
 			}
 			if w.Rec.Count(jobspec.ActLateAnswer) != 1 {
@@ -217,7 +217,7 @@ func TestAutoplayTraceValid(t *testing.T) {
 			}
 			h.Release()
 			w.Settle()
-			if got := w.Store.Peek(w.A()).Kinds(); got != "Narr Imp" {
+			if got := w.StoryKinds(w.A()); got != "Narr Imp" {
 				t.Fatalf("story kinds after Stop between Jobs = %q, want Narr Imp", got)
 			}
 			if st := w.Eng.Status(t.Context(), w.A()); st.Busy || st.State != jobspec.StatusIdle {
@@ -238,7 +238,7 @@ func TestAutoplayTraceValid(t *testing.T) {
 				t.Fatalf("Autoplay refused: %+v", r.Refusal)
 			}
 			w.Settle()
-			if got := w.Store.Peek(w.A()).Kinds(); got != "Narr Imp" {
+			if got := w.StoryKinds(w.A()); got != "Narr Imp" {
 				t.Fatalf("story kinds = %q, want Narr Imp", got)
 			}
 			if line, ok := w.Eng.Failure(t.Context(), w.A()); !ok || line.Line != jobspec.LineRateLimited {
@@ -268,7 +268,7 @@ func TestAutoplayTraceValid(t *testing.T) {
 			w.Settle()
 			h.WaitPaused()
 
-			w.Store.Fail(jobsuite.ReadOp(jobspec.RecordStory), jobsuite.Once())
+			w.FailStore(jobsuite.ReadOp(jobspec.RecordStory), jobsuite.Once())
 			h.Release()
 			w.Settle()
 			if w.Rec.Count(jobspec.ActRunAcceptFails) != 1 {

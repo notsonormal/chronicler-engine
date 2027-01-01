@@ -10,9 +10,6 @@ func autoplayScenarios() []scenario {
 	return []scenario{
 		{Name: "run_plays_its_budget_and_holds_the_game", Covers: "R22, R23, R23d, R26, R32a, R33a, G34", Run: func(c *check) {
 			g := c.A()
-			// A Cycle is one Input and the Narration that answers it (the glossary of the spec, R23):
-			// an Impersonate Job writes the Input and a Continue Job the Narration. A Cycle of the
-			// label ends when the story ends on a Narration.
 			for range 4 {
 				c.Model.Next(jobspec.RoleNarrator, Plan{Hold: true})
 			}
@@ -48,7 +45,7 @@ func autoplayScenarios() []scenario {
 		}},
 		{Name: "a_budget_outside_1_to_100_answers_400_before_the_busy_check", Covers: "R23, R25", Run: func(c *check) {
 			g := c.A()
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			for _, n := range []int{0, 101, -3} {
 				c.Refused(fmt.Sprint("Budget ", n), c.Autoplay(cycles(n)), 400, jobspec.ReasonInvalid)
 			}
@@ -140,7 +137,7 @@ func autoplayScenarios() []scenario {
 			held := c.Held(jobspec.RoleNarrator)
 			c.Accepted("Reset", c.Reset())
 			c.Settle()
-			now, _, _ := c.Store.Initial(c.T.Context())
+			now, _, _ := c.JobStore().Initial(c.T.Context())
 			c.Idle(now)
 			held.Default()
 			c.Settle()
@@ -162,8 +159,8 @@ func autoplayScenarios() []scenario {
 			c.Settle()
 			held.Default()
 			c.Settle()
-			if c.Store.Peek(b) != nil {
-				c.T.Errorf("Game B is stored again")
+			if exists, err := c.JobStore().Exists(c.T.Context(), b); err != nil || exists {
+				c.T.Errorf("Game B is stored again (exists=%v, err=%v)", exists, err)
 			}
 			c.Calls(jobspec.RoleNarrator, 1)
 			c.Idle(a)

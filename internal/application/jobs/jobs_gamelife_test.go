@@ -62,12 +62,12 @@ func TestDraftUseEmitsGameLifeJobStartWhenStartingJob(t *testing.T) {
 		eng.SetGameLifeObserver(life)
 
 		g := w.A()
-		st, err := w.Store.Story(t.Context(), g)
+		st, err := w.JobStore().Story(t.Context(), g)
 		if err != nil || len(st) == 0 {
 			t.Fatalf("story = %+v, err = %v", st, err)
 		}
 		var draftID jobspec.DraftID
-		if err := w.Store.Update(t.Context(), g, func(tx jobspec.Tx) error {
+		if err := w.JobStore().Update(t.Context(), g, func(tx jobspec.Tx) error {
 			if err := tx.AddChatRequest(t.Context(), g, st[len(st)-1].ID, "shorter"); err != nil {
 				return err
 			}
@@ -94,16 +94,17 @@ func TestDraftUseEmitsGameLifeJobStartWhenStartingJob(t *testing.T) {
 func TestHoldGameCreateSerializesAndResetReportsReplacement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := jobsuite.NewStore()
-	first := store.AddGame("First", false)
-	eng := jobs.New(jobspec.Deps{
-		Store:       store,
-		Model:       jobsuite.NewModel(),
-		Clock:       jobsuite.NewClock(),
-		StoryMemory: jobsuite.NewMemory(store),
+	var eng *jobs.Engine
+	w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+		eng = jobs.New(d)
+		return eng
 	})
-	defer eng.Close()
+	defer func() {
+		w.Eng.Close()
+		_ = w.Mem.Close()
+	}()
 
+	first := w.A()
 	life := &lifeStepRecorder{}
 	eng.SetGameLifeObserver(life)
 
@@ -114,8 +115,11 @@ func TestHoldGameCreateSerializesAndResetReportsReplacement(t *testing.T) {
 		id, err := eng.HoldGameCreate(func() (jobspec.GameID, error) {
 			close(entered)
 			<-release
-			created := store.AddGame("Second", false)
-			return created, store.SetInitial(ctx, created)
+			created, err := w.CreateGame(ctx, "Third", false)
+			if err != nil {
+				return 0, err
+			}
+			return created, w.JobStore().SetInitial(ctx, created)
 		})
 		if err != nil {
 			t.Errorf("HoldGameCreate: %v", err)

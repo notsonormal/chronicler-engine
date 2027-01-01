@@ -79,18 +79,17 @@ func failureScenarios() []scenario {
 				c.Accepted(string(k), c.Typed("go"))
 				note(string(k))
 			}
-			// A Room that does not exist stays missing for every read of the start state, so the
-			// fault holds until it is cleared. A design may read it at the accept (500, R37) or in the Job.
-			room := c.Store.Fail(ReadOp(jobspec.RecordStartState), With(jobspec.ErrNoRoom))
+			// Kept armed until Clear because a design may read the start state at accept (500, R37) or in the Job.
+			room := c.FailStore(ReadOp(jobspec.RecordStartState), With(jobspec.ErrNoRoom))
 			if r := c.Typed("go"); r.Refusal != nil && r.Refusal.Status != 500 {
 				c.Accepted("room", r)
 			}
 			note("a Room that does not exist")
 			room.Clear()
-			c.Store.Fail(OpSaveText, Once())
+			c.FailStore(OpSaveText, Once())
 			c.Accepted("save", c.Typed("go"))
 			note("a text that cannot be saved")
-			c.Store.Fail(OpSaveQuantifierResult, Once())
+			c.FailStore(OpSaveQuantifierResult, Once())
 			c.Accepted("contradiction", c.Typed("go"))
 			note("a contradiction")
 			for _, line := range []string{jobspec.LineInternal, jobspec.LineEventFailed} {
@@ -101,17 +100,15 @@ func failureScenarios() []scenario {
 		}},
 		scenario{Name: "room_that_does_not_exist_and_save_failure_store_nothing", Covers: "R8, R37", Run: func(c *check) {
 			g := c.A()
-			// A Room that does not exist stays missing for every read of the start state, so the
-			// fault holds until it is cleared. The start state is read at the accept (500, R37 last
-			// paragraph) or in the Job (R8).
-			room := c.Store.Fail(ReadOp(jobspec.RecordStartState), With(jobspec.ErrNoRoom))
+			// Kept armed until Clear because a design may read the start state at accept (500, R37) or in the Job (R8).
+			room := c.FailStore(ReadOp(jobspec.RecordStartState), With(jobspec.ErrNoRoom))
 			if !c.AcceptTimeRead("go", jobspec.FailRoom) {
 				c.Settle()
 				c.FailureKind(g, jobspec.FailRoom)
 				c.Kinds(g, "Narr")
 			}
 			room.Clear()
-			c.Store.Fail(OpSaveText, Once())
+			c.FailStore(OpSaveText, Once())
 			c.SendTyped("go")
 			c.FailureKind(g, jobspec.FailSave)
 			c.Kinds(g, "Narr")
@@ -127,7 +124,7 @@ func failureScenarios() []scenario {
 	} {
 		out = append(out, scenario{Name: "unreadable_" + strings.ReplaceAll(string(row.record), " ", "_") + "_shows_the_missing_data_line", Covers: "R8, R9, R37", Run: func(c *check) {
 			g := c.A()
-			f := c.Store.Fail(ReadOp(row.record), Once())
+			f := c.FailStore(ReadOp(row.record), Once())
 			// R37 (last paragraph) lets a request fail at its accept, with a 500 and no Job, when
 			// its start state cannot be read. Any other record is read in the Job (R9 table).
 			if row.record == jobspec.RecordStartState {
@@ -150,7 +147,7 @@ func failureScenarios() []scenario {
 	}
 	out = append(out, scenario{Name: "unreadable_story_at_the_accept_answers_500_and_starts_no_job", Covers: "R9, R37, G40", Run: func(c *check) {
 		g := c.A()
-		f := c.Store.Fail(ReadOp(jobspec.RecordStory), Once())
+		f := c.FailStore(ReadOp(jobspec.RecordStory), Once())
 		r := c.Typed("go")
 		if f.Hits() == 0 {
 			c.T.Skip("the design does not read the story at an Action accept")
@@ -172,7 +169,7 @@ func failureMore() []scenario {
 	return []scenario{
 		{Name: "failure_after_the_text_save_keeps_the_text_and_send_until_options_ran", Covers: "R9, R12, R24, R36, G27", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
-			c.Store.Fail(OpSaveQuantifierResult, Once())
+			c.FailStore(OpSaveQuantifierResult, Once())
 			c.HoldNext(jobspec.RoleOptions)
 			c.Accepted("Action", c.Typed("go"))
 			c.Settle()
@@ -194,8 +191,8 @@ func failureMore() []scenario {
 			c.SendTyped("go")
 			c.Idle(g)
 			c.Kinds(g, "Narr Input Narr")
-			if c.Store.Peek(g).Room(2) != "" {
-				c.T.Errorf("a failed Quantifier moved the player")
+			if c.Room(g, 2) != "yard" {
+				c.T.Errorf("a failed Quantifier moved the player to %q, want yard", c.Room(g, 2))
 			}
 			c.Degraded(jobspec.RoleQuantifier, true)
 			c.SendTyped("again")
@@ -204,20 +201,20 @@ func failureMore() []scenario {
 		{Name: "failed_quantifier_with_a_fallback_reading_still_runs_the_game_rules", Covers: "R4, R10", Run: func(c *check) {
 			g := c.A()
 			fail := &jobspec.CallError{Failure: jobspec.CallUnreadable, Detail: "unreadable"}
-			c.Model.Next(jobspec.RoleQuantifier, Plan{Answer: &Answer{Err: fail, QuantifierResult: jobspec.QuantifierResult{Present: []string{"Mira"}}}})
-			c.Model.Next(jobspec.RoleQuantifier, Plan{Answer: &Answer{Err: fail, QuantifierResult: jobspec.QuantifierResult{Present: []string{"Mira"}}}})
-			c.FireNext()
+			fallback := Answer{Err: fail, QuantifierResult: jobspec.QuantifierResult{Room: "vault", Present: []string{"bram"}}}
+			c.Model.Next(jobspec.RoleQuantifier, Plan{Answer: &fallback})
+			c.Model.Next(jobspec.RoleQuantifier, Plan{Answer: &fallback})
 			c.SendTyped("go")
 			c.Idle(g)
 			c.Kinds(g, "Narr Input Narr Event")
-			if got := c.Store.Peek(g).Present(2); len(got) != 1 || got[0] != "Mira" {
-				c.T.Errorf("the fallback reading did not save the Characters present: got %v, want [Mira]", got)
+			if got := c.Present(g, 2); len(got) != 1 || got[0] != "bram" {
+				c.T.Errorf("the fallback reading did not save the Characters present: got %v, want [bram]", got)
 			}
 			c.Degraded(jobspec.RoleQuantifier, true)
 		}},
 		{Name: "failed_event_narration_keeps_the_narration", Covers: "R11, R17, R37", Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
+			c.FireTrigger()
 			c.Model.Next(jobspec.RoleNarrator, Plan{})
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
 			c.SendTyped("go")
@@ -258,7 +255,7 @@ func failureMore() []scenario {
 		}},
 		{Name: "failure_line_that_cannot_be_saved_is_a_silent_end", Covers: "R38", Run: func(c *check) {
 			g := c.A()
-			c.Store.Fail(OpSetFailure)
+			c.FailStore(OpSetFailure)
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
 			c.SendTyped("go")
 			c.Idle(g)
@@ -275,7 +272,7 @@ func failureMore() []scenario {
 		}},
 		{Name: "accept_that_cannot_read_a_record_answers_500", Covers: "R20, R34, R37", Untraced: false, Run: func(c *check) {
 			g := c.A()
-			f := c.Store.Fail(ReadOp(jobspec.RecordGame), Once())
+			f := c.FailStore(ReadOp(jobspec.RecordGame), Once())
 			r := c.Typed("go")
 			if f.Hits() == 0 {
 				c.T.Skip("the design never reads the Game record at an accept")
@@ -287,7 +284,7 @@ func failureMore() []scenario {
 			c.Failed(g, missing(jobspec.RecordGame))
 		}},
 		{Name: "status_of_an_unreadable_game_is_not_idle", Covers: "R32", Untraced: true, Run: func(c *check) {
-			f := c.Store.Fail(ReadOp(jobspec.RecordGame), Once())
+			f := c.FailStore(ReadOp(jobspec.RecordGame), Once())
 			s := c.Eng.Status(c.T.Context(), c.A())
 			if f.Hits() == 0 {
 				c.T.Skip("the design does not read the Game record for the status")

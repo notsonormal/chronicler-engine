@@ -4,18 +4,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// stopRow is a row of the table of R27: where the Job is held, and what the Records are after a
-// Stop.
 type stopRow struct {
 	name   string
 	covers string
 	opts   []Option
-	// hold names the Role whose call is held and which call of that Role (1 is the first).
-	hold  jobspec.Role
-	nth   int
-	setup func(c *check)
-	start func(c *check)
-	after func(c *check)
+	hold   jobspec.Role
+	nth    int
+	fire   bool
+	setup  func(c *check)
+	start  func(c *check)
+	after  func(c *check)
 }
 
 func (r stopRow) scenarios() []scenario {
@@ -29,7 +27,14 @@ func (r stopRow) scenarios() []scenario {
 			if r.setup != nil {
 				r.setup(c)
 			}
-			for i := 1; i < r.nth; i++ {
+			if r.fire {
+				c.FireTrigger()
+			}
+			startNth := 1
+			if r.fire && r.hold == jobspec.RoleQuantifier {
+				startNth = 2
+			}
+			for i := startNth; i < r.nth; i++ {
 				c.Model.Next(r.hold, Plan{})
 			}
 			c.Model.Next(r.hold, Plan{Hold: true, IgnoreCancel: late})
@@ -39,9 +44,9 @@ func (r stopRow) scenarios() []scenario {
 			c.Accepted("Stop", c.Stop())
 			c.Settle()
 			c.Idle(c.A())
-			stopped := c.Store.Digest()
+			stopped := c.StateDigest()
 			rev := c.Revision()
-			calls := len(c.Store.Calls())
+			calls := c.RecordedCallCount()
 			if late {
 				held.Default()
 				c.Settle()
@@ -52,7 +57,7 @@ func (r stopRow) scenarios() []scenario {
 			}
 			c.Same("the late answer", stopped)
 			c.RevisionIs("the late answer", rev)
-			if got := len(c.Store.Calls()); got != calls {
+			if got := c.RecordedCallCount(); got != calls {
 				c.T.Errorf("the late answer recorded %d calls: it can move the health of a Role", got-calls)
 			}
 			c.Idle(c.A())
@@ -73,33 +78,33 @@ func stopScenarios() []scenario {
 		{name: "quantifier_of_a_narration", covers: "R4", hold: jobspec.RoleQuantifier, nth: 1, start: typedAfter,
 			after: func(c *check) {
 				c.Kinds(c.A(), "Narr Input Narr")
-				if c.Store.Peek(c.A()).Analysed(2) {
+				if c.Analysed(c.A(), 2) {
 					c.T.Errorf("the Narration holds the reading of a stopped Quantifier")
 				}
 			}},
 		{name: "objective_check_of_a_narration", covers: "R4", hold: jobspec.RoleObjectiveCheck, nth: 1, start: typedAfter,
 			after: func(c *check) {
 				c.Kinds(c.A(), "Narr Input Narr")
-				if c.Store.Peek(c.A()).Analysed(2) {
+				if c.Analysed(c.A(), 2) {
 					c.T.Errorf("the Narration holds the reading of a stopped Job")
 				}
 			}},
 		{name: "objective_check_of_the_event_narration", covers: "R4", hold: jobspec.RoleObjectiveCheck, nth: 2,
-			setup: func(c *check) { c.FireNext() }, start: typedAfter,
+			fire: true, start: typedAfter,
 			after: func(c *check) { c.Kinds(c.A(), "Narr Input Narr Event") }},
 		{name: "quantifier_of_an_impersonate", covers: "R13", hold: jobspec.RoleQuantifier, nth: 1,
 			start: func(c *check) { c.Impersonate() },
 			after: func(c *check) { c.Kinds(c.A(), "Narr Imp") }},
 		{name: "event_narrator_call", covers: "R4, R11", hold: jobspec.RoleNarrator, nth: 2,
-			setup: func(c *check) { c.FireNext() }, start: typedAfter,
+			fire: true, start: typedAfter,
 			after: func(c *check) { c.Kinds(c.A(), "Narr Input Narr") }},
 		{name: "quantifier_of_the_event_narration", covers: "R4", hold: jobspec.RoleQuantifier, nth: 2,
-			setup: func(c *check) { c.FireNext() }, start: typedAfter,
+			fire: true, start: typedAfter,
 			after: func(c *check) { c.Kinds(c.A(), "Narr Input Narr Event") }},
 		{name: "options_call", covers: "R19", opts: []Option{Toggles(true, false)}, hold: jobspec.RoleOptions, nth: 1, start: typedAfter,
 			after: func(c *check) {
 				c.Kinds(c.A(), "Narr Input Narr")
-				if got := c.Store.Peek(c.A()).Room(2); got != "hall" {
+				if got := c.Room(c.A(), 2); got != "hall" {
 					c.T.Errorf("room after a Stop in the Options call: %q, want hall", got)
 				}
 				c.Offered(c.A())
@@ -180,7 +185,7 @@ func stopOther() []scenario {
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("Action", c.Typed("one"))
 			c.Settle()
-			f := c.Store.Fail(ReadOp(jobspec.RecordDock), Once())
+			f := c.FailStore(ReadOp(jobspec.RecordDock), Once())
 			r := c.Stop()
 			if f.Hits() == 0 {
 				c.T.Skip("the design does not read the dock at a Stop: R27a cannot be tested")

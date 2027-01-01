@@ -23,7 +23,7 @@ func sendScenarios() []scenario {
 			if got := c.Text(g, 1); got != "open the door" {
 				c.T.Errorf("the Input is %q", got)
 			}
-			if got := c.Store.Peek(g).Room(2); got != "hall" {
+			if got := c.Room(g, 2); got != "hall" {
 				c.T.Errorf("the room that the Quantifier gave is %q, want hall", got)
 			}
 			if _, ok := c.Eng.Pending(c.T.Context(), g); ok {
@@ -40,7 +40,7 @@ func sendScenarios() []scenario {
 			c.Settle()
 			c.Kinds(g, "Narr Narr Narr")
 			c.Idle(g)
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			n := c.Rec.Count(jobspec.ActSendAccept)
 			c.Refused("blank /guide", c.Guide("  "), 400, jobspec.ReasonInvalid)
 			c.Settle()
@@ -76,7 +76,7 @@ func sendScenarios() []scenario {
 				c.T.Errorf("pending row after the text save")
 			}
 			c.Kinds(g, "Narr Input Narr")
-			if c.Store.Peek(g).Analysed(2) {
+			if c.Analysed(g, 2) {
 				c.T.Errorf("the Narration holds a reading before the Quantifier answered")
 			}
 			c.Held(jobspec.RoleQuantifier).Default()
@@ -92,7 +92,7 @@ func sendScenarios() []scenario {
 		}},
 		{Name: "event_narration_follows_a_fired_trigger", Covers: "R4, R11", Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
+			c.FireTrigger()
 			c.SendTyped("pull the lever")
 			c.Kinds(g, "Narr Input Narr Event")
 			c.Calls(jobspec.RoleNarrator, 2)
@@ -151,7 +151,7 @@ func busyScenarios() []scenario {
 			c.HoldNext(jobspec.RoleOptions)
 			c.SendTyped("one")
 			c.Status(g, jobspec.StatusThinking, jobspec.LabelOptions)
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			c.Busy("Retry", c.Retry(), jobspec.WordsRetry)
 			c.Busy("Edit", c.Edit(c.Last(), "x"), jobspec.WordsEdit)
 			c.Busy("Delete", c.Delete(), "")
@@ -181,7 +181,7 @@ func busyScenarios() []scenario {
 			g := c.A()
 			c.SendTyped("one")
 			old := c.Msg(g, 1).ID
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			ctx := c.T.Context()
 			ref := c.Ref()
 			lead := jobspec.LastChangedLead
@@ -195,7 +195,7 @@ func busyScenarios() []scenario {
 				{"DraftShow", jobspec.WordsDraftShow, c.Eng.DraftShow(ctx, ref, old, 1)},
 				{"DraftUse", jobspec.WordsDraftUse, c.Eng.DraftUse(ctx, ref, old, 1)},
 				{"RemoveChatRequest", jobspec.WordsChatRemove, c.Eng.RemoveChatRequest(ctx, ref, old, 1)},
-				{"ChangeRoom", jobspec.WordsChangeRoom, c.Eng.ChangeRoom(ctx, ref, old, rules.RoomChoice{ExistingRoomID: "cellar"})},
+				{"ChangeRoom", jobspec.WordsChangeRoom, c.Eng.ChangeRoom(ctx, ref, old, rules.RoomChoice{ExistingRoomID: "hall"})},
 			} {
 				c.Refused(rc.name, rc.r, 409, jobspec.ReasonLastChanged, lead+rc.words+".", jobspec.LastChangedWhy)
 			}
@@ -217,13 +217,13 @@ func busyScenarios() []scenario {
 			c.Accepted("Action", c.Typed("one"))
 			c.Settle()
 			c.Accepted("delete B from A", c.RemoveGame(b))
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			rev := c.Revision()
 			gone := jobspec.GameRef{Kind: jobspec.NamesGame, Game: b}
 			r := c.Eng.Send(c.T.Context(), gone, jobspec.Action{Kind: jobspec.Typed, Text: "two"})
 			c.Refused("Action of a gone Game", r, 409, jobspec.ReasonStaleGame, jobspec.StaleLead+jobspec.WordsAction+".", jobspec.StaleWhy)
 			c.Refused("Retry of a gone Game", c.Eng.Retry(c.T.Context(), gone, 1), 409, jobspec.ReasonStaleGame, jobspec.StaleLead+jobspec.WordsRetry+".", jobspec.StaleWhy)
-			c.Refused("Room change of a gone Game", c.Eng.ChangeRoom(c.T.Context(), gone, 1, rules.RoomChoice{ExistingRoomID: "cellar"}), 409, jobspec.ReasonStaleGame, jobspec.StaleLead+jobspec.WordsChangeRoom+".", jobspec.StaleWhy)
+			c.Refused("Room change of a gone Game", c.Eng.ChangeRoom(c.T.Context(), gone, 1, rules.RoomChoice{ExistingRoomID: "hall"}), 409, jobspec.ReasonStaleGame, jobspec.StaleLead+jobspec.WordsChangeRoom+".", jobspec.StaleWhy)
 			c.Refused("Stop of a gone Game", c.Eng.Stop(c.T.Context(), gone), 409, jobspec.ReasonStaleGame, "~"+jobspec.StaleLead, jobspec.StaleWhy)
 			c.Same("gone Game requests", before)
 			c.RevisionIs("gone Game requests", rev)
@@ -240,7 +240,7 @@ func busyScenarios() []scenario {
 			c.Refused("Action with no Game name", c.Typed("one"), 409, jobspec.ReasonStaleGame, jobspec.StaleLead+jobspec.WordsAction+".", jobspec.StaleWhy)
 			c.Load()
 			c.SendTyped("two")
-			initial, _, _ := c.Store.Initial(c.T.Context())
+			initial, _, _ := c.JobStore().Initial(c.T.Context())
 			c.Kinds(initial, "Narr Input Narr")
 		}},
 		{Name: "a_request_with_no_game_name_acts_on_the_initial_game", Covers: "R31a", Untraced: true, Run: func(c *check) {
@@ -250,10 +250,10 @@ func busyScenarios() []scenario {
 			c.Kinds(c.A(), "Narr Input Narr")
 		}},
 		{Name: "no_initial_game", Covers: "R31b, R32", Untraced: true, Run: func(c *check) {
-			if err := c.Store.Delete(c.T.Context(), c.A()); err != nil {
+			if err := c.JobStore().Delete(c.T.Context(), c.A()); err != nil {
 				c.T.Fatal(err)
 			}
-			if err := c.Store.Delete(c.T.Context(), c.B()); err != nil {
+			if err := c.JobStore().Delete(c.T.Context(), c.B()); err != nil {
 				c.T.Fatal(err)
 			}
 			ctx := c.T.Context()

@@ -9,7 +9,7 @@ func draftScenarios() []scenario {
 		{Name: "rewrite_writes_a_draft_into_the_chat_and_the_story_stays", Covers: "R1, R20, R7", Run: func(c *check) {
 			g := c.A()
 			c.SendTyped("go")
-			before := c.Store.Peek(g).Kinds()
+			before := c.StoryKinds(g)
 			c.Model.Next(RoleDraft, Plan{Hold: true})
 			c.Accepted("Rewrite", c.Rewrite("shorter"))
 			c.Settle()
@@ -39,7 +39,7 @@ func draftScenarios() []scenario {
 		}},
 		{Name: "what_is_refused_for_a_rewrite", Covers: "R20b", Run: func(c *check) {
 			g := c.A()
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			c.Refused("empty request", c.Rewrite(""), 400, jobspec.ReasonInvalid, jobspec.DraftRequestEmpty)
 			c.Refused("Another Draft with no request", c.AnotherDraft(), 400, jobspec.ReasonInvalid, jobspec.DraftNoRequest)
 			c.Refused("show of an unknown Draft", c.DraftShow(99999), 400, jobspec.ReasonInvalid, jobspec.DraftNotShown)
@@ -75,7 +75,7 @@ func draftScenarios() []scenario {
 		}},
 		{Name: "a_rewrite_that_cannot_read_the_start_state_answers_500", Covers: "R20, R37", Run: func(c *check) {
 			g := c.A()
-			f := c.Store.Fail(ReadOp(jobspec.RecordStartState), Once())
+			f := c.FailStore(ReadOp(jobspec.RecordStartState), Once())
 			r := c.Rewrite("shorter")
 			if f.Hits() == 0 {
 				c.T.Skip("the design does not read the start state at a Rewrite")
@@ -121,7 +121,7 @@ func draftScenarios() []scenario {
 			if m := c.LastMessage(g); m.Swipes != 2 || m.Active != 2 {
 				c.T.Errorf("opening Narration: swipes %d active %d", m.Swipes, m.Active)
 			}
-			if !c.Store.Peek(g).Analysed(0) {
+			if !c.Analysed(g, 0) {
 				c.T.Errorf("the Quantifier did not read the used Draft of the opening Narration")
 			}
 			c.Idle(g)
@@ -132,7 +132,7 @@ func draftScenarios() []scenario {
 			c.Accepted("delete", c.Delete())
 			c.Kinds(g, "Narr Input")
 			c.RewriteOK("shorter")
-			f := c.Store.Fail(ReadOp(jobspec.RecordGame), Once())
+			f := c.FailStore(ReadOp(jobspec.RecordGame), Once())
 			if !c.Options500(g, jobspec.RecordGame, f.Hits) {
 				c.T.Skip("the design does not read the game record at an /options accept: no failure line to keep")
 			}
@@ -152,7 +152,7 @@ func draftScenarios() []scenario {
 			g := c.A()
 			c.SendTyped("go")
 			c.RewriteOK("shorter")
-			c.Store.Fail(OpDraftUse, Once())
+			c.FailStore(OpDraftUse, Once())
 			r := c.DraftUse(c.Draft(g))
 			c.Settle()
 			if r.Refusal == nil {
@@ -203,7 +203,7 @@ func draftScenarios() []scenario {
 			}
 			c.Accepted("RemoveChatRequest", c.RemoveRequest(chat[0].ID))
 			c.Settle()
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			rev := c.Revision()
 			held.Default()
 			c.Settle()
@@ -242,9 +242,9 @@ func draftScenarios() []scenario {
 			c.RewriteOK("again")
 			c.Accepted("Reset", c.Reset())
 			c.Load()
-			active, _, _ := c.Store.Initial(c.T.Context())
-			if c.ChatRequests(active) != 0 || c.Store.Peek(active).Kinds() != "Narr" {
-				c.T.Errorf("a reset leaves a chat or a story: %q", c.Store.Peek(active).Kinds())
+			active, _, _ := c.JobStore().Initial(c.T.Context())
+			if c.ChatRequests(active) != 0 || c.StoryKinds(active) != "Narr" {
+				c.T.Errorf("a reset leaves a chat or a story: %q", c.StoryKinds(active))
 			}
 		}},
 		{Name: "remove_takes_requests_off_the_active_swipe_only", Covers: "R21b", Run: func(c *check) {
@@ -293,7 +293,7 @@ func draftScenarios() []scenario {
 
 func writeAheadDraftScenarios() []scenario {
 	return []scenario{
-		{Name: "use_of_a_draft_on_a_typed_input_holds_send_through_a_write_ahead", Covers: "R7, R21, R24, G35", Run: func(c *check) {
+		{Name: "use_of_a_draft_on_a_typed_input_holds_send_through_a_write_ahead", Covers: "R7, R21, R24, G35", Opts: []Option{WithSmallHistory()}, Run: func(c *check) {
 			g := c.A()
 			if !c.UseOnTypedInputWithWriteAhead(g) {
 				c.T.Skip("the design never writes ahead for the use of a Draft on a typed Input")

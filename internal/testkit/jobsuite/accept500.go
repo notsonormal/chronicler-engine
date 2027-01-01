@@ -19,10 +19,9 @@ func (c *check) settle500(g jobspec.GameID, r jobspec.Reply, what string, record
 	}
 }
 
-// It answers false when the design never reads the record at an /options accept.
 func (c *check) Options500(g jobspec.GameID, record jobspec.Record, hits func() int) bool {
 	c.T.Helper()
-	before := c.Store.Peek(g).Kinds()
+	before := c.StoryKinds(g)
 	r := c.Options()
 	if hits() == 0 {
 		return false
