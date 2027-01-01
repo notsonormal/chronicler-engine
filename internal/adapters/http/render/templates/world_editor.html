@@ -290,7 +290,6 @@
 {{with .Chips}}{{$url := .SaveURL}}<div class="frame-list-field" role="group" aria-labelledby="{{.Input}}-label">
 <p class="frame-label" id="{{.Input}}-label">{{.Label}}</p>
 {{template "world-hint" .Hint}}
-{{range .Lines}}<div class="frame-line"><form {{template "world-saves" .}} hx-trigger="change, submit" data-keeps-typing><input type="hidden" name="item_old" value="{{.Text}}" data-follows="item_text" /><input type="text" name="item_text" value="{{.Text}}" aria-label="{{.Label}}" autocomplete="off" />{{template "world-slot" .}}</form><button type="button" class="btn-danger" id="{{.ID}}-remove" aria-label="Remove {{.Text}}" hx-post="{{.SaveURL}}" hx-vals="{{.Remove}}" hx-swap="none" data-saved-flag="world-saved">Remove</button></div>{{end}}
 {{$id := .ID}}{{if .Items}}<ul class="frame-chips">{{range $i, $c := .Items}}<li class="frame-chip">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}<button type="button" class="frame-chip-remove" id="{{$id}}-remove-{{$i}}" aria-label="Remove {{.Name}}" title="Remove" hx-post="{{$url}}" hx-vals="{{.Remove}}" hx-swap="none" data-saved-flag="world-saved"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li>{{end}}</ul>{{end}}
 {{if .Text}}<form class="frame-add" {{template "world-saves" .}} hx-trigger="change, submit" data-keeps-typing data-adds>
 <input type="text" id="{{.Input}}" name="{{.AddName}}" placeholder="{{.Prompt}}" aria-label="{{.Prompt}}" autocomplete="off" />

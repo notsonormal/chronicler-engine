@@ -3,9 +3,7 @@ package world
 import (
 	"maps"
 	"slices"
-	"strings"
 
-	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
@@ -21,17 +19,8 @@ type CardEdit struct {
 	ProfileImage    *string
 	HeadshotImage   *string
 
-	AddItem string
-	// SetItem writes one item of the Inventory anew, and RemoveItem takes one out. Both name it by
-	// its place, which an edit of the text does not move.
-	SetItem    *ItemEdit
-	RemoveItem string
-}
-
-// ItemEdit gives the item that reads Old the text Text.
-type ItemEdit struct {
-	Old  string
-	Text string
+	// Inventory is the whole list as a text, with one item on each line.
+	Inventory *string
 }
 
 // apply changes sheet, which is the card key among samePlace.
@@ -50,36 +39,23 @@ func (e CardEdit) apply(sheet *CardSheet, key string, samePlace []NamedCard, kin
 	setText(&sheet.ExampleDialogue, e.ExampleDialogue)
 	setText(&sheet.ProfileImage, e.ProfileImage)
 	setText(&sheet.HeadshotImage, e.HeadshotImage)
-	if err := e.editItems(sheet); err != nil {
-		return err
-	}
-	if item := strings.TrimSpace(e.AddItem); item != "" && !slices.Contains(sheet.Inventory, item) {
-		sheet.Inventory = with(sheet.Inventory, item)
+	if e.Inventory != nil {
+		if items := itemsOf(*e.Inventory); !slices.Equal(items, sheet.Inventory) {
+			sheet.Inventory = items
+		}
 	}
 	return nil
 }
 
-// An item is named by its text, not by its place, which another change can move. A stored card can
-// hold one item twice, and a change of it leaves one.
-func (e CardEdit) editItems(sheet *CardSheet) error {
-	if set := e.SetItem; set != nil {
-		text := strings.TrimSpace(set.Text)
-		at := slices.Index(sheet.Inventory, set.Old)
-		switch {
-		case at < 0:
-			return errtext.Wrap(errtext.ErrNotFound, "That item is no longer in the Inventory")
-		case text == "":
-			return errtext.New("An item needs a text. Use Remove to take it out.")
-		case text != set.Old && slices.Contains(sheet.Inventory, text):
-			return errtext.Errorf("“%s” is already in the Inventory.", text)
+// A card holds each item once.
+func itemsOf(text string) []string {
+	items := []string{}
+	for _, item := range CleanInventory(text) {
+		if !slices.Contains(items, item) {
+			items = append(items, item)
 		}
-		items := without(sheet.Inventory, set.Old)
-		sheet.Inventory = slices.Insert(items, at, text)
 	}
-	if slices.Contains(sheet.Inventory, e.RemoveItem) {
-		sheet.Inventory = without(sheet.Inventory, e.RemoveItem)
-	}
-	return nil
+	return items
 }
 
 func namedCards[K ~string](sheets map[K]CardSheet) []NamedCard {

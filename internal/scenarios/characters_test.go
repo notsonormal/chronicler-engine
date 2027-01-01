@@ -212,11 +212,8 @@ func TestAddingACharacterTrimsHerNameAndSavesEachFieldAndDropsBlankInventory(t *
 		"scenario", "Arrives at dusk.",
 		"example_dialogue", "\"Mind the threshold.\"",
 		"secrets", "Carries the brass key.",
-		"add_item", "  silver ring  ",
-		"add_item", "   ",
-		"add_item", "lantern",
+		"inventory", "  silver ring  \r\n   \r\nbrass lantern\r\nsilver ring",
 	)
-	postExpectEmpty200(t, a, page, formOf("item_old", "lantern", "item_text", " brass lantern "))
 	postExpectEmpty200(t, a, page, formOf("partner", "character:gabriella", "relationship", "Old rival."))
 	uploadPortraits(t, a, page, map[string]string{
 		"headshot_image": "data/images/gabriella_headshot.png",

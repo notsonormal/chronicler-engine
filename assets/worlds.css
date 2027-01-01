@@ -1467,21 +1467,6 @@ a.btn-cyan {
     font-size: 18px;
 }
 
-.frame-line {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-}
-
-.frame-line form {
-    flex: 1;
-    min-width: 0;
-}
-
-.frame-line input[type="text"] {
-    width: 100%;
-}
-
 .frame-rel button,
 .frame-rel-new button {
     align-self: flex-start;

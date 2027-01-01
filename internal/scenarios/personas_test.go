@@ -81,9 +81,7 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 		"scenario", "Returns after seven years.",
 		"example_dialogue", "\"Leave the lamp.\"",
 		"secrets", "Forged the will.",
-		"add_item", "  silver locket  ",
-		"add_item", "  ",
-		"add_item", "brass key",
+		"inventory", "  silver locket  \n  \nbrass key",
 	)
 	uploadPortraits(t, a, page, map[string]string{
 		"headshot_image": "data/images/clara_head.png",
@@ -292,7 +290,7 @@ func TestEditingPersonaSavesUpdatesKeepsKeyRefusesDuplicateAndReachesGameCalls(t
 		t.Fatalf("POST edit world persona = %d %q, want empty 200", worldEdit.Code, worldEdit.Body)
 	}
 	expectBumped(t, a, before, worldEdit)
-	saveFields(t, a, guidePage, "description", "Knows every gate.", "add_item", "lantern")
+	saveFields(t, a, guidePage, "description", "Knows every gate.", "inventory", "lantern")
 	uploadPortraits(t, a, guidePage, map[string]string{"headshot_image": "data/images/guide_head.png"})
 	guide := requirePersona(t, a, "local_guide")
 	if guide.Key != "local_guide" || guide.WorldKey != "test" || guide.Name != "Senior Guide" ||

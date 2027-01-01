@@ -364,17 +364,11 @@ async function sendSaves() {
     source.addEventListener("htmx:beforeSend", takeRequest);
     source.addEventListener("htmx:timeout", takeTimeout);
     save.unsaved.state = "sent";
-    // A hidden field names what the server has by now, which an earlier save can have changed.
-    const named = Array.from(save.element.querySelectorAll("[data-follows]"));
-    named.forEach((field) => (save.values[field.name] = field.value));
     // A request that does not arrive rejects, and its status says so.
     await htmx.ajax("POST", save.path, { source: source, values: save.values, swap: "none" }).catch(() => {});
     source.removeEventListener("htmx:beforeSend", takeRequest);
     source.removeEventListener("htmx:timeout", takeTimeout);
     saveQueue.shift();
-    if (xhr && outcomeOfStatus(xhr.status) === "done") {
-      named.forEach((field) => (field.value = save.values[field.dataset.follows].trim()));
-    }
     finishSave(save, xhr, late);
   }
 }

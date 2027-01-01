@@ -485,7 +485,7 @@ func TestACharacterEditChangesHerFieldsAndHerLoading(t *testing.T) {
 	for _, edit := range []world.CharacterEdit{
 		{Description: text("Tall."), Personality: text("Calm."), Scenario: text("Waits."), Secrets: text("None."),
 			ExampleDialogue: text("Hm."), ProfileImage: text("p.png"), HeadshotImage: text("h.png"), Name: text("Anna")},
-		{AddItem: "lamp"}, {AddItem: "rope"}, {SetItem: &world.ItemEdit{Old: "rope", Text: " a rope "}}, {RemoveItem: "lamp"}, {RemoveItem: "lamp"},
+		{Inventory: text("lamp\r\n a rope \r\n\r\nlamp")},
 		{SetRelationship: &world.Relationship{WithPersona: true, Static: "Trusts."}},
 		{SetRelationship: &world.Relationship{With: "bo", Static: "Rivals."}},
 		{RemoveRelationship: &world.Relationship{WithPersona: true}},
@@ -496,7 +496,7 @@ func TestACharacterEditChangesHerFieldsAndHerLoading(t *testing.T) {
 
 	want(t, "card", c.Characters["ann"], world.CardSheet{
 		Name: "Anna", Description: "Tall.", Personality: "Calm.", Scenario: "Waits.", Secrets: "None.", ExampleDialogue: "Hm.",
-		ProfileImage: "p.png", HeadshotImage: "h.png", Inventory: []string{"a rope"},
+		ProfileImage: "p.png", HeadshotImage: "h.png", Inventory: []string{"lamp", "a rope"},
 		Relationships: []world.Relationship{{With: "bo", Static: "Rivals."}},
 	})
 	want(t, "rules", c.World.Lorebook.CharacterModes, []world.CharacterLoadRule{
@@ -601,21 +601,4 @@ func TestAWorldThatAlreadyBreaksARuleCanStillBeEdited(t *testing.T) {
 	ok[world.AlsoChanged](t)(c.World.EditObjective("wake", world.ObjectiveEdit{AddShows: "shed"}))
 
 	want(t, "the broken starting Room stays", c.World.Scenarios[0].StartingRoomID, ident.RoomID("lost"))
-}
-
-func TestAnItemIsNamedByItsTextAndAChangeLeavesOneOfACopy(t *testing.T) {
-	t.Parallel()
-	c := house()
-	card := c.Characters["ann"]
-	card.Inventory = []string{"rope", "lamp", "rope", "key"}
-	c.Characters["ann"] = card
-	ok[world.AlsoChanged](t)(c.EditCharacter("ann", world.CharacterEdit{SetItem: &world.ItemEdit{Old: "rope", Text: "cord"}}))
-	want(t, "renamed", c.Characters["ann"].Inventory, []string{"cord", "lamp", "key"})
-	card.Inventory = []string{"rope", "lamp", "rope"}
-	c.Characters["ann"] = card
-	ok[world.AlsoChanged](t)(c.EditCharacter("ann", world.CharacterEdit{RemoveItem: "rope"}))
-	want(t, "removed", c.Characters["ann"].Inventory, []string{"lamp"})
-	if _, err := c.EditCharacter("ann", world.CharacterEdit{SetItem: &world.ItemEdit{Old: "rope", Text: "cord"}}); err == nil {
-		t.Error("an item that is gone was renamed")
-	}
 }
