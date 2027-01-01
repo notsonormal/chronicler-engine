@@ -1484,3 +1484,145 @@ a.btn-cyan {
 .frame-fields .form-field-hint {
     max-width: none;
 }
+
+/* A list field of a part: one entry at a time, with a field or a select that adds one. */
+.frame-list-field,
+.frame-rel,
+.frame-rel-new,
+.frame-images {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.frame-images {
+    gap: 12px;
+}
+
+.frame-label,
+.frame-rel label,
+.frame-rel-new label {
+    margin: 0;
+    font-weight: 600;
+}
+
+.frame-list-field .form-field-hint,
+.frame-list-field .frame-empty {
+    margin: 0;
+    padding: 0;
+}
+
+.frame-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 3px;
+    padding: 0;
+    list-style: none;
+}
+
+.frame-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 0 3px 0 10px;
+    border: 1px solid var(--color-button-border);
+    border-radius: 6px;
+    background: var(--color-bg-header);
+}
+
+.frame-chip a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--color-accent-cyan);
+}
+
+.frame-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.frame-chip-remove:hover {
+    color: var(--color-text-primary);
+}
+
+.frame-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.frame-add input[type="text"] {
+    flex: 1 1 200px;
+    max-width: 360px;
+    min-width: 0;
+}
+
+.frame-add select {
+    flex: 0 1 360px;
+}
+
+.frame-add .inline-error-slot {
+    flex-basis: 100%;
+}
+
+.frame-heading {
+    margin: 8px 0 -6px;
+    font-size: 18px;
+}
+
+.frame-rel button,
+.frame-rel-new button {
+    align-self: flex-start;
+}
+
+.frame-rel-new {
+    gap: 8px;
+}
+
+.frame-rel-new textarea {
+    resize: vertical;
+    field-sizing: content;
+    min-height: 4em;
+}
+
+.world-versions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.world-versions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--color-accent-cyan);
+}
+
+.world-version {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--color-accent-orange);
+    border-radius: 6px;
+}
+
+.world-version p {
+    margin: 0;
+}
