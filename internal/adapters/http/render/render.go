@@ -25,9 +25,7 @@ type Renderer struct{ t *template.Template }
 
 // Never mutate the parsed set (no Funcs, Clone, or Parse after init); html/template locks first-execution escaping, making concurrent execution safe.
 var parsedTemplates = sync.OnceValues(func() (*template.Template, error) {
-	t := template.New("").Option("missingkey=error").Funcs(template.FuncMap{
-		"storyAddress": objectiveAddress,
-	})
+	t := template.New("").Option("missingkey=error")
 	files, err := fs.Glob(templateFiles, "templates/*.html")
 	if err != nil {
 		return nil, err

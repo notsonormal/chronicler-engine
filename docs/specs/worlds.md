@@ -398,7 +398,7 @@ And the World is unchanged
 Given a browser tab that still holds a selection of the former tree
 When the client asks for world_address=world:<key>
 Then the page of that World shows
-When it names a part or the story of the World
+When it names a part or Story lines of the World
 Then the editor shows with that part, or the nearest screen that exists
 ```
 

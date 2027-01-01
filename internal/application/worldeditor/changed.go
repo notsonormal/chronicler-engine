@@ -130,3 +130,33 @@ func deletedAlso(before world.World, changes world.AlsoChanged, future bool) str
 	}
 	return note.String()
 }
+
+// AddedNote says that an Objective is added and what else changed. w is the World after the edit.
+func AddedNote(w world.World, key ident.ObjectiveKey, changes world.AlsoChanged) string {
+	note := QuotedNames(w, []ident.ObjectiveKey{key}) + " is added."
+	switch len(changes.Needs) {
+	case 0:
+	case 1:
+		note += " " + QuotedNames(w, changes.Needs) + " now waits for it."
+	default:
+		note += " " + QuotedNames(w, changes.Needs) + " now wait for it."
+	}
+	return note + StartsNote(w, changes)
+}
+
+// DeletedObjectiveNote says what went with an Objective. w is the World after the delete.
+func DeletedObjectiveNote(w world.World, gone world.Objective, changes world.AlsoChanged) string {
+	note := "“" + gone.DisplayName() + "” is deleted."
+	if n := len(changes.Triggers); n > 0 {
+		names := make([]string, n)
+		for i, t := range changes.Triggers {
+			names[i] = "“" + t.DisplayName() + "”"
+		}
+		verb := "are "
+		if n == 1 {
+			verb = "is "
+		}
+		note = "“" + gone.DisplayName() + "” is deleted, and so " + verb + AndList(names) + "."
+	}
+	return note + NeedsNote(w, changes) + StartsNote(w, changes)
+}

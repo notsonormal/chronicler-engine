@@ -164,7 +164,7 @@ function typedFieldsOf(element) {
 function nameOfSave(element) {
   const screen = element.closest(".world-screen");
   const part = screen.querySelector(".frame-page h2")?.textContent
-    || screen.querySelector('.story-form input[name="name"]')?.value
+    || screen.querySelector('.lines-drawer input[name="name"]')?.value
     || screen.querySelector(".frame-title")?.textContent;
   const field = element.querySelector("label, legend")?.textContent
     || element.closest(".frame-list-field")?.querySelector(".frame-label")?.textContent
@@ -257,7 +257,7 @@ async function sendSaves() {
 
 document.body.addEventListener("htmx:configRequest", function (evt) {
   const { elt: element, verb, path, parameters } = evt.detail;
-  if (verb !== "post" || !element.closest(".world-frame, .story-editor")) return;
+  if (verb !== "post" || !element.closest(".world-frame, .story-lines")) return;
   evt.preventDefault();
   const values = { ...parameters };
   const key = path + JSON.stringify(values);

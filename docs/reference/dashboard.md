@@ -50,7 +50,7 @@ The fragment of the dashboard's URL holds the screen of the Worlds tab, so that 
 | `world/<key>` | the page of a World |
 | `world/<key>/edit` | the editor of a World, with the World settings selected |
 | `world/<key>/edit/<kind>/<part>` | the editor, with one part selected. `<kind>` is `scenario`, `objective`, `trigger`, `region`, `room`, `character`, `persona` or `lore` |
-| `world/<key>/story[/objective/<part>]` | the story editor of a World, with an Objective open |
+| `world/<key>/lines[/objective/<part>]` | Story lines of a World, with an Objective selected |
 
 Each segment is path-escaped. An address that names no screen, or a World that is gone, gives the nearest screen that exists. The selections that the former tree stored (`world:<key>…`) still open the page or the part. A `POST` that makes or changes a World can answer `X-Chronicler-World-Address`, and the tab then shows that screen.
 

@@ -39,7 +39,7 @@ func TestASelectionOfTheFormerTreeReadsAsAnAddress(t *testing.T) {
 	t.Parallel()
 	for old, want := range map[string]string{
 		"world:keep":                        "world/keep",
-		"world:keep:story":                  "world/keep/story",
+		"world:keep:story":                  "world/keep/lines",
 		"world:keep:characters":             "world/keep/edit",
 		"world:a%2Fb:character:c%20d":       "world/a%2Fb/edit/character/c%20d",
 		"world:keep:objective:find_the_key": "world/keep/edit/objective/find_the_key",

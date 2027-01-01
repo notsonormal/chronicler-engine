@@ -142,7 +142,7 @@ var scenarioStoreBaselineCaps = []ScenarioStoreCap{
 	{File: "internal/scenarios/settings_prompt_storage_test.go", Func: "TestPurgeStoredPromptsEndpointClearsExistingPrompts", Count: 1},
 	{File: "internal/scenarios/settings_prompt_storage_test.go", Func: "TestTurningStopStoringPromptsOnWithPurgeClearsStoredPromptsAndSanitizesErrors", Count: 2},
 	{File: "internal/scenarios/settings_prompt_storage_test.go", Func: "TestTurningStopStoringPromptsOnWithoutPurgeKeepsExistingPrompts", Count: 1},
-	{File: "internal/scenarios/story_editor_test.go", Func: "keepWorld", Count: 1},
+	{File: "internal/scenarios/story_lines_test.go", Func: "keepWorld", Count: 1},
 	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured", Count: 6},
 	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryDoesNotCallFullStoryRead", Count: 6},
 	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier", Count: 1},

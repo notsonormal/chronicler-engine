@@ -96,9 +96,6 @@ func TestALineIsNamedAfterTheEndsOfItsLongestWay(t *testing.T) {
 	if late := storylines.Lines(objectives("a", "b", "x < b", "c < a x"))[0]; late.First != "b" || late.Last != "c" {
 		t.Errorf("the longest way goes from %s to %s, want from b to c", late.First, late.Last)
 	}
-	if got := storylines.Unneeded(in); len(got) != 1 || !got["arcade"] {
-		t.Errorf("nothing waits for %v, want the arcade only", got)
-	}
 }
 
 func TestBranchesStandSideBySideAndLinesNextToEachOther(t *testing.T) {

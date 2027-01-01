@@ -55,26 +55,6 @@ func Lines(objectives []world.Objective) []Line {
 	return newGraph(objectives).lines()
 }
 
-// Unneeded returns the Objectives that nothing waits for, although their Line goes on elsewhere.
-func Unneeded(objectives []world.Objective) map[ident.ObjectiveKey]bool {
-	g := newGraph(objectives)
-	needed := map[ident.ObjectiveKey]bool{}
-	for _, needs := range g.needs {
-		for _, need := range needs {
-			needed[need] = true
-		}
-	}
-	out := map[ident.ObjectiveKey]bool{}
-	for _, line := range g.lines() {
-		for _, key := range keysOf(line.Steps) {
-			if !needed[key] && g.longest[key] < g.longest[line.Last] {
-				out[key] = true
-			}
-		}
-	}
-	return out
-}
-
 // Draw puts each Line beside the one before it, and the single Objectives in columns at the end.
 func Draw(objectives []world.Objective) Picture {
 	g := newGraph(objectives)
@@ -296,17 +276,4 @@ func (g graph) steps(follows map[ident.ObjectiveKey]ident.ObjectiveKey, list []i
 	default:
 		return append([]Step{{Fork: branches}}, joins...)
 	}
-}
-
-func keysOf(steps []Step) []ident.ObjectiveKey {
-	var keys []ident.ObjectiveKey
-	for _, step := range steps {
-		if step.Fork == nil {
-			keys = append(keys, step.Objective)
-		}
-		for _, branch := range step.Fork {
-			keys = append(keys, keysOf(branch)...)
-		}
-	}
-	return keys
 }

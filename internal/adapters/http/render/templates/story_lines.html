@@ -1,0 +1,52 @@
+{{define "world-lines"}}
+<div class="world-screen world-lines" data-world-address="{{.Address}}">
+{{template "world-frame-head" .Head}}
+<div class="story-lines" id="story-lines-{{.Key}}">
+<div class="lines-map">
+<p class="lines-rule">An Objective starts when every Objective with an arrow into it has ended.</p>
+<section class="story-picture" aria-label="Story lines" tabindex="0">
+{{with .Picture}}{{if .Boxes}}<div class="story-canvas" data-width="{{.Width}}" style="width:{{.Width}}px;height:{{.Height}}px">
+<svg width="{{.Width}}" height="{{.Height}}" aria-hidden="true"><defs><marker id="story-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>{{range .Links}}<path class="story-wire{{if .Near}} is-near{{end}}" d="{{.Path}}" marker-end="url(#story-arrow)"/>{{end}}</svg>
+{{range .Boxes}}<div class="story-box{{if .Selected}} is-selected{{end}}" id="story-box-{{.Key}}" style="left:{{.Left}}px;top:{{.Top}}px">
+<button type="button" class="story-box-name" data-world-go="{{.Href}}"{{if .Selected}} aria-current="true"{{end}}><b>{{.Name}}</b><span>{{if .Unfinished}}<em class="story-unfinished">{{.Unfinished}}</em>{{else}}{{.Place}}{{end}}</span></button>
+{{if .NewURL}}<button type="button" class="story-box-new" id="story-box-new" title="+ Objective after this" aria-label="+ Objective after {{.Name}}" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">+</button>{{end}}
+</div>{{end}}
+</div>{{else}}<div class="story-empty"><p>This World has no Objectives. In such a World, players do what they like, and nothing pulls them along.</p><p>To give it a story, add its first Objective: one beat of the story, with a Direction for the narrator and an End condition.</p></div>{{end}}{{end}}
+</section>
+</div>
+<aside class="lines-drawer" aria-label="Objective">
+{{with .Drawer}}<div class="lines-side frame-fields" id="lines-drawer-{{.ID}}">
+<header class="lines-drawer-head">
+<span class="world-meta">Objective</span>
+<a class="btn-cyan" id="lines-open-page" href="{{.PageHref}}">Open its page</a>
+<a class="btn-cyan lines-close" id="lines-close" href="{{.Close}}" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></a>
+</header>
+<h2 class="visually-hidden">{{.Name}}</h2>
+{{template "world-blocks" .Blocks}}
+</div>{{else}}<div class="lines-side">
+<h2 tabindex="-1">Story lines</h2>
+{{if .Picture.Boxes}}<p>Choose an Objective to see what comes before and after it. The plus sign under it adds the next one.</p>{{end}}
+<div class="world-actions"><button type="button" class="btn-cyan" id="lines-new" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">+ Objective that needs no other</button></div>
+{{if and .Picture.Boxes .Starts}}<h3 class="frame-heading">Starting Objectives</h3>
+{{range .Starts}}<div class="lines-start"><h4>{{.Scenario}}</h4>{{if .Objectives}}<ul class="frame-events">{{range .Objectives}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul>{{else}}<p class="frame-empty">None.</p>{{end}}</div>{{end}}{{end}}
+</div>{{end}}
+</aside>
+</div>
+</div>
+{{end}}
+{{define "new-objective-form"}}
+<div class="world-form-container" data-dialog-form>
+<h2 id="edit-dialog-title">New Objective</h2>
+<p class="place-line">Objective of {{.Name}}</p>
+<form hx-post="{{.FormAction}}" hx-swap="none">
+<input type="hidden" name="objective" value="{{.Reference}}" />{{with .Screen}}<input type="hidden" name="screen" value="{{.}}" />{{end}}
+<label>Name <input type="text" name="name" placeholder="For example: Find a way into the cellar" autocomplete="off" required />
+<span class="form-field-hint">Only you see the name.</span></label>
+<fieldset class="story-spots"><legend>When it opens</legend>
+{{range .Spots}}<label class="checkbox-label"><input type="radio" name="where" value="{{.Value}}"{{if .Selected}} checked{{end}} required /> <span>{{.Label}}<small>{{.Description}}</small></span></label>{{end}}
+</fieldset>
+<div class="inline-error-slot" data-error-slot="new-objective" hidden></div>
+<div class="form-actions"><button type="submit" class="btn-primary">Create Objective</button><button type="button" class="btn-cyan" data-close-dialog>Cancel</button></div>
+</form>
+</div>
+{{end}}

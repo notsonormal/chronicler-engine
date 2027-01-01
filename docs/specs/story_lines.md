@@ -1,7 +1,7 @@
-# Feature Spec: Story editor
+# Feature Spec: Story lines
 
 Endpoints:
-- `GET /screen?parts=worlds&world_address=world/<key>/story` and `...=world/<key>/story/objective/<objective>`
+- `GET /screen?parts=worlds&world_address=world/<key>/lines` and `...=world/<key>/lines/objective/<objective>`
 - `GET /fragment/worlds/:world_key/objectives/new`
 - `POST /worlds/:world_key/objectives`
 - `POST /worlds/:world_key/objectives/:objective_key`
@@ -10,28 +10,27 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 1: The story editor lists the Objectives in the order of play and draws what waits for what
+#### Scenario 1: Story lines draw what waits for what and say where a Game starts
 
 ```gherkin
 Given a World whose Objective "Dinner" needs "The park" and "The plaza", which both need "The mall"
-When the client requests GET /screen?parts=worlds with the World's story address
-Then the list shows "The mall", then "Then, in any order" with "The park" and "The plaza", then "Once “The park” and “The plaza” are over" with "Dinner"
-And the picture holds one box for each Objective and one line for each need
-And the pane shows where each Scenario starts
-And an Objective without a text or an ending says what it needs
+When the client requests GET /screen?parts=worlds with the World's address of Story lines
+Then the picture holds one box for each Objective and one line for each need, and each line goes down
+And the side names the starting Objectives of each starting scenario
+And an Objective without a Direction or an End condition says what it needs
 And there is nothing to undo
 ```
 
-#### Scenario 2: The form of an Objective shows its fields, and an unknown Objective shows the story
+#### Scenario 2: The drawer shows where an Objective stands, and an unknown Objective shows none
 
 ```gherkin
-Given a World with a map, a Lore entry, and an Objective with a place, a need, material, an Event and a Nudge
+Given a World with an Objective that needs one, is needed by another, and has an Event and a Nudge
 When the client requests GET /screen?parts=worlds with that Objective selected
-Then the form shows its text, its place, what it needs, its material, and its Event and Nudge with when each comes and what it says
-And its ending offers the Event and not the Nudge
-And the form does not offer to wait for an Objective that already waits for this one
+Then the drawer shows its name, its Direction, what it needs, what needs it, and its Event and Nudge with when each comes
+And it links to the pages of the Objective and of the Event
+And it does not offer to wait for an Objective that already waits for this one
 When the client requests GET /screen?parts=worlds with an unknown Objective selected
-Then the pane shows where each Scenario starts
+Then the side names the starting Objectives
 ```
 
 #### Scenario 3: A new Objective goes after, beside or in front of the others

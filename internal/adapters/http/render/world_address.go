@@ -17,8 +17,8 @@ const (
 	ScreenWorld      WorldScreen = "world"
 	// ScreenEdit is a screen of one World, after its key.
 	ScreenEdit WorldScreen = "edit"
-	// ScreenStory is the story editor of one World, until the screen "Story lines" replaces it.
-	ScreenStory WorldScreen = "story"
+	// ScreenLines is the screen "Story lines" of one World.
+	ScreenLines WorldScreen = "lines"
 )
 
 // partWords is the word of the address for each kind of part, after the term of the glossary. The
@@ -43,9 +43,9 @@ func PartAddress(key ident.WorldKey, part world.PartRef) WorldAddress {
 	return address
 }
 
-// StoryAddress is the story editor, with an Objective open if key is not empty.
-func StoryAddress(key ident.WorldKey, objective ident.ObjectiveKey) WorldAddress {
-	address := WorldAddress{Screen: ScreenStory, World: key}
+// LinesAddress is the screen "Story lines", with an Objective selected if objective is not empty.
+func LinesAddress(key ident.WorldKey, objective ident.ObjectiveKey) WorldAddress {
+	address := WorldAddress{Screen: ScreenLines, World: key}
 	if objective != "" {
 		address.Part = []string{partWords[world.PartObjective], string(objective)}
 	}
@@ -86,7 +86,7 @@ func (a WorldAddress) SelectedPart() world.PartRef {
 //	quick-setup
 //	world/<key>[/version/<number>]
 //	world/<key>/edit[/<kind>/<part>]
-//	world/<key>/story[/objective/<part>]
+//	world/<key>/lines[/objective/<part>]
 //
 // Each part of a path is escaped, so a key can hold any character.
 type WorldAddress struct {
@@ -119,7 +119,7 @@ func ParseWorldAddress(raw string) WorldAddress {
 	if len(segments) > 3 && segments[2] == versionWord {
 		address.Part = segments[2:4]
 	}
-	if len(segments) > 2 && (segments[2] == string(ScreenEdit) || segments[2] == string(ScreenStory)) {
+	if len(segments) > 2 && (segments[2] == string(ScreenEdit) || segments[2] == string(ScreenLines)) {
 		address.Screen = WorldScreen(segments[2])
 		if len(segments) > 3 {
 			address.Part = segments[3:]
@@ -133,7 +133,7 @@ func (a WorldAddress) String() string {
 	switch a.Screen {
 	case ScreenWorld:
 		segments = append([]string{string(ScreenWorld), string(a.World)}, a.Part...)
-	case ScreenEdit, ScreenStory:
+	case ScreenEdit, ScreenLines:
 		segments = append([]string{string(ScreenWorld), string(a.World), string(a.Screen)}, a.Part...)
 	case ScreenQuickSetup, ScreenWorlds:
 		segments = []string{string(a.Screen)}
@@ -154,8 +154,8 @@ func fromOldAddress(rest string) string {
 	parts := strings.Split(rest, ":")
 	address := string(ScreenWorld) + "/" + parts[0]
 	switch {
-	case len(parts) == 2 && parts[1] == string(ScreenStory):
-		return address + "/" + string(ScreenStory)
+	case len(parts) == 2 && parts[1] == "story":
+		return address + "/" + string(ScreenLines)
 	case len(parts) == 2:
 		return address + "/" + string(ScreenEdit)
 	case len(parts) == 3:

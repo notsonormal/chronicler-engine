@@ -143,17 +143,13 @@ func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts scre
 		if found {
 			return s.worldFrame(ctx, frame)
 		}
-	case render.ScreenStory:
-		editor, found, err := reader.StoryEditor(ctx, address.World, ident.ObjectiveKey(address.SelectedPart().Key))
+	case render.ScreenLines:
+		lines, found, err := s.Editor.Lines(ctx, address.World, ident.ObjectiveKey(address.SelectedPart().Key))
 		if err != nil {
 			return "", err
 		}
 		if found {
-			undo, redo, err := s.Worlds.Steps(ctx, address.World)
-			if err != nil {
-				return "", err
-			}
-			return s.Renderer.WorldStory(editor, undo, redo)
+			return s.Renderer.StoryLines(lines)
 		}
 	case render.ScreenWorlds:
 	}

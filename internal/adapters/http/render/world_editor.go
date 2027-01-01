@@ -30,7 +30,7 @@ type worldsData struct {
 	Page  *worldPageData
 	Quick *quickSetupData
 	Frame *frameData
-	Story *storyScreenData
+	Lines *storyLinesData
 }
 
 type worldListData struct {

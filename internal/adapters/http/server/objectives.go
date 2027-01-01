@@ -9,7 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
-	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -22,7 +22,7 @@ func (s *server) newObjectiveForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reference := ident.ObjectiveKey(r.URL.Query().Get("objective"))
-	html, err := s.Renderer.ObjectiveForm(views.BuildNewObjectiveForm(stored, reference, r.URL.Query().Get("where")), r.URL.Query().Get("screen"))
+	html, err := s.Renderer.NewObjectiveForm(worldeditor.NewObjectiveForm(stored, reference, r.URL.Query().Get("where")), r.URL.Query().Get("screen"))
 	writeDialog(w, html, err)
 }
 
@@ -46,9 +46,9 @@ func (s *server) createObjective(w http.ResponseWriter, r *http.Request) {
 	if r.PostForm.Get("screen") == "edit" {
 		setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: world.PartObjective, Key: string(key)}))
 	} else {
-		setAddress(w, render.StoryAddress(worldKey, key))
+		setAddress(w, render.LinesAddress(worldKey, key))
 	}
-	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.AddedNote(now, key, changes) })
+	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return worldeditor.AddedNote(now, key, changes) })
 }
 
 func (s *server) updateObjective(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +62,7 @@ func (s *server) updateObjective(w http.ResponseWriter, r *http.Request) {
 		s.writeObjectiveError(w, r, saveObjectiveWords, worldKey, key, err)
 		return
 	}
-	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.EditedNote(now, changes) })
+	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return worldeditor.EditedNote(now, changes) })
 }
 
 func (s *server) deleteObjective(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +74,7 @@ func (s *server) deleteObjective(w http.ResponseWriter, r *http.Request) {
 		s.writeObjectiveError(w, r, deleteObjectiveWords, worldKey, key, err)
 		return
 	}
-	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.DeletedNote(now, gone, changes) })
+	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return worldeditor.DeletedObjectiveNote(now, gone, changes) })
 }
 
 func (s *server) writeStoryNote(w http.ResponseWriter, r *http.Request, worldKey ident.WorldKey, note func(world.World) string) {
@@ -114,11 +114,11 @@ func (s *server) worldForNote(r *http.Request, key ident.WorldKey) (world.World,
 func parseObjectiveSpot(form url.Values) (world.ObjectiveSpot, error) {
 	reference := ident.ObjectiveKey(form.Get("objective"))
 	switch where := form.Get("where"); {
-	case where == views.SpotStart:
+	case where == worldeditor.SpotStart:
 		return world.ObjectiveSpot{}, nil
-	case where == views.SpotAfter && reference != "":
+	case where == worldeditor.SpotAfter && reference != "":
 		return world.ObjectiveSpot{After: reference}, nil
-	case where == views.SpotBeside && reference != "":
+	case where == worldeditor.SpotBeside && reference != "":
 		return world.ObjectiveSpot{Beside: reference}, nil
 	default:
 		return world.ObjectiveSpot{}, errtext.Wrap(errtext.ErrInvalidInput, "Choose where in the story the Objective goes.")

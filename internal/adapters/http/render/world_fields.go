@@ -17,6 +17,7 @@ import (
 
 // block is one of the things that a page with fields holds. One field of it is set.
 type block struct {
+	Excerpt *excerptBlock
 	Field  *fieldBlock
 	Choice *choiceBlock
 	Chips  *chipsBlock
@@ -99,6 +100,9 @@ type chip struct {
 	// Remove is what the remove button posts, as the JSON of hx-vals.
 	Remove string
 }
+
+// excerptBlock is a text to read, cut after a few lines.
+type excerptBlock struct{ Label, Text string }
 
 // relBlock is one Relationship, or the form that adds one.
 type relBlock struct {

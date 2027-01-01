@@ -17,9 +17,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/storylines"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -1206,51 +1208,38 @@ func TestReadyEventsMarkup(t *testing.T) {
 	}
 }
 
-func TestStoryEditorGeometryRoutesAndSVGWires(t *testing.T) {
+func TestStoryLinesGeometryRoutesAndSVGWires(t *testing.T) {
 	t.Parallel()
 	r := newRenderer(t)
-	html, err := r.WorldStory(&views.StoryEditor{
-		WorldKey:          "tower",
-		WorldName:         "The Tower",
-		SelectedObjective: "first",
-		Picture: views.StoryPicture{
-			Columns: 2,
-			Rows:    2,
-			Boxes: []views.StoryBox{
-				{Key: "first", Column: 0, Row: 0, Name: "First", Selected: true},
-				{Key: "second", Column: 0, Row: 1, Name: "Second"},
-			},
-			Links: []views.StoryWire{
-				{From: "first", To: "second", Near: true},
-			},
-		},
-		Form: &views.ObjectiveForm{Key: "first", Name: "First"},
-	}, true, false)
+	box := func(key ident.ObjectiveKey, row int) worldeditor.StoryBox {
+		return worldeditor.StoryBox{Box: storylines.Box{Objective: key, Row: row}, Name: string(key)}
+	}
+	html, err := r.StoryLines(worldeditor.StoryLines{
+		Key: "tower", Name: "The Tower", CanUndo: true,
+		Columns: 2, Rows: 2,
+		Boxes:   []worldeditor.StoryBox{box("first", 0), box("second", 1)},
+		Links:   []storylines.Link{{From: "first", To: "second"}},
+		Current: "first", Fields: &worldeditor.ObjectiveFields{Name: "First", Direction: "Go."},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
 		`hx-post="/worlds/tower/undo"`,
-		`hx-get="/fragment/worlds/tower/objectives/new?objective=first"`,
 		`hx-get="/fragment/worlds/tower/objectives/new?objective=first&amp;where=after"`,
 		`hx-post="/worlds/tower/objectives/first"`,
-		`hx-post="/worlds/tower/objectives/first/delete"`,
+		`href="#world/tower/edit/objective/first"`,
 		`style="width:200px;height:232px"`,
 		`id="story-box-first" style="left:16px;top:16px"`,
 		`id="story-box-second" style="left:16px;top:116px"`,
 		`<path class="story-wire is-near" d="M100 80C100 107 100 87 100 114"`,
 	} {
 		if !strings.Contains(html, want) {
-			t.Errorf("story-editor missing %s\nin %s", want, html)
+			t.Errorf("Story lines miss %s\nin %s", want, html)
 		}
 	}
 
-	newForm, err := r.ObjectiveForm(views.NewObjectiveForm{
-		WorldKey:  "tower",
-		WorldName: "The Tower",
-		Reference: "first",
-		Spots:     []views.ChoiceOption{{Value: views.SpotAfter, Label: "After First", Selected: true}},
-	}, "")
+	newForm, err := r.NewObjectiveForm(worldeditor.NewObjective{Key: "tower", Name: "The Tower", Reference: "first"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

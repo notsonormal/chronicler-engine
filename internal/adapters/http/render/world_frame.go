@@ -41,7 +41,7 @@ func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, red
 		Key: string(key), Name: name, ListHref: worldHref(ScreenWorlds, ""), PageHref: worldHref(ScreenWorld, key),
 		Screens: []screenTab{
 			{Label: "Edit", Href: worldHref(ScreenEdit, key), Current: screen == ScreenEdit},
-			{Label: "Edit story", Href: worldHref(ScreenStory, key), Current: screen == ScreenStory},
+			{Label: "Story lines", Href: worldHref(ScreenLines, key), Current: screen == ScreenLines},
 		},
 		UndoURL: base + "/undo", VersionsURL: "/fragment" + base + "/versions", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,
 	}
@@ -273,7 +273,7 @@ func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.Pick
 		data.Actions = []partAction{remove("world-scenario-delete-"+id, "/worlds/"+wk+"/scenarios/"+pk+"/delete", page.DeleteQuestion)}
 	case world.PartObjective:
 		data.Actions = []partAction{
-			{ID: "world-story-open-" + id, Label: "Edit story", Class: "btn-cyan", Href: "#" + StoryAddress(key, ident.ObjectiveKey(page.Ref.Key)).String()},
+			{ID: "world-lines-open-" + id, Label: "Story lines", Class: "btn-cyan", Href: linesHref(key, page.Ref.Key)},
 			remove("world-objective-delete-"+id, "/worlds/"+wk+"/objectives/"+pk+"/delete", page.DeleteQuestion),
 		}
 	case world.PartTrigger:
@@ -304,20 +304,4 @@ func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.Pick
 	case world.PartSettings:
 	}
 	return data
-}
-
-type storyScreenData struct {
-	Address string
-	Head    frameHead
-	Story   *storyEditorData
-}
-
-// WorldStory draws the story editor of one World under the head of the editor.
-func (r *Renderer) WorldStory(v *views.StoryEditor, undo, redo bool) (string, error) {
-	key := ident.WorldKey(v.WorldKey)
-	return r.run("worlds", worldsData{Story: &storyScreenData{
-		Address: StoryAddress(key, ident.ObjectiveKey(v.SelectedObjective)).String(),
-		Head:    newFrameHead(key, v.WorldName, ScreenStory, undo, redo),
-		Story:   buildStoryEditorData(v),
-	}})
 }

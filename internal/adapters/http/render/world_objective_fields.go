@@ -24,6 +24,29 @@ func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *world
 		f.text("done_when", "What has happened", hint, o.DoneWhen, 3)
 	}
 
+	objectiveEvents(f, key, objective, o, href)
+	f.blocks = append(f.blocks, block{Heading: "In the story"})
+	objectiveNeeds(f, o, href(world.PartObjective))
+	objectiveNeededBy(f, key, objective, o, href(world.PartObjective), "&screen=edit")
+
+	if o.HasMap {
+		choice := f.choiceOf("place", "Place",
+			"The Room or Region where this happens. The player's map shows the way to it.",
+			[]views.ChoiceOption{{Value: "", Label: "None", Selected: o.Place == ""}})
+		choice.Groups = placeGroups(o.Places, o.Place)
+		f.blocks = append(f.blocks, block{Choice: &choice})
+	}
+	if o.HasHidden {
+		f.parts("add_shows", "remove_shows", "Shows hidden Rooms", "The map shows them from the start of this Objective.",
+			"+ Hidden Room", o.Shows, o.OtherShows, href(world.PartRoom))
+	}
+	f.parts("add_material", "remove_material", "Lore entries", "The narrator reads them while this Objective is current.",
+		"+ Lore entry", o.Lore, o.OtherLore, href(world.PartLoreEntry))
+}
+
+// objectiveEvents are the Events and Nudges of an Objective, with the buttons that add one. The
+// page of an Objective and the drawer of "Story lines" both show them.
+func objectiveEvents(f *fieldSet, key ident.WorldKey, objective string, o *worldeditor.ObjectiveFields, href func(world.PartKind) func(string) string) {
 	events := &eventList{Empty: "None yet. The narrator works from the Direction alone."}
 	for _, e := range o.Events {
 		note := e.Kind + " · " + e.When
@@ -44,32 +67,24 @@ func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *world
 		add.Prompt = "Choose an Event or a Nudge"
 		f.blocks = append(f.blocks, block{Choice: &add})
 	}
+}
 
-	f.blocks = append(f.blocks, block{Heading: "In the story"})
+func objectiveNeeds(f *fieldSet, o *worldeditor.ObjectiveFields, href func(string) string) {
 	f.parts("add_need", "remove_need", "Needs", "The Objectives that must end before this one starts.", "+ Objective",
-		o.Needs, o.OtherNeeds, href(world.PartObjective))
+		o.Needs, o.OtherNeeds, href)
+}
+
+// objectiveNeededBy lists what waits for an Objective. The button after it opens what it adds on
+// the screen that screen names, as a parameter of the dialog's address.
+func objectiveNeededBy(f *fieldSet, key ident.WorldKey, objective string, o *worldeditor.ObjectiveFields, href func(string) string, screen string) {
 	next := &eventList{Label: "Needed by"}
 	if len(o.NeededBy) == 0 {
 		next.Empty = "No Objective needs this one, so a story line ends here. The player can go on playing."
 	}
 	for _, other := range o.NeededBy {
-		next.Items = append(next.Items, link{Href: href(world.PartObjective)(other.Key), Name: other.Name})
+		next.Items = append(next.Items, link{Href: href(other.Key), Name: other.Name})
 	}
 	next.Actions = []partAction{dialog("objective-next-open-"+objective, "+ Objective after this",
-		newObjectiveURL(string(key), objective)+"&where="+views.SpotAfter+"&screen=edit")}
+		newObjectiveURL(string(key), objective)+"&where="+worldeditor.SpotAfter+screen)}
 	f.blocks = append(f.blocks, block{Events: next})
-
-	if o.HasMap {
-		choice := f.choiceOf("place", "Place",
-			"The Room or Region where this happens. The player's map shows the way to it.",
-			[]views.ChoiceOption{{Value: "", Label: "None", Selected: o.Place == ""}})
-		choice.Groups = placeGroups(o.Places, o.Place)
-		f.blocks = append(f.blocks, block{Choice: &choice})
-	}
-	if o.HasHidden {
-		f.parts("add_shows", "remove_shows", "Shows hidden Rooms", "The map shows them from the start of this Objective.",
-			"+ Hidden Room", o.Shows, o.OtherShows, href(world.PartRoom))
-	}
-	f.parts("add_material", "remove_material", "Lore entries", "The narrator reads them while this Objective is current.",
-		"+ Lore entry", o.Lore, o.OtherLore, href(world.PartLoreEntry))
 }
