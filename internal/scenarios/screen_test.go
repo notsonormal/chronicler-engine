@@ -226,12 +226,9 @@ func TestScreenCarriesRevisionOfChangesAndWriteMovesIt(t *testing.T) {
 	}
 
 	before := revisionOf(t, a)
-	g, err := a.Store.Game(t.Context(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.DisplayName = "Renamed Realm"
-	saved := a.Post(fmt.Sprintf("/games/%d/settings", a.Game), settingsFormValues(g))
+	form := a.GameSettingsFormValues(a.Game)
+	form.Set("display_name", "Renamed Realm")
+	saved := a.Post(fmt.Sprintf("/games/%d/settings", a.Game), form)
 	if saved.Code != 200 {
 		t.Fatalf("POST /games/:id/settings = %d %s", saved.Code, saved.Body)
 	}
@@ -417,13 +414,13 @@ func TestTwoTabsPlayIndependentlyThroughNamedRequests(t *testing.T) {
 		return !a.Engine.Status(ctx, g1).Busy && !a.Engine.Status(ctx, g2).Busy
 	})
 
-	msgs1, err := a.Store.Story(context.Background(), g1)
-	if err != nil || len(msgs1) != 3 {
-		t.Fatalf("g1 story = %+v err=%v", msgs1, err)
+	log1, err := a.Reader.StoryLog(context.Background(), g1, 0)
+	if err != nil || len(log1.Entries) != 3 {
+		t.Fatalf("g1 story = %+v err=%v", log1, err)
 	}
-	msgs2, err := a.Store.Story(context.Background(), g2)
-	if err != nil || len(msgs2) != 3 {
-		t.Fatalf("g2 story = %+v err=%v", msgs2, err)
+	log2, err := a.Reader.StoryLog(context.Background(), g2, 0)
+	if err != nil || len(log2.Entries) != 3 {
+		t.Fatalf("g2 story = %+v err=%v", log2, err)
 	}
 	d1 := a.Get("/debug/state?game=" + g1.String())
 	d2 := a.Get("/debug/state?game=" + g2.String())
@@ -433,7 +430,7 @@ func TestTwoTabsPlayIndependentlyThroughNamedRequests(t *testing.T) {
 	if initial := activeGame(t, a); initial != g2 {
 		t.Fatalf("initial Game = %s, want %s", initial, g2)
 	}
-	room1 := "/fragment/message/" + strconv.FormatInt(int64(msgs1[len(msgs1)-1].ID), 10) + "/room"
+	room1 := "/fragment/message/" + strconv.FormatInt(int64(log1.Entries[len(log1.Entries)-1].ID), 10) + "/room"
 	if rec := a.Get(room1, "X-Chronicler-Game", g1.String()); rec.Code != 200 {
 		t.Fatalf("room dialog for g1 = %d %s", rec.Code, rec.Body)
 	}
@@ -538,20 +535,15 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 	a.Done()
 	tok = assertMiss("idle after job", tok)
 
-	w, err := a.Store.World(context.Background(), "tower")
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Description = "Updated world description."
 	if err := a.Store.UpdateWorld(context.Background(), "tower", storetest.OnWorld(func(stored *world.World) error {
-		stored.WorldMeta = w.WorldMeta
+		stored.Description = "Updated world description."
 		return nil
 	})); err != nil {
 		t.Fatal(err)
 	}
 	tok = assertMiss("UpdateWorld", tok)
 
-	p, err := a.Store.Persona(context.Background(), "amy")
+	p, err := a.Personas.Get(context.Background(), "amy")
 	if err != nil {
 		t.Fatal(err)
 	}

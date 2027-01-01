@@ -242,11 +242,7 @@ func TestStampOfAnswerIsStampAfterItsWrite(t *testing.T) {
 		}
 	}
 	a.Game = activeGame(t, a)
-	game, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	form := settingsFormValues(game)
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("display_name", "A New Name")
 	stampIs("settings save", a.Post("/games/"+a.Game.String()+"/settings", form), 200, "")
 
@@ -479,16 +475,16 @@ func TestRequestWithoutHeaderOrWithActiveGameActsOnActiveGame(t *testing.T) {
 		t.Fatalf("opening text after second-header edit = %q", got)
 	}
 
-	firstMsgsBefore, err := a.Store.Story(context.Background(), first)
-	if err != nil || len(firstMsgsBefore) != 1 {
-		t.Fatalf("read first: %v %+v", err, firstMsgsBefore)
+	firstLogBefore, err := a.Reader.StoryLog(context.Background(), first, 0)
+	if err != nil || len(firstLogBefore.Entries) != 1 {
+		t.Fatalf("read first: %v %+v", err, firstLogBefore)
 	}
-	if rec := a.Post(fmt.Sprintf("/history/%d", firstMsgsBefore[0].ID), url.Values{"text": {"First tab edit."}}, "X-Chronicler-Game", first.String()); rec.Code != 200 {
+	if rec := a.Post(fmt.Sprintf("/history/%d", firstLogBefore.Entries[0].ID), url.Values{"text": {"First tab edit."}}, "X-Chronicler-Game", first.String()); rec.Code != 200 {
 		t.Fatalf("with first header: %d %s", rec.Code, rec.Body)
 	}
-	firstMsgs, err := a.Store.Story(context.Background(), first)
-	if err != nil || len(firstMsgs) != 1 || firstMsgs[0].Swipes[0].Text != "First tab edit." {
-		t.Fatalf("first Game should hold its own edit: %v %+v", err, firstMsgs)
+	firstLog, err := a.Reader.StoryLog(context.Background(), first, 0)
+	if err != nil || len(firstLog.Entries) != 1 || firstLog.Entries[0].Text != "First tab edit." {
+		t.Fatalf("first Game should hold its own edit: %v %+v", err, firstLog)
 	}
 	if got := a.Rows()[0].Text; got != "Second edit." {
 		t.Fatalf("second Game should stay untouched: %q", got)
@@ -986,11 +982,11 @@ func TestLastMessageRoutesRefuseOlderAndDeletedMessage(t *testing.T) {
 		t.Fatalf("seed draft = %d %s", rec.Code, rec.Body)
 	}
 	a.Done()
-	chatsBefore, err := a.Store.RewriteChats(context.Background(), a.Game)
-	if err != nil || len(chatsBefore[earlier.ID].Requests) != 1 || len(chatsBefore[earlier.ID].Requests[0].Drafts) != 1 {
-		t.Fatalf("seed draft missing: %v %+v", err, chatsBefore)
+	panelBefore, err := a.Reader.RewritePanel(context.Background(), a.Game, earlier.ID)
+	if err != nil || len(panelBefore.Requests) != 1 || panelBefore.Requests[0].Draft == nil {
+		t.Fatalf("seed draft missing: %v %+v", err, panelBefore)
 	}
-	draftID := chatsBefore[earlier.ID].Requests[0].Drafts[0].ID
+	draftID := panelBefore.Requests[0].Draft.ID
 
 	a.Run("second step")
 	a.Run("third step")
@@ -1041,11 +1037,11 @@ func TestLastMessageRoutesRefuseOlderAndDeletedMessage(t *testing.T) {
 	if len(rowsAfter) != len(rowsBefore) {
 		t.Fatalf("story rows changed: %d -> %d", len(rowsBefore), len(rowsAfter))
 	}
-	chatsAfter, err := a.Store.RewriteChats(context.Background(), a.Game)
+	panelAfter, err := a.Reader.RewritePanel(context.Background(), a.Game, earlier.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chatsAfter[earlier.ID].Requests) != 1 || len(chatsAfter[earlier.ID].Requests[0].Drafts) != 1 {
-		t.Fatalf("rewrite chat changed: %+v", chatsAfter[earlier.ID])
+	if len(panelAfter.Requests) != 1 || panelAfter.Requests[0].Draft == nil {
+		t.Fatalf("rewrite chat changed: %+v", panelAfter)
 	}
 }

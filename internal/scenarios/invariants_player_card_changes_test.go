@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -277,10 +278,11 @@ func TestPlayerCardChangeResetAndStoryConflictsAndDeletedCharacter(t *testing.T)
 	a := harness.New(t, harness.WithSeed(allCallKindsPromptSeed))
 	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
 
-	ann, err := a.Store.Character(t.Context(), "tower", "ann")
+	editCtx, err := a.Characters.EditContext(t.Context(), "tower", "ann")
 	if err != nil {
 		t.Fatal(err)
 	}
+	ann := *editCtx.Character
 	ann.Scenario = "Author updated scenario."
 	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
 		t.Fatal(err)
@@ -315,11 +317,11 @@ func TestPlayerCardChangeResetAndStoryConflictsAndDeletedCharacter(t *testing.T)
 		t.Fatalf("expected ResetPlayerField conflict with new WorldText, got %+v", resetConflict.Refusal)
 	}
 
-	msgs, _ := a.Store.Story(t.Context(), a.Game)
+	openingID := a.Rows()[0].ID
 	var ccID ident.CardChangeID
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
-		ids, e := tx.SaveCardChanges(msgs[0].ID, 0, []story.NewCardChange{{
-			SourceMessageID: msgs[0].ID,
+		ids, e := tx.SaveCardChanges(openingID, 0, []story.NewCardChange{{
+			SourceMessageID: openingID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "ann",
 			Field:           story.FieldScenario,
@@ -403,20 +405,35 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	a.Act("Look.")
 	a.Done()
 
-	ccs, err := a.Store.CardChanges(t.Context(), a.Game)
-	if err != nil || len(ccs) != 1 {
-		t.Fatalf("CardChanges = %+v, err=%v, want 1", ccs, err)
+	scenarioField := func() views.GameCardFieldView {
+		t.Helper()
+		card, err := a.Reader.GameCharacterCard(t.Context(), a.Game, story.CardCharacter, "ann")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range card.Fields {
+			if f.Field == story.FieldScenario {
+				return f
+			}
+		}
+		t.Fatal("missing scenario field on card")
+		return views.GameCardFieldView{}
+	}
+
+	field := scenarioField()
+	if len(field.AppliedStoryChanges) != 1 {
+		t.Fatalf("AppliedStoryChanges = %+v, want 1", field.AppliedStoryChanges)
 	}
 	cur := "First writer scenario."
 	undoRep := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
-		CardChangeID: ccs[0].ID, Undone: true, StartingText: &cur,
+		CardChangeID: field.AppliedStoryChanges[0].ID, Undone: true, StartingText: &cur,
 	})
 	if undoRep.Refusal != nil {
 		t.Fatalf("SetCardChangeUndone: %+v", undoRep.Refusal)
 	}
 	afterUndo := "World Ann scenario."
 	noopUndo := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
-		CardChangeID: ccs[0].ID, Undone: true, StartingText: &afterUndo,
+		CardChangeID: field.AppliedStoryChanges[0].ID, Undone: true, StartingText: &afterUndo,
 	})
 	if noopUndo.Refusal != nil || noopUndo.Revision != undoRep.Revision {
 		t.Fatalf("no-op SetCardChangeUndone = %+v, want rev %d unchanged", noopUndo, undoRep.Revision)
@@ -433,16 +450,16 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	}
 	a.Done()
 
-	afterRetry, err := a.Store.CardChanges(t.Context(), a.Game)
-	if err != nil || len(afterRetry) != 1 || afterRetry[0].Undone || afterRetry[0].NewText != "Retried writer scenario." {
-		t.Fatalf("after Retry active CardChanges = %+v, err=%v", afterRetry, err)
+	afterRetry := scenarioField()
+	if len(afterRetry.AppliedStoryChanges) != 1 || len(afterRetry.UndoneStoryChanges) != 0 || afterRetry.AppliedStoryChanges[0].NewText != "Retried writer scenario." {
+		t.Fatalf("after Retry active CardChanges = applied:%+v undone:%+v", afterRetry.AppliedStoryChanges, afterRetry.UndoneStoryChanges)
 	}
 	if rec := a.Post(fmt.Sprintf("/message/%d/swipe/0", lastID), nil); rec.Code != 200 {
 		t.Fatalf("switch swipe 0 = %d %s", rec.Code, rec.Body)
 	}
-	swipe0, err := a.Store.CardChanges(t.Context(), a.Game)
-	if err != nil || len(swipe0) != 1 || !swipe0[0].Undone || swipe0[0].NewText != "First writer scenario." {
-		t.Fatalf("swipe 0 CardChanges = %+v, err=%v", swipe0, err)
+	swipe0 := scenarioField()
+	if len(swipe0.AppliedStoryChanges) != 0 || len(swipe0.UndoneStoryChanges) != 1 || swipe0.UndoneStoryChanges[0].NewText != "First writer scenario." {
+		t.Fatalf("swipe 0 CardChanges = applied:%+v undone:%+v", swipe0.AppliedStoryChanges, swipe0.UndoneStoryChanges)
 	}
 	if rec := a.Post(fmt.Sprintf("/message/%d/swipe/1", lastID), nil); rec.Code != 200 {
 		t.Fatalf("switch swipe 1 = %d %s", rec.Code, rec.Body)

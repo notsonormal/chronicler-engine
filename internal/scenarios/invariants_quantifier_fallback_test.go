@@ -8,6 +8,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -61,6 +62,21 @@ func assertFallbackRanGameRules(t *testing.T, a *harness.App) {
 	assertObjectives(t, readObjDebug(t, a), "watch current 1")
 }
 
+func roleHealthOf(t *testing.T, a *harness.App, role failure.Role) views.RoleHealth {
+	t.Helper()
+	all, err := a.Reader.RoleHealthAll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range all {
+		if h.Role == role {
+			return h
+		}
+	}
+	t.Fatalf("role %s missing from RoleHealthAll", role)
+	return views.RoleHealth{}
+}
+
 func TestFailedQuantifierStillFiresRegionTriggerAndCountsObjectiveNarrations(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, quantifierFallbackSeed(true))
@@ -71,12 +87,8 @@ func TestFailedQuantifierStillFiresRegionTriggerAndCountsObjectiveNarrations(t *
 	a.Run("keep watch")
 	requireIdle(t, a)
 	assertFallbackRanGameRules(t, a)
-	newest, err := a.Store.NewestPerRole(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if newest[failure.Quantifier].Error == "" {
-		t.Fatalf("the Quantifier Role is not Degraded: %+v", newest[failure.Quantifier])
+	if h := roleHealthOf(t, a, failure.Quantifier); h.LastError == "" {
+		t.Fatalf("the Quantifier Role is not Degraded: %+v", h)
 	}
 	if banner := a.Screen("failure-banner"); !strings.Contains(banner, "Quantifier failed") {
 		t.Errorf("the banner does not name the Quantifier: %s", banner)
@@ -101,11 +113,7 @@ func TestDisabledQuantifierStillFiresRegionTriggerAndCountsObjectiveNarrationsWi
 	if got := a.RequestsOf("quantifier"); got != 0 {
 		t.Fatalf("the Quantifier was asked %d times", got)
 	}
-	newest, err := a.Store.NewestPerRole(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := newest[failure.Quantifier]; got.ID != oldID || got.Error != "earlier quantifier failure" {
+	if got := roleHealthOf(t, a, failure.Quantifier); got.FailureID != oldID || got.LastError != "earlier quantifier failure" {
 		t.Fatalf("the Quantifier Role health moved: %+v", got)
 	}
 }
@@ -128,11 +136,7 @@ func TestQuantifierPromptWithNoRoomStillFiresRegionTriggerAndCountsObjectiveNarr
 	if got := a.RequestsOf("quantifier"); got != 0 {
 		t.Fatalf("the Quantifier was asked %d times", got)
 	}
-	newest, err := a.Store.NewestPerRole(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := newest[failure.Quantifier]; got.ID != oldID || got.Error != "earlier quantifier failure" {
+	if got := roleHealthOf(t, a, failure.Quantifier); got.FailureID != oldID || got.LastError != "earlier quantifier failure" {
 		t.Fatalf("the Quantifier Role health moved: %+v", got)
 	}
 }

@@ -25,7 +25,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
@@ -70,40 +69,6 @@ func (e *countingEngine) Failure(ctx context.Context, id jobspec.GameID) (jobspe
 func (e *countingEngine) Pending(ctx context.Context, id jobspec.GameID) (string, bool) {
 	e.perPart.Add(1)
 	return e.Engine.Pending(ctx, id)
-}
-
-type storyHookStore struct {
-	ports.Store
-	mu   sync.Mutex
-	hook func()
-}
-
-func (s *storyHookStore) setHook(fn func()) {
-	s.mu.Lock()
-	s.hook = fn
-	s.mu.Unlock()
-}
-
-func (s *storyHookStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
-	msgs, err := s.Store.Story(ctx, id)
-	s.runHook()
-	return msgs, err
-}
-
-func (s *storyHookStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
-	win, err := s.Store.StoryWindow(ctx, id, query)
-	s.runHook()
-	return win, err
-}
-
-func (s *storyHookStore) runHook() {
-	s.mu.Lock()
-	fn := s.hook
-	s.hook = nil
-	s.mu.Unlock()
-	if fn != nil {
-		fn()
-	}
 }
 
 type snapNotify struct {
@@ -163,7 +128,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			hookStore := &storyHookStore{Store: raw}
+			hookStore := &harness.StoryHookStore{Store: raw}
 			gameID, err := games.New(hookStore, harness.NewClock(), nil, nil).Create(ctx, games.CreateRequest{
 				WorldKey: "tower", PersonaKey: "amy",
 			})
@@ -215,7 +180,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 			}
 			<-mdl.Started()
 
-			hookStore.setHook(func() {
+			hookStore.SetHook(func() {
 				close(gate)
 				notify.waitIdle(ctx, wired.Engine, gameID)
 			})

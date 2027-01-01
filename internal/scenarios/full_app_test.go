@@ -27,10 +27,10 @@ import (
 // opens one. Its story ends on an Impersonate Input that offers Retrigger.
 type fullApp struct {
 	*harness.App
-	second ident.GameID   // saved, not active
-	preset ident.PresetID // a custom System Prompt preset
-
-	connection ident.ConnectionID // no Agent uses it
+	second       ident.GameID       // saved, not active
+	preset       ident.PresetID     // a custom System Prompt preset
+	connection   ident.ConnectionID // no Agent uses it
+	settingsForm url.Values
 }
 
 func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
@@ -53,13 +53,15 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 			t.Fatalf("%s = %d %s", seed.path, rec.Code, rec.Body)
 		}
 	}
-	presets, err := a.Store.Presets(t.Context())
+	presetsPanel, err := a.Reader.PromptPresets(t.Context(), &a.Game)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range presets {
-		if p.Name == "Custom" {
-			a.preset = p.ID
+	for _, section := range presetsPanel.Sections {
+		for _, p := range section.Cards {
+			if p.Name == "Custom" {
+				a.preset = p.ID
+			}
 		}
 	}
 	cfg, err := a.Settings.Get(t.Context())
@@ -99,6 +101,7 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 	a.Run("look")
 	appendMessageWithEvent(t, a.App, story.MessageImpersonateInput, "I listen.",
 		&story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "The bell rings."})
+	a.settingsForm = a.GameSettingsFormValues(a.Game)
 	return a
 }
 
