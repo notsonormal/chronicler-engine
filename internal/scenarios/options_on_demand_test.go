@@ -39,7 +39,10 @@ func TestOnDemandOptionsRenderInDock(t *testing.T) {
 func TestOptionsWithoutSceneHistoryAnswers400(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
-		s.Worlds[0].Scenarios = nil
+		// A starting scenario without text leaves a Game with no scene.
+		for i := range s.Worlds[0].Scenarios {
+			s.Worlds[0].Scenarios[i].Text = ""
+		}
 	}))
 	for _, cmd := range []string{"/options", "/options cautious"} {
 		rec := a.Post("/action", harness.Command(cmd))

@@ -45,7 +45,7 @@ func (s *server) tryWorld(w http.ResponseWriter, r *http.Request) {
 // nextWay is the way that the form holds, changed as its button says.
 func nextWay(r *http.Request) (worldeditor.TryWay, error) {
 	var way worldeditor.TryWay
-	if held := r.PostFormValue("way"); held != "" {
+	if held := r.PostFormValue("way"); held != "" && r.PostFormValue("do") != "start" {
 		if err := json.Unmarshal([]byte(held), &way); err != nil {
 			return way, fmt.Errorf("%w: The run cannot be read. Start again", errtext.ErrInvalidInput)
 		}

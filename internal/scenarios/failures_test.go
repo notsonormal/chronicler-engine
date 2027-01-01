@@ -172,6 +172,7 @@ var postRequests = map[string]struct {
 		return a.Do(buildWorldImportRequest(a.T, "spare.zip", exported.Body.Bytes(), true))
 	}},
 	"/worlds/{key}/delete":                                  {send: post("/worlds/spare/delete", nil)},
+	"/worlds/{world_key}/try":                               {send: post("/worlds/spare/try", nil)},
 	"/worlds/{world_key}/undo":                              {prepare: renameTheLake, send: post("/worlds/spare/undo", nil)},
 	"/worlds/{world_key}/redo":                              {prepare: renameAndUndo, send: post("/worlds/spare/redo", nil)},
 	"/worlds/{world_key}/settings":                          {send: post("/worlds/spare/settings", url.Values{"description": {"Probe."}})},

@@ -127,6 +127,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/worlds/import", "/worlds/import", nil},
 		{"/quick-setup", "/quick-setup", quickSetupForm()},
 		{"/worlds/{key}/delete", "/worlds/probe_world/delete", nil},
+		{"/worlds/{world_key}/try", "/worlds/tower/try", nil},
 		{"/worlds/{world_key}/undo", "/worlds/tower/undo", nil},
 		{"/worlds/{world_key}/redo", "/worlds/tower/redo", nil},
 		{"/worlds/{world_key}/settings", "/worlds/tower/settings", url.Values{"description": {"Probe."}}},
@@ -638,8 +639,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 120 {
-		t.Fatalf("expected 120 words-table routes, checked %d", checked)
+	if checked != 121 {
+		t.Fatalf("expected 121 words-table routes, checked %d", checked)
 	}
 }
 

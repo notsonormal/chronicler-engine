@@ -8,6 +8,7 @@
 {{define "world-try-body"}}
 <form class="try-body" id="world-try" data-try="{{.Key}}" data-keeps-typing data-reads-only{{if .Fresh}} data-try-fresh{{end}} hx-post="{{.URL}}" hx-target="this" hx-swap="outerHTML">
 <input type="hidden" name="way" value="{{.Way}}">
+<div class="inline-error-slot" data-error-slot="try" hidden></div>
 <div class="try-run">
 <h2 tabindex="-1">Try it</h2>
 {{if .Starts}}<label class="try-start">Start <select name="start" id="try-start" hx-post="{{.URL}}" hx-include="closest form" hx-vals='{"do":"start"}' hx-target="#world-try" hx-swap="outerHTML">
