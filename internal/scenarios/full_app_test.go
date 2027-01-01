@@ -23,13 +23,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-// fullApp holds a record of each kind that has a dialog, so the screen shows every control that
-// opens one. Its story ends on an Impersonate Input that offers Retrigger.
 type fullApp struct {
 	*harness.App
-	second       ident.GameID       // saved, not active
-	preset       ident.PresetID     // a custom System Prompt preset
-	connection   ident.ConnectionID // no Agent uses it
+	second       ident.GameID
+	preset       ident.PresetID
+	connection   ident.ConnectionID
 	settingsForm url.Values
 }
 

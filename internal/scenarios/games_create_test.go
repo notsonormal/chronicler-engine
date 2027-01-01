@@ -80,7 +80,6 @@ func TestACreateWithABlankDisplayNameGetsTheNameGeneratedFromTheStableName(t *te
 	}
 	id := activeGame(t, a)
 	gf := exportGameFile(t, a, id)
-	// The app already holds a Game of the same World and day, so this is the second.
 	if gf.Game.Name != "The Tower_2026-05-17_2" || gf.Game.DisplayName != story.DefaultDisplayName(gf.Game.Name) ||
 		gf.Game.DisplayName != "The Tower — 17 May 2026 (2)" {
 		t.Fatalf("%q / %q", gf.Game.Name, gf.Game.DisplayName)

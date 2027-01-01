@@ -473,7 +473,6 @@ func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 				var buf bytes.Buffer
 				zw := zip.NewWriter(&buf)
 				for i := range 15 {
-					// The entry lists 9 MB and holds nothing: the listed sizes alone refuse the file.
 					if _, err := zw.CreateRaw(&zip.FileHeader{
 						Name:               fmt.Sprintf("images/bomb_%d.png", i),
 						UncompressedSize64: 9 * 1024 * 1024,

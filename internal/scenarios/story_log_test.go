@@ -281,7 +281,6 @@ func TestANarrationShowsALinkOnlyToAWebAddress(t *testing.T) {
 	a.Run("look")
 	last := entries(storyLogHTML(a))
 	got := last[len(last)-1]
-	// data-raw-text keeps the source for the edit form; the shown text is the span.
 	if !strings.Contains(got, "[the sign](javascript:alert(document.domain)) and [the notice](https://example.com/notice)") {
 		t.Errorf("the edit form does not get the raw Markdown: %s", got)
 	}

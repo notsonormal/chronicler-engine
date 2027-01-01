@@ -408,8 +408,6 @@ func TestUndoIsRefusedForAPersonaThatAGameUses(t *testing.T) {
 	}
 }
 
-// appWithCards has the World "keep" with the Character "aria" and the World Persona "hero", as
-// they come with Chronicler.
 func appWithCards(t *testing.T) *harness.App {
 	t.Helper()
 	return harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {

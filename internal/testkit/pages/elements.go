@@ -11,15 +11,13 @@ import (
 type Element struct {
 	Tag    string
 	Attrs  map[string]string
-	Parent *Element // nil at the top
+	Parent *Element
 }
 
 func (e *Element) HasClass(name string) bool {
 	return slices.Contains(strings.Fields(e.Attrs["class"]), name)
 }
 
-// Elements gives the elements of rendered HTML in document order. The content of a template
-// element has that element as its parent.
 func Elements(text string) ([]*Element, error) {
 	nodes, err := html.ParseFragment(strings.NewReader(text), &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body})
 	if err != nil {
@@ -46,8 +44,6 @@ func Elements(text string) ([]*Element, error) {
 	return out, nil
 }
 
-// FormValues reads text inputs, textareas, and the text of any <p> element with class subClass;
-// it ignores checkboxes, radios, and selects.
 func FormValues(text, subClass string) (fields map[string]string, sub string, err error) {
 	doc, err := html.Parse(strings.NewReader(text))
 	if err != nil {

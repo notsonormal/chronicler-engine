@@ -46,7 +46,6 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 		lastRev := a.Ledger.Revision()
 
 		checkInvariants := func() {
-			// A reply that no call took would answer a later call in place of its own reply.
 			if n := a.Model.Queued(); n != 0 {
 				rt.Fatalf("%d queued model replies were not taken", n)
 			}
@@ -140,7 +139,6 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 				}
 				a.Done()
 			case "retry":
-				// A typed Input has no Retry, so no call would take a reply.
 				if lastMsg.Kind != story.MessageTypedInput {
 					a.Model.Queue("narration", mock.Reply{Text: "Retried text."})
 				}
@@ -196,11 +194,9 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 			case "edit_valid":
 				targetIdx := rapid.IntRange(0, len(entries)-1).Draw(rt, "edit_msg")
 				target := entries[targetIdx]
-				// Preserve the two seeded scenario opening swipes (indices 0 and 1).
 				if target.ID == openingID && target.ActiveSwipeIndex < 2 {
 					continue
 				}
-				// Seed offered options when editing the last Narration so we prove Edit clears them.
 				if target.ID == lastMsg.ID && story.IsNarrationKind(target.Kind) {
 					if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 						return tx.SetDock(story.Dock{Offered: []string{"opt A", "opt B"}})

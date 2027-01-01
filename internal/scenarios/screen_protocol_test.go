@@ -307,7 +307,6 @@ func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 	idle := harness.New(t)
 	for _, tc := range busyCases {
 		if tc.uri == "/autoplay" {
-			// Valid cycles succeed on idle and would launch a background run.
 			continue
 		}
 		rec := idle.Post(tc.uri, tc.form)

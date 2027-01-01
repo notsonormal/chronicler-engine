@@ -263,9 +263,7 @@ func TestDraftUseRefusesInvalidStartStateRoom(t *testing.T) {
 
 func TestDraftJobPersistsMemoryEntryAtOnceAndNextActionSkipsWriter(t *testing.T) {
 	t.Parallel()
-	// History fits opening + short narration, but adding the Draft prompt's <Rewrite> block pushes
-	// opening out of the history space so Draft Job writes the memory entry immediately onto the
-	// rewritten Swipe (story_memory.md #29 and #32).
+	// longRequest overflows the 450-token history budget only once <Rewrite> is added, triggering memory writing in the Draft Job.
 	r := newMemRig(t, 4096, 450)
 	longPrior := strings.Repeat("shadow ", 260)
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {

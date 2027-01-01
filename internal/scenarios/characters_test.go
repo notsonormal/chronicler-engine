@@ -1372,7 +1372,6 @@ func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
 	}
 }
 
-// deleteWorlds deletes the Worlds, and so their histories.
 func deleteWorlds(t *testing.T, a *harness.App, keys ...ident.WorldKey) {
 	t.Helper()
 	for _, key := range keys {
@@ -1394,7 +1393,6 @@ func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) 
 		},
 		{Key: "quiet_arrival", Loads: world.TriggerLoads{Characters: []ident.CharacterID{"gabriella"}}},
 	}
-	// A starting scenario without her, which only counts the deleted Trigger as fired.
 	other := w.Scenarios[0]
 	other.ID, other.Name, other.Characters = "other", "Other start", nil
 	other.FiredTriggers = []ident.TriggerKey{"quiet_arrival"}

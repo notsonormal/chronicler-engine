@@ -222,7 +222,6 @@ func jobReplies() map[string][]mock.Reply {
 		"objective_check": {check, check},
 		"options":         {{Text: "<Option>Ask Ann</Option>\n<Option>Wait</Option>\n<Option>Leave</Option>"}},
 	}
-	// Not every Job makes every call, and a Job that fails stops early.
 	for _, queue := range replies {
 		for i := range queue {
 			queue[i].MayStay = true
@@ -305,7 +304,6 @@ func numbered(names []string) iter.Seq2[string, int] {
 	}
 }
 
-// The request or the Job goes on without the part that failed.
 var quietFailures = regexp.MustCompile(`msg="the call could not be recorded"|` +
 	`msg="failed to read \w+ for text check|` +
 	`msg="the World could not be read for the answer"|` +

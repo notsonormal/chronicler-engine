@@ -505,7 +505,6 @@ func TestSaveGameSettingsWithDisallowedPresetIsRefusedNamingPreset(t *testing.T)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "The Game settings were not saved: Preset not allowed for interactive_fiction mode: Novel Only System") {
 		t.Fatalf("disallowed new preset = %d %s", rec.Code, rec.Body)
 	}
-	// The preset loses the Mode between the check and the write.
 	a.Faults.Fail("UpdateGameSettings", errtext.ErrPresetModeNotAllowed)
 	rec = a.Post("/games/"+a.Game.String()+"/settings", before)
 	a.Faults.Heal("UpdateGameSettings")
@@ -1174,7 +1173,6 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 		}
 	})
 
-	// The World's Mode default need not allow the Narrator Mode of the form.
 	t.Run("new game uses builtin preset", func(t *testing.T) {
 		t.Parallel()
 		for name, sent := range map[string][]string{"left out": nil, "blank": {"  "}} {

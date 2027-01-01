@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// The preset ID that ModePresets makes for a type and a Narrator Mode.
 func PresetID(kind preset.Type, mode string) string { return string(kind) + "_" + mode }
 
 func ModePresets(s *ports.Shipped) {
@@ -54,7 +53,6 @@ func NewWorld(key, name, mode string) world.World {
 	return w
 }
 
-// A Persona of a World, or a free one when worldKey is empty.
 func NewPersona(key, name, worldKey string) world.Persona {
 	return world.Persona{
 		Key: ident.PersonaKey(key), WorldKey: ident.WorldKey(worldKey),
@@ -69,8 +67,6 @@ func WithCatalogue(worlds []world.World, personas []world.Persona) Option {
 	})
 }
 
-// Makes the Game through the service, as POST /games does, and adopts it as the App's Game.
-// A nil settings starts from the World's.
 func (a *App) StartGame(worldKey, personaKey string, chosen *story.GameSettings) ident.GameID {
 	a.T.Helper()
 	id, err := a.Games.Create(context.Background(), games.CreateRequest{
@@ -128,7 +124,6 @@ func (a *App) GameNames() []string {
 	return names
 }
 
-// GameSettingsFormValues builds a POST /games/{id}/settings form from the rendered view.
 func (a *App) GameSettingsFormValues(id ident.GameID) url.Values {
 	a.T.Helper()
 	f, ok, err := a.Reader.GameSettingsForm(context.Background(), id)

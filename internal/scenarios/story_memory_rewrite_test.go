@@ -271,9 +271,6 @@ func TestStoryMemoryDraftUsePreservesEarlierCardChangeAndDropsOwnSceneChange(t *
 		t.Fatalf("expected scene 1 write-ahead to cover #%d", firstLastID)
 	}
 
-	// Action 2 writes a second scene covering the new last Narration (#5) with its own card change
-	// anchored on scene 2's Input (secondNarrID - 1 < secondNarrID, still inside scene 2's entry).
-	// Note the second message ID after Action 1 is firstLastID+2 (Input is +1, Narration is +2).
 	secondNarrID := firstLastID + 2
 	a.Model.Queue("narration", mock.Reply{Text: longOrig}).
 		Queue("memory", sceneWithChanges([]string{"Ann"}, memSecondEntry, relationshipChange("Ann", "Amy", "Own scene bond dropped.", secondNarrID-1)))
@@ -342,7 +339,6 @@ func rewritePanelDoesNotShowPendingDuringActionMemoryWriter(t *testing.T) {
 	}
 	a.Done()
 
-	// Drain Model.Started from earlier Rewrite before starting an Action that hits memoryBefore.
 	for len(a.Model.Started()) > 0 {
 		<-a.Model.Started()
 	}

@@ -129,7 +129,6 @@ type saveRequest struct {
 	form url.Values
 }
 
-// The saves that the tables of changes.md name, in an App of newFullApp.
 func savesOf(t *testing.T, a fullApp) map[string]saveRequest {
 	t.Helper()
 	settingsOf := func(id ident.GameID) url.Values {

@@ -301,9 +301,6 @@ func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 	}
 }
 
-// checkErrorSlots checks that each holder of a slot has exactly one as a direct child, and that no
-// other element holds one. ownsSlot tells by the id of a form whether that form is a holder. It
-// gives the names of the slots.
 func checkErrorSlots(t *testing.T, where, html string, ownsSlot func(formID string) bool) []string {
 	t.Helper()
 	elements, err := pages.Elements(html)
@@ -361,7 +358,6 @@ func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 	}
 }
 
-// Checks the parts of one page together, because an id is unique in the whole page.
 func checkOpenerIDs(t *testing.T, parts map[string]string) {
 	t.Helper()
 	seen := map[string]string{}

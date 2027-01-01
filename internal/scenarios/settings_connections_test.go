@@ -982,7 +982,6 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 			t.Fatalf("%s %s answered 5xx (%d): %s", route.Method, target, rec.Code, rec.Body.String())
 		}
 		if route.Method == http.MethodPost {
-			// Some routes start a Job that adds a Message, and the routes after them name the last one.
 			a.Done()
 			msgID = strconv.FormatInt(int64(a.Last().ID), 10)
 		}
