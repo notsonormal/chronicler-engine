@@ -17,6 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
 type InvalidError struct{ Reason string }
@@ -97,6 +98,9 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (ident.GameID, 
 	}
 	if !persona.FitsWorld(w.Key) {
 		return 0, &InvalidError{fmt.Sprintf("Persona '%s' belongs to another World and cannot play in '%s'", persona.Name, w.Name)}
+	}
+	if stops := worldcheck.Stops(w); len(stops) > 0 {
+		return 0, &InvalidError{fmt.Sprintf("The World '%s' cannot be played yet. %s", w.Name, stops[0].Text)}
 	}
 	cfg, err := s.store.Settings(ctx)
 	if err != nil {

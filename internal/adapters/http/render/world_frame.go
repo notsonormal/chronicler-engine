@@ -27,6 +27,9 @@ type frameHead struct {
 	HasParts bool
 	// VersionsURL opens the list of versions.
 	VersionsURL string
+	// CheckHref is the screen "Check this World", and CheckLabel says what it found.
+	CheckHref, CheckLabel string
+	Checking, Stops       bool
 }
 
 type screenTab struct {
@@ -35,7 +38,7 @@ type screenTab struct {
 	Current bool
 }
 
-func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, redo bool) frameHead {
+func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, redo bool, tally worldeditor.Tally) frameHead {
 	base := "/worlds/" + url.PathEscape(string(key))
 	return frameHead{
 		Key: string(key), Name: name, ListHref: worldHref(ScreenWorlds, ""), PageHref: worldHref(ScreenWorld, key),
@@ -44,6 +47,7 @@ func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, red
 			{Label: "Map", Href: worldHref(ScreenMap, key), Current: screen == ScreenMap},
 			{Label: "Story lines", Href: worldHref(ScreenLines, key), Current: screen == ScreenLines},
 		},
+		CheckHref: "#" + CheckAddress(key).String(), CheckLabel: checkLabel(tally), Checking: screen == ScreenCheck, Stops: tally.Stops > 0,
 		UndoURL: base + "/undo", VersionsURL: "/fragment" + base + "/versions", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,
 	}
 }
@@ -137,7 +141,7 @@ const openGroups = 40
 func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage) (string, error) {
 	data := frameData{
 		Address:         PartAddress(v.Key, v.Current).String(),
-		Head:            newFrameHead(v.Key, v.Name, ScreenEdit, v.CanUndo, v.CanRedo),
+		Head:            newFrameHead(v.Key, v.Name, ScreenEdit, v.CanUndo, v.CanRedo, v.Tally),
 		SettingsHref:    worldHref(ScreenEdit, v.Key),
 		SettingsCurrent: v.Current.Kind == world.PartSettings,
 		Find:            v.Find,

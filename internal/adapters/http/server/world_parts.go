@@ -292,7 +292,7 @@ func (s *server) saveRoom(ctx context.Context, key ident.WorldKey, part string, 
 	if form.Has("region") {
 		edit.Region = new(ident.RegionID(form.Get("region")))
 	}
-	for _, side := range worldeditor.Sides {
+	for _, side := range world.ExitSides {
 		if !form.Has(exitField + side) {
 			continue
 		}

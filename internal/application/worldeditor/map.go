@@ -18,6 +18,7 @@ type MapScreen struct {
 	Name    string
 	CanUndo bool
 	CanRedo bool
+	Tally   Tally
 
 	// Areas are the maps of the author. At a moment there are none, and Player is set.
 	Areas  []MapArea
@@ -71,7 +72,7 @@ func (r *Reader) Map(ctx context.Context, key ident.WorldKey, selected, moment w
 		return MapScreen{}, false, err
 	}
 	screen = mapScreen(c, selected, moment)
-	screen.CanUndo, screen.CanRedo = undo, redo
+	screen.CanUndo, screen.CanRedo, screen.Tally = undo, redo, checked(c).Tally
 	return screen, true, nil
 }
 

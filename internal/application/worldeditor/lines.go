@@ -8,6 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/storylines"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
 // This file holds the screen "Story lines" and the dialog of a new Objective.
@@ -19,6 +20,7 @@ type StoryLines struct {
 	Name    string
 	CanUndo bool
 	CanRedo bool
+	Tally   Tally
 
 	Columns, Rows int
 	Wide          bool
@@ -57,7 +59,7 @@ func (r *Reader) Lines(ctx context.Context, key ident.WorldKey, selected ident.O
 		return StoryLines{}, false, err
 	}
 	lines = storyLines(c, selected)
-	lines.CanUndo, lines.CanRedo = undo, redo
+	lines.CanUndo, lines.CanRedo, lines.Tally = undo, redo, checked(c).Tally
 	return lines, true, nil
 }
 
@@ -99,9 +101,9 @@ const (
 
 // unfinished says what an Objective still lacks.
 func unfinished(w world.World, o world.Objective) string {
-	noEnding := unended(w, o)
+	noEnding := worldcheck.Unended(w, o)
 	switch {
-	case neverStarts(w, o) != "":
+	case worldcheck.NeverStarts(w, o) != "":
 		return neverStartsMark
 	case o.Direction == "" && noEnding:
 		return "No ending, no Direction"

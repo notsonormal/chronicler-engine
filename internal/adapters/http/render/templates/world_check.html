@@ -1,0 +1,17 @@
+{{define "world-check"}}
+<div class="world-screen world-check" data-world-address="{{.Address}}">
+{{template "world-frame-head" .Head}}
+<div class="check-body" id="world-check-body">
+<div class="check-page">
+<h2 tabindex="-1">Check this World</h2>
+{{if .Stops}}<section class="check-stops"><h3>A Game cannot be played yet</h3><ul>{{range .Stops}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul></section>{{end}}
+{{if or .Look .Folds}}<section><h3>To look at</h3><p class="form-field-hint">A Game can be played with these. Some can be what you want.</p>
+<ul>{{range .Look}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul>
+{{range .Folds}}<details class="check-common" id="{{.ID}}" data-keep="open"><summary>{{.Title}}</summary>
+<p class="form-field-hint">{{.Hint}}</p>
+<ul>{{range .Links}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul></details>{{end}}</section>{{end}}
+{{if not (or .Stops .Look .Folds)}}<p>Nothing to fix. The check does not say how well the story plays.</p>{{end}}
+</div>
+</div>
+</div>
+{{end}}

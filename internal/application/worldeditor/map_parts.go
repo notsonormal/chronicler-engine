@@ -2,17 +2,13 @@ package worldeditor
 
 import (
 	"slices"
-	"strings"
-	"unicode"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
 // This file holds the fields of the pages of a Room and of a Region.
-
-// Sides are the sides on which a Room can have an exit.
-var Sides = append(slices.Clone(world.CompassSides), "up", "down")
 
 // RoomFields is what the page of a Room edits.
 type RoomFields struct {
@@ -72,7 +68,8 @@ func roomFields(w world.World, room world.Room) *RoomFields {
 			f.Others = append(f.Others, o)
 		}
 	}
-	for _, side := range Sides {
+	unmentioned := worldcheck.Unmentioned(w.Map, room)
+	for _, side := range world.ExitSides {
 		exit := ExitField{Side: side}
 		if to, ok := room.Exits[side]; ok {
 			target, _ := w.Map.Room(to)
@@ -82,14 +79,11 @@ func roomFields(w world.World, room world.Room) *RoomFields {
 				back = back || t == room.ID
 			}
 			exit.NoWayBack = !back
-			if !mentions(room.Description, side, target.Name) {
+			if slices.ContainsFunc(unmentioned, func(e worldcheck.Exit) bool { return e.Side == side }) {
 				f.Unmentioned = append(f.Unmentioned, exit)
 			}
 		}
 		f.Exits = append(f.Exits, exit)
-	}
-	if strings.TrimSpace(room.Description) == "" {
-		f.Unmentioned = nil
 	}
 	f.HasHidden = room.Hidden || slices.ContainsFunc(w.Map.Regions, func(r world.Region) bool {
 		return r.ID == room.RegionID && r.Hidden
@@ -108,41 +102,6 @@ func roomFields(w world.World, room world.Room) *RoomFields {
 		}
 	}
 	return f
-}
-
-// sideWords are the words, as they begin, by which a Description can speak of a side.
-var sideWords = map[string][]string{
-	world.North: {"north"}, world.South: {"south"}, world.East: {"east"}, world.West: {"west"},
-	"up":   {"up", "above", "stair", "ladder", "climb"},
-	"down": {"down", "below", "beneath", "stair", "ladder", "descend"},
-}
-
-// fillerWords are words of a name that say nothing of which Room is meant.
-var fillerWords = []string{"the", "a", "an", "of", "and", "to", "in", "on", "at", "room"}
-
-// mentions says that a text can be read to speak of the exit: it has a word for the side, or a
-// word of the name of the Room that the exit leads to. It is generous on purpose, because a
-// warning that is wrong is worse than none.
-func mentions(text, side, name string) bool {
-	words := wordsOf(text)
-	begins := slices.Clone(sideWords[side])
-	named := wordsOf(name)
-	for _, part := range named {
-		if !slices.Contains(fillerWords, part) || len(named) == 1 {
-			// A plural or an ending in -y does not hide the word: "stable(s)", "galler(y|ies)".
-			if len(part) > 3 {
-				part = strings.TrimSuffix(strings.TrimSuffix(part, "s"), "y")
-			}
-			begins = append(begins, part)
-		}
-	}
-	return slices.ContainsFunc(words, func(word string) bool {
-		return slices.ContainsFunc(begins, func(b string) bool { return strings.HasPrefix(word, b) })
-	})
-}
-
-func wordsOf(text string) []string {
-	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 }
 
 func regionFields(w world.World, region world.Region) *RegionFields {

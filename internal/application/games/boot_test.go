@@ -54,10 +54,12 @@ func (s faultStore) World(ctx context.Context, key ident.WorldKey) (world.World,
 func openBootStore(t *testing.T) ports.Store {
 	t.Helper()
 	shipped := storetest.SampleShipped()
-	shipped.Worlds = append(shipped.Worlds, world.World{WorldMeta: world.WorldMeta{
+	death := world.World{WorldMeta: world.WorldMeta{
 		Key: "death_flag", Name: "Death Flag", NarratorMode: world.ModeNovel,
 		Perspective: world.PerspectiveSecond, Tense: world.TensePast,
-	}})
+	}}
+	death.Map = world.Map{ID: "death_flag", Name: "Death Flag", Regions: []world.Region{{ID: "home", Name: "Home", Rooms: []world.Room{{ID: "start", Name: "Bedroom"}}}}}
+	shipped.Worlds = append(shipped.Worlds, death)
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: fixedClock{}.Now})
 	if err != nil {
 		t.Fatal(err)

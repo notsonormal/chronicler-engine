@@ -6,6 +6,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
 // This file holds the page of an Event or a Nudge.
@@ -130,7 +131,7 @@ func eventFields(c world.Contents, t world.Trigger) *EventFields {
 	}
 	f.Lore, f.OtherLore = split(t.Loads.Lore, lore)
 	f.Loaded, f.OtherLoaded = split(t.Loads.Characters, characterOptions(c))
-	f.Together, f.Blocker = together(w, t)
+	f.Together, f.Blocker = worldcheck.Together(w, t)
 	return f
 }
 
@@ -172,29 +173,6 @@ func timing(w world.World, characters []world.Character, t world.Trigger, from s
 		out = append(out, "It happens once.")
 	}
 	return out
-}
-
-// together gives the names of the Events that can be due after the same Narration as t, with t, in
-// the order of the World. blocker is the first one before t that repeats, which t waits behind for
-// as long as its conditions stay met.
-func together(w world.World, t world.Trigger) (names []string, blocker string) {
-	before := true
-	for _, other := range w.Triggers {
-		switch {
-		case other.Key == t.Key:
-			before = false
-			names = append(names, other.DisplayName())
-		case other.Nudge == "" && rules.CanComeTogether(w, t, other):
-			names = append(names, other.DisplayName())
-			if before && other.Repeat && blocker == "" {
-				blocker = other.DisplayName()
-			}
-		}
-	}
-	if len(names) < 2 {
-		return nil, ""
-	}
-	return names, blocker
 }
 
 func objectiveOptions(w world.World) []Option {

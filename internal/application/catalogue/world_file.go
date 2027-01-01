@@ -14,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
 const (
@@ -221,6 +222,9 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	prepared, _, err := PrepareWorldImport(ctx, wf, "World file")
 	if err != nil {
 		return world.World{}, err
+	}
+	if faults := worldcheck.Faults(prepared.World); len(faults) > 0 {
+		return world.World{}, invalid(faults[0].Text)
 	}
 
 	existingWorlds, err := s.store.Worlds(ctx)

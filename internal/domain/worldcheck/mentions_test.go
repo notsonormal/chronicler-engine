@@ -1,4 +1,4 @@
-package worldeditor
+package worldcheck
 
 import "testing"
 

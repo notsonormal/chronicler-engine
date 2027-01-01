@@ -45,6 +45,7 @@ func SampleShipped() ports.Shipped {
 		{ID: "hall", Name: "Hall", Description: "Quiet.", Items: []string{"lamp"}, ImagePath: "data/images/hall.png"},
 	}}}
 	second := world.World{WorldMeta: world.WorldMeta{Key: "cellar", Name: "The Cellar", NarratorMode: world.ModeNovel, Perspective: world.PerspectiveThird, Tense: world.TensePast}}
+	second.Map = world.Map{ID: "cellar", Name: "The Cellar", Regions: []world.Region{{ID: "below", Name: "Below", Rooms: []world.Room{{ID: "start", Name: "Cellar Steps"}}}}}
 	return ports.Shipped{
 		Worlds:     []world.World{w, second},
 		Characters: []world.Character{ann, bob},

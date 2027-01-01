@@ -1,4 +1,4 @@
-{{define "worlds"}}{{with .List}}{{template "world-list" .}}{{end}}{{with .Page}}{{template "world-page" .}}{{end}}{{with .Quick}}{{template "quick-setup" .}}{{end}}{{with .Frame}}{{template "world-frame" .}}{{end}}{{with .Lines}}{{template "world-lines" .}}{{end}}{{with .Map}}{{template "world-map" .}}{{end}}{{end}}
+{{define "worlds"}}{{with .List}}{{template "world-list" .}}{{end}}{{with .Page}}{{template "world-page" .}}{{end}}{{with .Quick}}{{template "quick-setup" .}}{{end}}{{with .Frame}}{{template "world-frame" .}}{{end}}{{with .Lines}}{{template "world-lines" .}}{{end}}{{with .Map}}{{template "world-map" .}}{{end}}{{with .Check}}{{template "world-check" .}}{{end}}{{end}}
 {{define "world-list"}}
 <div class="world-screen world-sheet" data-world-address="{{.Address}}">
 <div class="world-column">
@@ -213,6 +213,7 @@
 <span class="saved-flag frame-saved" id="world-saved" data-keep="data-saved"></span>
 {{if .HasParts}}<button type="button" class="btn-cyan frame-list-button" id="world-list-button" aria-expanded="false" aria-controls="world-parts" data-keep="aria-expanded" data-world-parts>List of parts</button>{{end}}
 <div class="frame-steps">
+<a class="btn-cyan frame-check{{if .Stops}} has-stops{{end}}" id="world-check" href="{{.CheckHref}}"{{if .Checking}} aria-current="page"{{end}}>{{.CheckLabel}}</a>
 <button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
 <button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
 <button type="button" class="btn-cyan" id="world-versions" hx-get="{{.VersionsURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Versions</button>

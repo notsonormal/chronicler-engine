@@ -1,7 +1,6 @@
 package worldeditor
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -99,42 +98,4 @@ func count(n int, singular, plural string) string {
 		return strconv.Itoa(n) + " " + singular
 	}
 	return strconv.Itoa(n) + " " + plural
-}
-
-// TriggerFlag is something in a Trigger that keeps it from ever coming.
-type TriggerFlag struct {
-	KindLabel  string
-	MissingKey string
-	PlaceLabel string
-}
-
-// TriggerFlags says why a Trigger never comes, and is empty when it can.
-func TriggerFlags(w world.World, characters []world.Character, t world.Trigger, never map[ident.ObjectiveKey]bool) []TriggerFlag {
-	var flags []TriggerFlag
-	flag := func(kind, key, why string) {
-		flags = append(flags, TriggerFlag{KindLabel: kind, MissingKey: key, PlaceLabel: why})
-	}
-	if _, ok := w.Objective(t.Objective); !ok && t.Objective != "" {
-		flag("Objective", string(t.Objective), "is not in this World")
-	}
-	if objectives, _ := rules.CountedBy(w, t); len(objectives) > 0 &&
-		!slices.ContainsFunc(objectives, func(o world.Objective) bool { return !never[o.Key] }) {
-		flag("the Objective “"+objectives[0].DisplayName()+"”", "", "never starts")
-	}
-	if t.CharacterID != "" && !slices.ContainsFunc(characters, func(c world.Character) bool { return c.ID == t.CharacterID }) {
-		flag("Character", string(t.CharacterID), "is not in this World")
-	}
-	if (t.CharacterID == "") != (t.Requirement == nil) {
-		flag("Character", string(t.CharacterID), "has half a meeting condition")
-	}
-	if _, ok := w.Map.Room(t.RoomID); !ok && t.RoomID != "" {
-		flag("Room", string(t.RoomID), "is not on this World’s map")
-	}
-	if t.RegionID != "" && !w.Map.HasRegion(t.RegionID) {
-		flag("Region", string(t.RegionID), "is not on this World’s map")
-	}
-	if t.RoomID != "" && t.RegionID != "" {
-		flag("Region", string(t.RegionID), "stands beside a Room, and a condition names one place")
-	}
-	return flags
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
 // Frame is the editor of one World: the list of its parts, the page of the selected one and what
@@ -16,6 +17,7 @@ type Frame struct {
 	Name    string
 	CanUndo bool
 	CanRedo bool
+	Tally   Tally
 
 	// Current is the selected part. It is the World settings when the asked part is not there.
 	Current world.PartRef
@@ -83,7 +85,7 @@ func (r *Reader) Edit(ctx context.Context, key ident.WorldKey, part world.PartRe
 		return Frame{}, false, err
 	}
 	w := c.World
-	frame = Frame{Key: w.Key, Name: w.Name, CanUndo: undo, CanRedo: redo, Current: part, Find: find}
+	frame = Frame{Key: w.Key, Name: w.Name, CanUndo: undo, CanRedo: redo, Tally: checked(c).Tally, Current: part, Find: find}
 	frame.Groups = groups(c)
 	if part.Kind != world.PartSettings {
 		frame.Part = partPage(c, part)
@@ -122,7 +124,7 @@ func groups(c world.Contents) []Group {
 	triggers := func(objective ident.ObjectiveKey) (items []Item) {
 		for _, t := range w.Triggers {
 			if ownerOf(w, t) == objective {
-				items = append(items, Item{Ref: ref(world.PartTrigger, t.Key), Name: t.DisplayName(), Tag: t.Kind().String(), Flagged: len(TriggerFlags(w, c.CharacterList(), t, never)) > 0})
+				items = append(items, Item{Ref: ref(world.PartTrigger, t.Key), Name: t.DisplayName(), Tag: t.Kind().String(), Flagged: len(worldcheck.Flags(w, c.CharacterList(), t, never)) > 0})
 			}
 		}
 		return items
@@ -134,7 +136,7 @@ func groups(c world.Contents) []Group {
 		switch {
 		case never[key]:
 			item.Lacks = neverStartsMark
-		case unended(w, o):
+		case worldcheck.Unended(w, o):
 			item.Lacks = noEndingMark
 		}
 		objectives.Items = append(objectives.Items, item)

@@ -26,6 +26,9 @@ const (
 // CompassSides are the sides on which a Region can lie, and four of the sides of an exit.
 var CompassSides = []string{North, South, East, West}
 
+// ExitSides are the sides on which a Room can have an exit.
+var ExitSides = []string{North, South, East, West, "up", "down"}
+
 var oppositeSides = map[string]string{
 	North: South, South: North, East: West, West: East, "up": "down", "down": "up",
 }

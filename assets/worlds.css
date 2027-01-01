@@ -1572,3 +1572,61 @@ a.btn-cyan {
     text-decoration: underline;
     cursor: pointer;
 }
+
+.world-check {
+    display: flex;
+    flex-direction: column;
+}
+
+.check-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.check-page {
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.check-page section {
+    margin-top: 20px;
+}
+
+.check-page ul {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+}
+
+.check-page li a {
+    display: block;
+    padding: 8px 10px;
+    border-left: 3px solid var(--color-accent-ok);
+    margin-bottom: 4px;
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.check-page li a:hover {
+    text-decoration: underline;
+}
+
+.check-stops h3 {
+    color: var(--color-accent-red);
+}
+
+.check-stops li a {
+    border-left-color: var(--color-accent-red);
+}
+
+.check-common summary {
+    cursor: pointer;
+    padding: 8px 10px;
+}
+
+.frame-steps .frame-check.has-stops {
+    color: var(--color-accent-red);
+    border-color: var(--color-accent-red);
+}

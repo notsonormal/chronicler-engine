@@ -6,6 +6,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
 // PartPage is the page of one part, with the fields of its kind.
@@ -28,7 +29,7 @@ type PartPage struct {
 	// Facts are short lines on the part, such as when a Trigger fires.
 	Facts []string
 	// Flags say why a Trigger never fires.
-	Flags []TriggerFlag
+	Flags []worldcheck.Flag
 	// CanMoveUp and CanMoveDown say how a Trigger can move among the Triggers of the World.
 	CanMoveUp   bool
 	CanMoveDown bool
@@ -72,7 +73,7 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		t := w.Triggers[i]
 		page.Name, page.Noun = t.DisplayName(), t.Kind().String()
 		page.Event = eventFields(c, t)
-		page.Flags = TriggerFlags(w, c.CharacterList(), t, story.NeverStarts(w.Objectives, w.Scenarios))
+		page.Flags = worldcheck.Flags(w, c.CharacterList(), t, story.NeverStarts(w.Objectives, w.Scenarios))
 		page.Facts = []string{"Key: " + string(t.Key)}
 		_, _, page.CanMoveUp = w.TriggerNeighbour(t.Key, world.MoveUp)
 		_, _, page.CanMoveDown = w.TriggerNeighbour(t.Key, world.MoveDown)

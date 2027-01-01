@@ -161,6 +161,14 @@ func (s *server) worldsPart(ctx context.Context, opts screenOptions) (string, er
 		if found {
 			return s.worldMap(ctx, screen)
 		}
+	case render.ScreenCheck:
+		page, found, err := s.Editor.Check(ctx, address.World)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return s.Renderer.WorldCheck(page)
+		}
 	case render.ScreenWorlds:
 	}
 	list, err := s.Editor.List(ctx)
