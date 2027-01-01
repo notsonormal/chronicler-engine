@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// The preset ID that ModePresets makes for a type and a Narrator Mode.
 func PresetID(kind preset.Type, mode string) string { return string(kind) + "_" + mode }
 
 func ModePresets(s *ports.Shipped) {
@@ -54,7 +53,6 @@ func NewWorld(key, name, mode string) world.World {
 	return w
 }
 
-// A Persona of a World, or a free one when worldKey is empty.
 func NewPersona(key, name, worldKey string) world.Persona {
 	return world.Persona{
 		Key: ident.PersonaKey(key), WorldKey: ident.WorldKey(worldKey),
@@ -69,8 +67,6 @@ func WithCatalogue(worlds []world.World, personas []world.Persona) Option {
 	})
 }
 
-// Makes the Game through the service, as POST /games does, and adopts it as the App's Game.
-// A nil settings starts from the World's.
 func (a *App) StartGame(worldKey, personaKey string, chosen *story.GameSettings) ident.GameID {
 	a.T.Helper()
 	id, err := a.Games.Create(context.Background(), games.CreateRequest{
@@ -126,4 +122,42 @@ func (a *App) GameNames() []string {
 		names = append(names, g.Name)
 	}
 	return names
+}
+
+func (a *App) GameSettingsFormValues(id ident.GameID) url.Values {
+	a.T.Helper()
+	f, ok, err := a.Reader.GameSettingsForm(context.Background(), id)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	if !ok {
+		a.T.Fatalf("Game %d not found in GameSettingsForm", id)
+	}
+	v := url.Values{
+		"display_name":              {f.DisplayName},
+		"narrator_mode":             {SelectedChoiceValue(f.Mode)},
+		"narrative_perspective":     {SelectedChoiceValue(f.Perspectives)},
+		"narrative_tense":           {SelectedChoiceValue(f.Tenses)},
+		"system_preset_id":          {SelectedPresetValue(f.System)},
+		"quantifier_preset_id":      {SelectedPresetValue(f.Quantifier)},
+		"objective_check_preset_id": {SelectedPresetValue(f.ObjectiveCheck)},
+		"impersonate_preset_id":     {SelectedPresetValue(f.Impersonate)},
+		"options_preset_id":         {SelectedPresetValue(f.Options)},
+	}
+	if f.OptionsAlwaysOn {
+		v.Set("options_always_on", "true")
+	}
+	if f.AllowRoomChange {
+		v.Set("allow_room_change", "true")
+	}
+	if nudges := SelectedChoiceValue(f.Nudges); nudges != "" {
+		v.Set("nudges", nudges)
+	}
+	if events := SelectedChoiceValue(f.Events); events != "" {
+		v.Set("events", events)
+	}
+	if f.AuthorsNote != "" {
+		v.Set("authors_note", f.AuthorsNote)
+	}
+	return v
 }
