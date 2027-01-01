@@ -378,6 +378,26 @@ test("on a phone the list of parts opens from a button and closes when a part is
   await expect(list).toBeHidden();
 });
 
+// In Lightpanda the reload does not keep the group closed, so this runs in Chromium.
+// [docs/specs/browser_worlds.md] SCENARIO: 21
+test("a group that the person closed in the list stays closed over a reload", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", "gabriella");
+  const group = page.locator(".frame-group", { has: page.locator('a[aria-current="true"]') });
+  const characters = page.locator(".frame-group", { has: page.locator("summary", { hasText: "Characters" }) });
+  await expect(group).toHaveAttribute("open", "");
+
+  await characters.locator("summary").click();
+  await expect(characters).not.toHaveAttribute("open", "");
+  await page.reload();
+
+  await expect(page.locator(".frame-part h2")).toHaveText("Gabriella");
+  await expect(characters).not.toHaveAttribute("open", "");
+});
+
 /** Holds every POST back for a moment, as a slow connection does. */
 async function slowSaves(page: Page): Promise<void> {
   await page.route("**/worlds/redmist_estate/**", async (route) => {

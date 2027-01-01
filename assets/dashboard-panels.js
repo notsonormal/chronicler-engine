@@ -86,14 +86,24 @@ document.addEventListener(
 );
 
 // The group of the part that is shown opens once, even if the person had folded it, and the list
-// scrolls to the part.
+// scrolls to the part. The part is kept over a reload, so that a group that the person closes
+// after that stays closed.
+const WORLDS_REVEALED_KEY = "chronicle.worldsRevealed";
 let revealedWorldPart = "";
+try {
+  revealedWorldPart = sessionStorage.getItem(WORLDS_REVEALED_KEY) || "";
+} catch (e) {
+}
 
 function revealWorldPart(panel, saved) {
   const selected = panel.querySelector('.frame-list [aria-current="true"]');
   const id = selected ? selected.id : "";
   if (id === revealedWorldPart) return;
   revealedWorldPart = id;
+  try {
+    sessionStorage.setItem(WORLDS_REVEALED_KEY, id);
+  } catch (e) {
+  }
   if (!selected) return;
   const group = selected.closest("details[data-tree-node]");
   if (group) {

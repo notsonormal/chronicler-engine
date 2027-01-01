@@ -230,3 +230,11 @@ Then the header says that System preset is now Mode default, and the select offe
 When the client chooses a Novel preset and reloads the page
 Then the select shows that preset
 ```
+
+#### Scenario 21: A group that the person closed in the list stays closed over a reload
+
+```gherkin
+Given the World editor with a Character shown
+When the client closes the group of the Characters and reloads the page
+Then the group is still closed
+```
