@@ -29,7 +29,7 @@ A static, authored template of the places, people and plot that a Game plays. Ma
 _Avoid_: Setting, environment
 
 **Version**:
-A World with its Characters and World Personas as it stood at one point of its editing. A sitting of edits with less than an hour between them makes one Version, and the newest Version is the World as it is now.
+A World with its Characters and World Personas as it stood at one point of its editing. Version 1 is the World before its first edit. Edits with less than an hour between them make one Version, a restore of an earlier Version starts a new one, and the newest Version is the World as it is now.
 _Avoid_: Revision, snapshot, backup
 
 **World file**:
@@ -169,7 +169,7 @@ _Avoid_: Scene entry, Summary, recap, chapter
 
 **Swipe**:
 One of the texts of a Message, with its own Swipe state. Every Message has at least one Swipe, and exactly one of them is active.
-_Avoid_: Variant, version, alternate
+_Avoid_: Variant, alternate
 
 ### What the player asks for
 

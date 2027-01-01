@@ -135,7 +135,7 @@ type Store interface {
 	// UpdateWorld runs edit on the World with its Characters and World Personas, and saves what the
 	// edit changed in one atomic transaction: the records, the images of Contents.NewImages that they
 	// name, and the history of the World, which takes the change at the time of the Store's clock
-	// (world.EditWrite). It is the only edit of a Character and of a World Persona. The first change
+	// (world.EditWrite). A Character or a World Persona is edited through it or RevertWorld. The first change
 	// of a shipped World or card stores a user copy of that one record, which for a World is the whole
 	// World without its cards. An image stays while a record or the history of a World names it. An
 	// error of edit comes back unchanged. edit must not call the Store and must not change the World

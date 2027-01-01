@@ -312,3 +312,71 @@ func TestARunningGamePlaysTheEditedStory(t *testing.T) {
 	contains(t, reqUserPrompt(calls[0]), objBlockOf(newDirection))
 	assertObjectives(t, readObjDebug(t, a), "arrive current 1", cellar+" waiting", "leave waiting", "end waiting")
 }
+
+// [docs/specs/story_editor.md] SCENARIO: 9
+func TestUndoTakesBackAnEditOfACharacterAndOfAWorldPersona(t *testing.T) {
+	t.Parallel()
+	a := appWithCards(t)
+	for uri, form := range map[string]map[string]string{
+		"/worlds/keep/characters/aria": {"name": "Ada", "relationships_json": "[]"},
+		"/worlds/keep/personas/hero":   {"name": "Hera"},
+	} {
+		if rec := postMultipart(t, a, uri, form); rec.Code != http.StatusOK {
+			t.Fatalf("POST %s = %d %s", uri, rec.Code, rec.Body)
+		}
+	}
+	for range 2 {
+		note, _ := mustPost(t, a, "/worlds/keep/undo", nil)
+		contains(t, note, "Undone: ")
+	}
+	if got := requireChar(t, a, "keep", "aria").Name; got != "Aria" {
+		t.Errorf("the Character is %q", got)
+	}
+	if got := requirePersona(t, a, "hero").Name; got != "Hero" {
+		t.Errorf("the Persona is %q", got)
+	}
+}
+
+// [docs/specs/story_editor.md] SCENARIO: 10
+func TestUndoBringsBackADeletedCharacterThatCameWithChronicler(t *testing.T) {
+	t.Parallel()
+	a := appWithCards(t)
+	before := requireChar(t, a, "keep", "aria")
+	mustPost(t, a, "/worlds/keep/characters/aria/delete", url.Values{"name": {"Aria"}})
+	note, _ := mustPost(t, a, "/worlds/keep/undo", nil)
+	contains(t, note, "Undone: ")
+	if got := requireChar(t, a, "keep", "aria"); !reflect.DeepEqual(got, before) {
+		t.Errorf("the Character is %+v, want %+v", got, before)
+	}
+}
+
+// [docs/specs/story_editor.md] SCENARIO: 11
+func TestUndoIsRefusedForAPersonaThatAGameUses(t *testing.T) {
+	t.Parallel()
+	a := appWithCards(t)
+	if rec := postMultipart(t, a, "/worlds/keep/personas", map[string]string{"key": "guest", "name": "Guest"}); rec.Code != http.StatusOK {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.Post("/games", harness.CreateForm(t, a, "keep", "guest")); rec.Code != http.StatusOK {
+		t.Fatalf("create Game = %d %s", rec.Code, rec.Body)
+	}
+	rec := a.Post("/worlds/keep/undo", nil)
+	if lines := errorLines(t, rec.Body.String()); rec.Code != http.StatusBadRequest || len(lines) == 0 ||
+		!strings.Contains(lines[0], "Cannot delete Persona used by 1 Game") {
+		t.Errorf("undo = %d %q, want a 400 that names the Game", rec.Code, lines)
+	}
+	if got := requirePersona(t, a, "guest").Name; got != "Guest" {
+		t.Errorf("the Persona is %q", got)
+	}
+}
+
+// appWithCards has the World "keep" with the Character "aria" and the World Persona "hero", as
+// they come with Chronicler.
+func appWithCards(t *testing.T) *harness.App {
+	t.Helper()
+	return harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds = []world.World{seedWorld("keep", "Keep", world.ModeNovel, world.PerspectiveThird)}
+		s.Characters = []world.Character{makeChar("keep", "aria", "Aria")}
+		s.Personas = []world.Persona{{Key: "hero", WorldKey: "keep", CardSheet: world.CardSheet{Name: "Hero"}}}
+	}))
+}
