@@ -400,7 +400,7 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	}
 	dstGID := initialGame(t, dst)
 	if fmt.Sprint(dstGID) != xGame {
-		t.Fatalf("initial Game = %d, want X-Game %s", dstGID, xGame)
+		t.Fatalf("Initial Game = %d, want X-Game %s", dstGID, xGame)
 	}
 	dst.Game = dstGID
 

@@ -82,7 +82,7 @@ func (p *product) initialGameProblems(rules []InitialGameReadRule, places []Init
 		rules:         symbolRules,
 		places:        allowed,
 		forbiddenMsg: func(rel, fnName string, line int, target string) string {
-			return fmt.Sprintf("%s:%d (%s): forbidden read of stored initial Game via %s", rel, line, fnNameOrTop(fnName), target)
+			return fmt.Sprintf("%s:%d (%s): forbidden read of stored Initial Game via %s", rel, line, fnNameOrTop(fnName), target)
 		},
 		extraNodeCheck: checkInitialGameSQLLiteral,
 	})

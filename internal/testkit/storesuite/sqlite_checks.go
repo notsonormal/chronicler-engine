@@ -137,7 +137,7 @@ func testDanglingInitialGamePointer(t *testing.T, design storetest.Design) {
 	storetest.WantOK(t, "CreateGame probe", err)
 	storetest.WantOK(t, "close before raw delete", st.Close())
 
-	// Foreign keys are off so the initial Game pointer is left dangling.
+	// Foreign keys are off so the Initial Game pointer is left dangling.
 	raw := openRawSQLite(t, path)
 	if removed := deleteRowsWithSentinel(t, raw, sentinelName); removed == 0 {
 		t.Fatal("failed to locate and remove probe Game row via raw SQL")

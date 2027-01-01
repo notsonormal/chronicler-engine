@@ -113,7 +113,7 @@ func TestResetAnswersEmpty200WithoutRefreshAndMakesNewGameTheInitialGame(t *test
 	}
 	after := initialGame(t, a)
 	if after == before {
-		t.Fatalf("initial Game did not change from %d", before)
+		t.Fatalf("Initial Game did not change from %d", before)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestResetKeepsDisplayNameAndGameSettings(t *testing.T) {
 	}
 	newID := initialGame(t, a)
 	if newID == oldID {
-		t.Fatal("initial Game did not change")
+		t.Fatal("Initial Game did not change")
 	}
 	gotForm, found, err := a.Reader.GameSettingsForm(context.Background(), newID)
 	if err != nil || !found {

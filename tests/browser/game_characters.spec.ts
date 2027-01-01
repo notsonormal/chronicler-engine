@@ -226,7 +226,7 @@ test("clicking Use the World's text restores the World's text in place", async (
 });
 
 // [docs/specs/browser_game_characters.md] SCENARIO: 6
-test("a conflict on Save shows the new current text beside the typed draft without losing the draft", async ({ page, launch }) => {
+test("a conflict on Save shows the new current text beside the typed unsaved text without losing it", async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
   await openContextCardEditor(page, "context-edit-character-alec");
@@ -251,25 +251,25 @@ test("a conflict on Save shows the new current text beside the typed draft witho
   });
   expect(worldEditResp.ok()).toBe(true);
 
-  await dialog.locator("#game-card-secrets").fill("Player draft secret.");
+  await dialog.locator("#game-card-secrets").fill("Player unsaved secret.");
   await dialog.locator('button[type="submit"]').click();
 
   await expect(dialog).toBeVisible();
   const secretsField = dialog.locator('[data-game-field="secrets"]');
   await expect(secretsField).toHaveClass(/is-conflicted/);
   await expect(secretsField.locator(".game-card-conflict-current")).toHaveText("World secret added by author.");
-  await expect(dialog.locator("#game-card-secrets")).toHaveValue("Player draft secret.");
+  await expect(dialog.locator("#game-card-secrets")).toHaveValue("Player unsaved secret.");
 
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
   await page.locator("#context-edit-character-alec").click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("#game-card-secrets")).toHaveValue("Player draft secret.");
+  await expect(dialog.locator("#game-card-secrets")).toHaveValue("Player unsaved secret.");
 });
 
 // [docs/specs/browser_game_characters.md] SCENARIO: 7
-test("saving while the Game is busy shows the inline error slot and keeps the typed draft", async ({ page, launch }) => {
+test("saving while the Game is busy shows the inline error slot and keeps the typed unsaved text", async ({ page, launch }) => {
   const engine = await launch({ narration: [{ text: "Slow reply.", hold: true }] });
   await openDashboard(page, engine);
 
@@ -278,14 +278,14 @@ test("saving while the Game is busy shows the inline error slot and keeps the ty
 
   await openContextCardEditor(page, "context-edit-character-alec");
   const dialog = page.locator("#edit-dialog");
-  await dialog.locator("#game-card-secrets").fill("Draft typed while busy.");
+  await dialog.locator("#game-card-secrets").fill("Unsaved text typed while busy.");
   await dialog.locator('button[type="submit"]').click();
 
   const errorSlot = dialog.locator('[data-error-slot="game-character-form"]');
   await expect(errorSlot).toBeVisible();
   await expect(errorSlot).toContainText("The Game is busy, so your changes to the card were not saved.");
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("#game-card-secrets")).toHaveValue("Draft typed while busy.");
+  await expect(dialog.locator("#game-card-secrets")).toHaveValue("Unsaved text typed while busy.");
 
   await engine.release("narration");
 });

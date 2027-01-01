@@ -21,7 +21,7 @@ Use these words with these meanings (the project glossary).
 
 | Word | Meaning |
 |---|---|
-| Game | One story played from one World with one Persona. Many are stored; one is the **stored initial Game** (the default when a tab names none), and each tab opens its own Game. |
+| Game | One story played from one World with one Persona. Many are stored; one is the **stored Initial Game** (the default when a tab names none), and each tab opens its own Game. |
 | Message | One entry of the story: an Input, a Narration or an event Narration. A Message has one or more **Swipes**. One Swipe is the active Swipe. |
 | Action | What the player submits: free text, or a slash command (`/guide`, `/impersonate`, `/options`). An empty Action is a **Continue**. |
 | Action box | The text box in which the player types an Action. |
@@ -266,7 +266,7 @@ For a request that this table does not list (Retrigger, the start of an Autoplay
 
 A Draft Job holds Send like a Narration Job. A Save of the Game settings is also refused while a run holds the Game. The busy refusal comes before the Display name check and the preset checks. A Job reads the settings of its Game once, when it starts. A Save that is accepted during its tail reaches no step of the Job, also no step that has not run yet. The Options Step and the write ahead keep the toggle, the Author's Note, the presets, the Perspective and the Tense that the Job started with, and the prompts carry them. A Save during the Options Step starts no step and cancels none: the step answers, and its set shows. The next Job reads the new settings. [(new scenario: options 32)] The story log renders its Edit, Delete, Retrigger, Previous swipe, Next swipe, Retry, Rewrite and Room change controls disabled during a tail (R33a). The active Game cannot be deleted: the request answers 400 "The Game "`<its Display name>`" was not deleted: Cannot delete the active game." A delete of another Game answers success. [(new scenario: options 32); actions 30; autoplay 13, 14, 32; screen 3, 38; story_memory 19; dashboard 23; games 14, 18, 20]
 
-**R27. A Stop ends every Job and the run of the target Game at once.** The Game is then idle with no failure line. A Stop of an idle Game clears its failure line. What the Job saved before the Stop stays, and nothing else is stored. The answer of a Stop is "reset" (§5a). A Stop acts on the request's named Game (or the initial Game when none is named) only. The Job of another Game goes on: the player opens or names that Game and presses Stop there. [dashboard 4, 16; autoplay 8, 9; (new scenario: games 54)]
+**R27. A Stop ends every Job and the run of the target Game at once.** The Game is then idle with no failure line. A Stop of an idle Game clears its failure line. What the Job saved before the Stop stays, and nothing else is stored. The answer of a Stop is "reset" (§5a). A Stop acts on the request's named Game (or the Initial Game when none is named) only. The Job of another Game goes on: the player opens or names that Game and presses Stop there. [dashboard 4, 16; autoplay 8, 9; (new scenario: games 54)]
 
 | Where the Job was held | Records after the Stop |
 |---|---|
@@ -289,11 +289,11 @@ A Draft Job holds Send like a Narration Job. A Save of the Game settings is also
 
 **R29. The late answer of a stopped Job changes nothing.** It stores no text and moves no Role's health. The next Job saves its own text. A reset or a delete of the Game has the same effect on the Job of that Game, at every Step: the late answer of a Quantifier call or an Options call leaves the new Game as the reset made it, with no room, no Character, no set and no Options failure from the old Job. A live tail Job's failed call does move the health of its Role. [dashboard 5; failure_display 22; rewrite 29; reset 3; (new scenario: reset 8)]
 
-**R30. A Job writes only to its own Game.** The Job goes on when the player switches the initial Game or opens another Game in a tab. A reset of the Game while a Job holds it leaves a new Game with its opening Narration only. A delete of another Game while a Job holds it answers success, and the Job's end leaves other Games idle. [games 14, 20; reset 3; autoplay 16]
+**R30. A Job writes only to its own Game.** The Job goes on when the player switches the Initial Game or opens another Game in a tab. A reset of the Game while a Job holds it leaves a new Game with its opening Narration only. A delete of another Game while a Job holds it answers success, and the Job's end leaves other Games idle. [games 14, 20; reset 3; autoplay 16]
 
 **R31. A request naming a gone Game is refused.** A browser tab opens one Game and may name it via `X-Chronicler-Game` (or `?game=`). When the named Game does not exist in storage (for example, deleted or reset by another tab, or an invalid id), the answer is 409. The first line is "The Game is gone, so `<the words of the request>`." The second line is "The request named a Game that does not exist." Nothing is written, the revision does not move, and a Stop of another Game does not happen. A header that names no Game is refused the same way. A reset that this tab sent also makes the old Game id gone until the tab's next load switches to the replacement Game. A refused send keeps the typed text in the Action box. [screen 4, 5, 7; browser_dashboard 31, 49]
 
-**R31a. A request that carries no Game name acts on the initial Game.** A request whose `X-Chronicler-Game` header is absent and whose `game` query is absent or empty acts on the stored initial Game (or the newest saved Game when unset); an `X-Chronicler-Game` header that is present but empty or invalid is refused with 409 as in R31. [screen 6] (The model's requests all name their Game, so the model does not hold this.)
+**R31a. A request that carries no Game name acts on the Initial Game.** A request whose `X-Chronicler-Game` header is absent and whose `game` query is absent or empty acts on the stored Initial Game (or the newest saved Game when unset); an `X-Chronicler-Game` header that is present but empty or invalid is refused with 409 as in R31. [screen 6] (The model's requests all name their Game, so the model does not hold this.)
 
 **R31b. With no stored Game, every Game-bound request without a named Game answers 400 and its body holds "No active game".** [screen 27]
 
@@ -307,11 +307,11 @@ A Draft Job holds Send like a Narration Job. A Save of the Game settings is also
 | step label of the tail (thinking) | only a tail runs and there is no failure line |
 | Ready (idle) | nothing holds the Game and there is no failure line |
 
-A read of the status that races with a new accept never answers Ready: a failed or busy Game never shows as idle. A second Job that fails while an earlier Job's tail runs shows its failure line at once, with Send enabled beside Stop and no pending row. A status display that cannot read its Game answers the missing-data line "The data for this request is missing: the game." and is not idle. With no active Game, the status display answers Ready. [dashboard 1, 9, 10, 24, 25; autoplay 15; failure_display 5]
+A read of the status that races with a new accept never answers Ready: a failed or busy Game never shows as idle. A second Job that fails while an earlier Job's tail runs shows its failure line at once, with Send enabled beside Stop and no pending row. A status display that cannot read its Game answers the missing-data line "The data for this request is missing: the game." and is not idle. With no Initial Game, the status display answers Ready. [dashboard 1, 9, 10, 24, 25; autoplay 15; failure_display 5]
 
 **R32a. The debug read of the busy state.** It answers true while a Job or a run holds the Game, also during a tail and between two Jobs of a run, and false otherwise. The debug state reports Busy (with the Step, when a Job runs), Failed or Idle. [dashboard 3, 6; autoplay 15]
 
-**R33. The action controls follow the busy state.** While a Job holds Send, Stop replaces Send, and More actions and Autoplay are disabled. While a run holds the Game, Send and Autoplay are disabled and Stop is present. While a tail runs, Send and More actions are enabled beside Stop, and Autoplay is disabled. More actions then offers the Action requests only: the Retry-like requests of the story log stay disabled (R26). While a Draft Job runs, Stop replaces Send. A Game with a failure line is not busy: its controls are enabled. With no active Game, or when the status cannot be read, the controls are enabled. [dashboard 11, 12, 13, 14, 15, 17, 22, 23; autoplay 27]
+**R33. The action controls follow the busy state.** While a Job holds Send, Stop replaces Send, and More actions and Autoplay are disabled. While a run holds the Game, Send and Autoplay are disabled and Stop is present. While a tail runs, Send and More actions are enabled beside Stop, and Autoplay is disabled. More actions then offers the Action requests only: the Retry-like requests of the story log stay disabled (R26). While a Draft Job runs, Stop replaces Send. A Game with a failure line is not busy: its controls are enabled. With no Initial Game, or when the status cannot be read, the controls are enabled. [dashboard 11, 12, 13, 14, 15, 17, 22, 23; autoplay 27]
 
 **R33a. The other controls of the screen follow the busy state.** While a Job or a run holds the Game, the story log's Edit, Delete, Retrigger, Previous swipe, Next swipe, Retry, Rewrite and Room change controls are disabled. While a Job holds Send or a run holds the Game, the Game settings form shows Save disabled, with the reason. After Send frees during a tail, Save is enabled. The dock shows the stored set only while Send is free: it shows no offered set while a Job holds Send or a run holds the Game, and shows the offered set during a tail. Its controls are never disabled, and a stored Options failure shows also while Send is held. [actions 30; autoplay 20, 21, 22, 24; dashboard 3, 18; story_memory 19]
 
@@ -371,7 +371,7 @@ A write ahead that fails keeps the Narration, leaves the Game idle and shows no 
 
 ## 5. Screen sync as far as the busy state shows
 
-**R41. Every change of the busy state raises the revision.** That means: the accept of a Job, a Job that reaches its first Step, a Job that ends, a Stop, the start of an Autoplay run, the end of a run, also for a Game other than the stored initial Game (or open in another tab). A committed write to a Rewrite chat also raises it. A save that fails leaves it. The answer of `GET /changes` holds a server id (the same in every answer of one server process) and the revision, which starts again in a new process. [changes 2, 5, 6, 7, 8; rewrite 44]
+**R41. Every change of the busy state raises the revision.** That means: the accept of a Job, a Job that reaches its first Step, a Job that ends, a Stop, the start of an Autoplay run, the end of a run, also for a Game other than the stored Initial Game (or open in another tab). A committed write to a Rewrite chat also raises it. A save that fails leaves it. The answer of `GET /changes` holds a server id (the same in every answer of one server process) and the revision, which starts again in a new process. [changes 2, 5, 6, 7, 8; rewrite 44]
 
 **R42. Every answer to a request carries the revision of the engine after its write.** A success, a refusal and a failure all carry it. A refusal carries the current revision and does not move it. [screen 1, 2, 3]
 
@@ -450,4 +450,4 @@ Earlier versions of this spec listed 15 conflicts and gaps between the scenarios
 - Pruning of call records.
 - The Trigger Role as a state of the model: R39 states it, the model does not hold it.
 - The statuses 405, 415 and 422 of a malformed request, and the 403 of a form from another site.
-- That the active Game names a stored Game. The model checks only that a removed Game holds no Job and no run (`GoneGameHoldsNothing`).
+- That the Initial Game names a stored Game. The model checks only that a removed Game holds no Job and no run (`GoneGameHoldsNothing`).

@@ -29,7 +29,7 @@ const (
 	NamesGame RefKind = iota
 	// Refused like a stale page (R31); the page sends it after its own reset or create.
 	NamesNoGame
-	// Acts on the stored initial Game (R31a).
+	// Acts on the stored Initial Game (R31a).
 	NamesNothing
 )
 
@@ -216,10 +216,10 @@ type Engine interface {
 	StartAutoplay(ctx context.Context, game GameRef, cycles *int) Reply
 	// Never refused as busy; ends every Job and run on the target Game immediately (R27, R27a, R29).
 	Stop(ctx context.Context, game GameRef) Reply
-	// Sets the stored initial Game only when the reset Game was initial or none was set (R30).
+	// Sets the stored Initial Game only when the reset Game was initial or none was set (R30).
 	Reset(ctx context.Context, game GameRef) (Reply, GameID)
 	HoldGameCreate(create func() (GameID, error)) (GameID, error)
-	// Updates the stored initial Game pointer without stopping running Jobs (R23c, R30).
+	// Updates the stored Initial Game pointer without stopping running Jobs (R23c, R30).
 	SwitchGame(ctx context.Context, game GameID) Reply
 	// Refused if game is open in requester; otherwise stops its Job or run and deletes it (R23c, R26, R30).
 	RemoveGame(ctx context.Context, requester GameRef, game GameID) Reply

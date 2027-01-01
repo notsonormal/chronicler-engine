@@ -114,7 +114,7 @@ func TestAJobOfAGameThatIsNotTheInitialGameStillRaisesTheRevision(t *testing.T) 
 		t.Fatal(err)
 	}
 	if initial, _, _ := a.Games.Initial(context.Background()); initial != second {
-		t.Fatal("the second Game is not the initial Game")
+		t.Fatal("the second Game is not the Initial Game")
 	}
 	created := revisionOf(t, a)
 	release()

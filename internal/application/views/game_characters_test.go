@@ -103,10 +103,10 @@ func TestGameCharacterPreviewAndCardOverlay(t *testing.T) {
 	if card.Name != "Bob" || len(card.Fields) != 5 {
 		t.Fatalf("unexpected card: %+v", card)
 	}
-	card.ApplyConflictAndDraft(
+	card.ApplyConflictAndUnsaved(
 		"Conflict",
 		[]jobspec.CardFieldConflict{{Field: story.FieldScenario, CurrentText: "Bob story scenario", LastEditor: story.EditorStory}},
-		map[story.CardField]string{story.FieldScenario: "Bob player draft"},
+		map[story.CardField]string{story.FieldScenario: "Bob player unsaved"},
 		nil,
 	)
 	var scen views.GameCardFieldView
@@ -115,7 +115,7 @@ func TestGameCharacterPreviewAndCardOverlay(t *testing.T) {
 			scen = fld
 		}
 	}
-	if !scen.HasConflict || scen.DraftText != "Bob player draft" || scen.ConflictCurrentText != "Bob story scenario" {
+	if !scen.HasConflict || scen.UnsavedText != "Bob player unsaved" || scen.ConflictCurrentText != "Bob story scenario" {
 		t.Fatalf("unexpected scenario conflict view: %+v", scen)
 	}
 }
@@ -166,13 +166,13 @@ func TestGameCharacterCardFiltersPresentPartnersFromAddOptions(t *testing.T) {
 		card.PartnerOptions[1].Kind != story.CardCharacter || card.PartnerOptions[1].ID != "cara" {
 		t.Fatalf("PartnerOptions = %+v, want [character:ann, character:cara]", card.PartnerOptions)
 	}
-	card.ApplyConflictAndDraft(
+	card.ApplyConflictAndUnsaved(
 		"Conflict",
 		nil,
 		nil,
-		[]views.GameRelationshipDraftItem{{PartnerKind: story.CardCharacter, PartnerID: "cara", NewText: "Draft"}},
+		[]views.GameRelationshipUnsavedItem{{PartnerKind: story.CardCharacter, PartnerID: "cara", NewText: "Unsaved"}},
 	)
 	if len(card.Relationships) != 2 || card.Relationships[1].PartnerName != "Cara" {
-		t.Fatalf("added draft relationship missing partner name: %+v", card.Relationships)
+		t.Fatalf("added unsaved relationship missing partner name: %+v", card.Relationships)
 	}
 }

@@ -167,7 +167,7 @@ Then the story log loads exactly once
 And the Games tab holds no content
 ```
 
-#### Scenario 16: An error or refusal keeps the dialog open with its draft
+#### Scenario 16: An error or refusal keeps the dialog open with its unsaved text
 
 ```gherkin
 Given the Game settings form is open in the edit dialog with a changed name, Mode, and presets
@@ -236,7 +236,7 @@ And the Quantifier role select shows no request in flight
 And it shows the connection that the engine renders, not the client's choice
 ```
 
-#### Scenario 22: No part of any tab holds a draft control
+#### Scenario 22: No part of any tab holds an unsaved-text control
 
 ```gherkin
 Given the dashboard is loaded
@@ -295,7 +295,7 @@ And the new button posts to "/added"
 Given an element added to the page holds a child with a view state marked to be kept, and a story-log entry in edit
 When new markup is written over them the way a screen load writes a part
 Then the kept state keeps its value
-And the entry in edit keeps its draft
+And the entry in edit keeps its unsaved text
 ```
 
 #### Scenario 28: Writing new markup skips a button whose request is in flight

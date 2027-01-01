@@ -24,7 +24,7 @@ When the client GET /fragment/game/characters/:id/view for the second Character
 Then the response shows "No public details yet."
 ```
 
-#### Scenario 2: Opening a Character or Persona card omits Name, Key, and Inventory and shows waiting story changes
+#### Scenario 2: Opening a Character or Persona card omits Name, Key, and Inventory and shows waiting Card changes
 
 ```gherkin
 Given a Game with a Character present, a second Character absent, and a Persona
@@ -57,7 +57,7 @@ Then the response is 200
 And the next Narration prompt omits the Persona relationship line and includes the new relationship toward the second Character
 ```
 
-#### Scenario 5: Resetting a field with "Use the World's text" follows the World and covers earlier story changes
+#### Scenario 5: Resetting a field with "Use the World's text" follows the World and covers earlier Card changes
 
 ```gherkin
 Given a Game where a Character field has a Player change and a later applied Card change
@@ -74,24 +74,24 @@ Then the Game's card and next Narration prompt immediately show the updated Worl
 Given a Game where a field has a Player change followed by an applied Card change
 When the client POST /game/characters/card-change with undone="true"
 Then the response is 200 with an empty body
-And the card form shows the Player's text, "Changed by you", and a "Redo" button for the undone story change
+And the card form shows the Player's text, "Changed by you", and a "Redo" button for the undone Card change
 When the player Rewrites and uses a Draft on the last Message
-Then the undone mark stays and the undone story change does not return in prompts
+Then the undone mark stays and the undone Card change does not return in prompts
 When the client POST /game/characters/card-change with undone="false"
 Then the response is 200 and the Card change is active again with "Changed by the story" and an "Undo" button
 ```
 
-#### Scenario 7: A concurrent World or story change refuses the save with 409 and shows the current text beside the draft
+#### Scenario 7: A concurrent World or Card change refuses the save with 409 and shows the current text beside the unsaved text
 
 ```gherkin
 Given a Game whose card dialog was opened with the starting text of a field
-When the World's author or a Card change alters that field before the player submits POST /game/characters/save with a draft text
+When the World's author or a Card change alters that field before the player submits POST /game/characters/save with unsaved text
 Then the response is 409 with X-Chronicler-Card-Conflict set to "1" and X-Revision
-And the response body re-renders the form holding the player's typed draft text in the textarea and showing the new current text beside it
-And submitting the form again with the updated starting text saves the draft cleanly
+And the response body re-renders the form holding the player's typed unsaved text in the textarea and showing the new current text beside it
+And submitting the form again with the updated starting text saves the unsaved text cleanly
 ```
 
-#### Scenario 8: A World edit after a player edit shows the World-changed notice, and a skipped story change shows its notice
+#### Scenario 8: A World edit after a Player change shows the World-changed notice, and a skipped Card change shows its notice
 
 ```gherkin
 Given a Game with a Player change on one field

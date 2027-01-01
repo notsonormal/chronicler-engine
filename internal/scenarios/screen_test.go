@@ -424,7 +424,7 @@ func TestTwoTabsPlayIndependentlyThroughNamedRequests(t *testing.T) {
 		t.Fatalf("debug state: %d %s / %d %s", d1.Code, d1.Body, d2.Code, d2.Body)
 	}
 	if initial := initialGame(t, a); initial != g2 {
-		t.Fatalf("initial Game = %s, want %s", initial, g2)
+		t.Fatalf("Initial Game = %s, want %s", initial, g2)
 	}
 	room1 := "/fragment/message/" + strconv.FormatInt(int64(log1.Entries[len(log1.Entries)-1].ID), 10) + "/room"
 	if rec := a.Get(room1, "X-Chronicler-Game", g1.String()); rec.Code != 200 {

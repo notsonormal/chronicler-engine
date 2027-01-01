@@ -136,13 +136,13 @@ func main() {
 	}
 	joined := strings.Join(problems, "\n")
 	for _, want := range []string{
-		"internal/application/games/games.go:15 (BadDirect): forbidden read of stored initial Game via ports.Store.InitialGame",
-		"internal/application/games/games.go:20 (BadMethodValue): forbidden read of stored initial Game via ports.Store.InitialGame",
-		"internal/application/games/games.go:26 (BadHelperValue): forbidden read of stored initial Game via ports.ResolveInitialGame",
-		"internal/adapters/http/server/bad.go:11 (ReadConcreteGameSvc): forbidden read of stored initial Game via httpkit.GameLookup.Initial",
-		"internal/adapters/http/server/bad.go:15 (ReadConcreteSQLite): forbidden read of stored initial Game via ports.Store.InitialGame",
-		"internal/adapters/http/server/bad.go:20 (ReadMethodExpr): forbidden read of stored initial Game via ports.Store.InitialGame",
-		"internal/adapters/http/server/bad.go:25 (ReadIfaceValue): forbidden read of stored initial Game via httpkit.GameLookup.Initial",
+		"internal/application/games/games.go:15 (BadDirect): forbidden read of stored Initial Game via ports.Store.InitialGame",
+		"internal/application/games/games.go:20 (BadMethodValue): forbidden read of stored Initial Game via ports.Store.InitialGame",
+		"internal/application/games/games.go:26 (BadHelperValue): forbidden read of stored Initial Game via ports.ResolveInitialGame",
+		"internal/adapters/http/server/bad.go:11 (ReadConcreteGameSvc): forbidden read of stored Initial Game via httpkit.GameLookup.Initial",
+		"internal/adapters/http/server/bad.go:15 (ReadConcreteSQLite): forbidden read of stored Initial Game via ports.Store.InitialGame",
+		"internal/adapters/http/server/bad.go:20 (ReadMethodExpr): forbidden read of stored Initial Game via ports.Store.InitialGame",
+		"internal/adapters/http/server/bad.go:25 (ReadIfaceValue): forbidden read of stored Initial Game via httpkit.GameLookup.Initial",
 		"internal/adapters/http/server/bad.go:29 (RawSQL): forbidden reference to SQL table active_game",
 	} {
 		if !strings.Contains(joined, want) {

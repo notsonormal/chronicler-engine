@@ -32,11 +32,11 @@
 </div>
 <div class="game-card-conflict-col">
 <span class="game-card-conflict-title">Your text</span>
-<textarea id="{{.InputID}}" name="{{.InputName}}" rows="{{.Rows}}" data-field-key="{{.FieldKey}}">{{.DraftText}}</textarea>
+<textarea id="{{.InputID}}" name="{{.InputName}}" rows="{{.Rows}}" data-field-key="{{.FieldKey}}">{{.UnsavedText}}</textarea>
 </div>
 </div>
 {{else}}
-<textarea id="{{.InputID}}" name="{{.InputName}}" rows="{{.Rows}}" data-field-key="{{.FieldKey}}">{{.DraftText}}</textarea>
+<textarea id="{{.InputID}}" name="{{.InputName}}" rows="{{.Rows}}" data-field-key="{{.FieldKey}}">{{.UnsavedText}}</textarea>
 {{end}}
 {{if .WorldChanged}}<p class="game-card-notice game-card-notice-world">The World's text changed since you edited this. World text: <span class="game-card-quote">{{if .WorldText}}{{.WorldText}}{{else}}(empty){{end}}</span></p>{{end}}
 {{range .SkippedStoryChanges}}<p class="game-card-notice game-card-notice-skipped">A Card change was skipped because the passage changed: {{.Reason}}</p>{{end}}
@@ -86,11 +86,11 @@
 </div>
 <div class="game-card-conflict-col">
 <span class="game-card-conflict-title">Your text</span>
-<textarea rows="2" data-rel-text data-field-key="{{.FieldKey}}" aria-label="Relationship with {{.PartnerName}}" placeholder="Leave blank to remove this relationship in this Game">{{.DraftText}}</textarea>
+<textarea rows="2" data-rel-text data-field-key="{{.FieldKey}}" aria-label="Relationship with {{.PartnerName}}" placeholder="Leave blank to remove this relationship in this Game">{{.UnsavedText}}</textarea>
 </div>
 </div>
 {{else}}
-<textarea rows="2" data-rel-text data-field-key="{{.FieldKey}}" aria-label="Relationship with {{.PartnerName}}" placeholder="Leave blank to remove this relationship in this Game">{{.DraftText}}</textarea>
+<textarea rows="2" data-rel-text data-field-key="{{.FieldKey}}" aria-label="Relationship with {{.PartnerName}}" placeholder="Leave blank to remove this relationship in this Game">{{.UnsavedText}}</textarea>
 {{end}}
 <button type="button" class="btn-danger" data-rel-remove>Remove</button>
 </div>

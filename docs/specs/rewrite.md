@@ -535,10 +535,10 @@ Then each response is 400
 And each body is an error fragment that names rewrite_message
 ```
 
-#### Scenario 41: With no active Game the panel part renders empty
+#### Scenario 41: With no Initial Game the panel part renders empty
 
 ```gherkin
-Given an engine with no active Game
+Given an engine with no Initial Game
 When the client GET /screen?parts=rewrite-panel&rewrite_message=1
 Then the response status is 200
 And the template of rewrite-panel is empty

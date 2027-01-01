@@ -52,17 +52,17 @@ When the player opens that Character's card from Context Edit and clicks "Use th
 Then the edit dialog stays open and the field shows the World's text with no "Changed by you" label
 ```
 
-#### Scenario 6: A conflict on Save shows the new current text beside the player's typed draft without losing the draft
+#### Scenario 6: A conflict on Save shows the new current text beside the player's typed unsaved text without losing it
 
 ```gherkin
 Given a running dashboard with a Character card open in the edit dialog from Context Edit
 When the World's author updates Scenario before the player types a new Scenario and clicks Save
-Then the edit dialog stays open, shows the new World Scenario beside the player's text field, and keeps the player's typed draft
+Then the edit dialog stays open, shows the new World Scenario beside the player's text field, and keeps the player's typed unsaved text
 When the player clicks Save again after reviewing the conflict
 Then the edit dialog closes and the resolved Scenario is saved
 ```
 
-#### Scenario 7: Saving while the Game is busy shows the inline error in the form's error slot and keeps the typed draft
+#### Scenario 7: Saving while the Game is busy shows the inline error in the form's error slot and keeps the typed unsaved text
 
 ```gherkin
 Given a running dashboard on a Game whose Job is held inside its narrator call

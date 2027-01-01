@@ -115,7 +115,7 @@ func gameOther() []scenario {
 			}
 			now, ok, _ := c.Store.Initial(c.T.Context())
 			if !ok || now == a || c.Store.Peek(now) == nil {
-				c.T.Errorf("initial Game after a create: %d %v", now, ok)
+				c.T.Errorf("Initial Game after a create: %d %v", now, ok)
 			}
 			c.Thinking(a, jobspec.StepWrite, jobspec.LabelNarration)
 		}},

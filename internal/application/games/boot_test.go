@@ -95,7 +95,7 @@ func TestBootOpensTheInitialGameFirstInAnyWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got != tower {
-		t.Fatalf("Boot opened Game %d, want the initial Game %d (not the newer saved Game %d)", got, tower, cellar)
+		t.Fatalf("Boot opened Game %d, want the Initial Game %d (not the newer saved Game %d)", got, tower, cellar)
 	}
 	if log.Len() != 0 {
 		t.Errorf("Boot logged with every World readable:\n%s", log.String())
@@ -145,7 +145,7 @@ func TestBootSkipsAMissingWorldWithOneWarningAndOpensTheNewestSavedGame(t *testi
 		}
 	}
 	if current, ok, err := store.InitialGame(ctx); err != nil || !ok || current != second {
-		t.Fatalf("initial Game = %d %v %v, want %d", current, ok, err, second)
+		t.Fatalf("Initial Game = %d %v %v, want %d", current, ok, err, second)
 	}
 }
 
@@ -202,7 +202,7 @@ func TestBootOpensAHealthyInitialGameWhenTheSavedGamesCannotBeRead(t *testing.T)
 	}
 	faults := faultStore{Store: store, saved: errors.New("a damaged row")}
 	if got, err := bootService(faults, &log).Boot(ctx, "", "zed"); err != nil || got != active {
-		t.Fatalf("Boot = (%d, %v), want the initial Game %d", got, err, active)
+		t.Fatalf("Boot = (%d, %v), want the Initial Game %d", got, err, active)
 	}
 }
 
@@ -226,7 +226,7 @@ func TestBootStopsOnAWorldReadErrorThatIsNotMissing(t *testing.T) {
 		t.Errorf("a read error was logged as a missing World:\n%s", log.String())
 	}
 	if ids, err := store.ListAllGameIDs(ctx); err != nil || len(ids) != 1 || ids[0] != active {
-		t.Fatalf("Game IDs = %v (%v), want only the initial Game %d", ids, err, active)
+		t.Fatalf("Game IDs = %v (%v), want only the Initial Game %d", ids, err, active)
 	}
 }
 
@@ -278,7 +278,7 @@ func TestBootWithANamedWorldMakesANewGameThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got == tower {
-		t.Fatalf("Boot opened the initial Game %d of another World", tower)
+		t.Fatalf("Boot opened the Initial Game %d of another World", tower)
 	}
 	game, err := store.Game(ctx, got)
 	if err != nil {

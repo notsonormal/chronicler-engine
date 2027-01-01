@@ -168,7 +168,7 @@ func (s *server) routeTable() []routeEntry {
 
 		dialogFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
 		dialogFunc("POST", "/games/import", "imports a Game file zip as a new Game with or without an active Game", s.importGame, importGameWords),
-		globalFunc("POST", "/games/{id}/switch", "sets the stored initial Game pointer and responds with X-Game for the requesting tab", s.switchGame, switchGameWords),
+		globalFunc("POST", "/games/{id}/switch", "sets the stored Initial Game pointer and responds with X-Game for the requesting tab", s.switchGame, switchGameWords),
 		globalFunc("POST", "/games/{id}/delete", "deletes a Game by id unless it is open in the requesting tab", s.deleteGame, deleteGameWords),
 		globalFunc("POST", "/games/{id}/settings", "saves Game settings for any saved Game including non-active ones", s.saveGameSettings, saveGameSettingsWords),
 		globalFunc("GET", "/games/{id}/export", "exports a Game, its story, state, presets, Persona, World, and images as a zip Game file", s.exportGame, exportGameWords),
@@ -241,7 +241,7 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/personas/{key}/copy", "copies a Free Persona card into a World independent of the active Game", s.copyFreePersona, copyPersonaWords),
 		globalFunc("GET", "/fragment/llm-messages/{id}", "opens the read-only LLM message record dialog across Games", s.llmMessageRecord, formWords),
 		globalFunc("GET", "/changes", "reads the engine-wide server id and revision counter", s.changes),
-		globalFunc("GET", "/screen", "reads the named Game (via game query or X-Chronicler-Game) or the initial Game when none is named", s.screen),
+		globalFunc("GET", "/screen", "reads the named Game (via game query or X-Chronicler-Game) or the Initial Game when none is named", s.screen),
 	)
 	if !s.DemoMode {
 		routes = append(routes,

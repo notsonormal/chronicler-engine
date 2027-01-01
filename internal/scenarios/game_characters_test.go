@@ -484,7 +484,7 @@ func TestUndoingAndRedoingStoryCardChangePersistsAcrossRewrite(t *testing.T) {
 }
 
 // [docs/specs/game_characters.md] SCENARIO: 7
-func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
+func TestConcurrentEditConflictRerendersCurrentTextBesideUnsavedText(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(twoCharactersSeed))
 
@@ -495,7 +495,7 @@ func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
 	conflictRec := a.Post("/game/characters/save", url.Values{
 		"target_kind":             {"character"},
 		"target_id":               {"ann"},
-		"scenario":                {"Player typed draft scenario."},
+		"scenario":                {"Player typed unsaved scenario."},
 		"starting_scenario":       {"World Ann scenario."},
 		"starting_world_scenario": {"World Ann scenario."},
 	})
@@ -508,25 +508,25 @@ func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
 	body := conflictRec.Body.String()
 	contains(t, body,
 		"Author updated scenario.",
-		"Player typed draft scenario.",
+		"Player typed unsaved scenario.",
 		`name="starting_scenario" value="Author updated scenario."`,
 	)
 
 	retryRec := a.Post("/game/characters/save", url.Values{
 		"target_kind":             {"character"},
 		"target_id":               {"ann"},
-		"scenario":                {"Player typed draft scenario."},
+		"scenario":                {"Player typed unsaved scenario."},
 		"starting_scenario":       {"Author updated scenario."},
 		"starting_world_scenario": {"Author updated scenario."},
 	})
 	if retryRec.Code != 200 {
 		t.Fatalf("resolved save = %d %s", retryRec.Code, retryRec.Body)
 	}
-	if f := gameCharacterScenarioField(t, a); f.LastEditor != story.EditorPlayer || f.EffectiveText != "Player typed draft scenario." {
+	if f := gameCharacterScenarioField(t, a); f.LastEditor != story.EditorPlayer || f.EffectiveText != "Player typed unsaved scenario." {
 		t.Fatalf("Scenario after resolve = %+v", f)
 	}
 	resolvedHTML := a.Get("/fragment/game/characters/ann").Body.String()
-	contains(t, resolvedHTML, "Player typed draft scenario.", "Changed by you")
+	contains(t, resolvedHTML, "Player typed unsaved scenario.", "Changed by you")
 }
 
 // [docs/specs/game_characters.md] SCENARIO: 8
@@ -582,7 +582,7 @@ func TestBusyGameRefusesCardRoutesWithRouteWords(t *testing.T) {
 		form     url.Values
 		sentence string
 	}{
-		{"/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"ann"}, "scenario": {"Draft"}}, "your changes to the card were not saved"},
+		{"/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"ann"}, "scenario": {"Unsaved"}}, "your changes to the card were not saved"},
 		{"/game/characters/reset", url.Values{"target_kind": {"character"}, "target_id": {"ann"}, "field": {"scenario"}}, "the field was not reset to the World's text"},
 		{"/game/characters/card-change", url.Values{"card_change_id": {"1"}, "undone": {"true"}}, "the Card change was not updated"},
 	} {
@@ -596,7 +596,7 @@ func TestBusyGameRefusesCardRoutesWithRouteWords(t *testing.T) {
 	if f := gameCharacterScenarioField(t, a); f.LastEditor != story.EditorWorld || f.EffectiveText != "World Ann scenario." {
 		t.Fatalf("busy save mutated Scenario: %+v", f)
 	}
-	if cardHTML := a.Get("/fragment/game/characters/ann").Body.String(); strings.Contains(cardHTML, "Draft") || strings.Contains(cardHTML, "Changed by you") {
+	if cardHTML := a.Get("/fragment/game/characters/ann").Body.String(); strings.Contains(cardHTML, "Unsaved") || strings.Contains(cardHTML, "Changed by you") {
 		t.Fatalf("busy save mutated card:\n%s", cardHTML)
 	}
 	release()

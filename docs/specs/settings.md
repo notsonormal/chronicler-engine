@@ -544,7 +544,7 @@ And its calls go to https://api.neuralwatt.com/v1/chat/completions
 #### Scenario 63: Structured answers sends the Quantifier its JSON schema
 
 ```gherkin
-Given an active Game whose Quantifier Connection has "Structured answers" off
+Given an Initial Game whose Quantifier Connection has "Structured answers" off
 When the client POST /action with command="look"
 Then the Quantifier call carries no JSON schema
 When the client edits that Connection with "Structured answers" checked

@@ -980,7 +980,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				delete(m.games, gid)
 				if hasInitial && gid == initialID {
 					if _, stillInitial, err := store.InitialGame(ctx); err != nil || stillInitial {
-						rt.Fatalf("InitialGame after deleting initial Game(%d) = (%v, %v)", gid, stillInitial, err)
+						rt.Fatalf("InitialGame after deleting Initial Game(%d) = (%v, %v)", gid, stillInitial, err)
 					}
 				}
 			}

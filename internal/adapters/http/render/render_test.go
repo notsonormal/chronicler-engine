@@ -290,13 +290,13 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	html, err = r.GameCharacterCard(views.GameCharacterCard{
 		GameID: 1, GameDisplayName: "Tower", WorldName: "W", TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann",
 		Fields: []views.GameCardFieldView{{
-			Field: story.FieldScenario, DraftText: "Draft", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
+			Field: story.FieldScenario, UnsavedText: "Unsaved", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
 			PriorText: "World", ShowPrior: true, WorldChanged: true, CanResetToWorld: true,
 			HasConflict: true, ConflictCurrentText: "Current", ConflictLastEditor: story.EditorWorld,
 		}},
 		Relationships: []views.GameCardFieldView{{
 			Field: story.FieldRelationship, PartnerKind: story.CardPersona,
-			PartnerName: "Amy", DraftText: "Friends", StartingText: "Friends",
+			PartnerName: "Amy", UnsavedText: "Friends", StartingText: "Friends",
 		}},
 	})
 	add("game-character-form populated", html, err)
@@ -1275,7 +1275,7 @@ func TestGameCharacterCardBuildsHTMLAndHxVals(t *testing.T) {
 		Name:            "Ann",
 		Fields: []views.GameCardFieldView{{
 			Field:              story.FieldExampleDialogue,
-			DraftText:          "Hello",
+			UnsavedText:        "Hello",
 			StartingText:       "Hello",
 			WorldText:          "Hi",
 			LastEditor:         story.EditorStory,

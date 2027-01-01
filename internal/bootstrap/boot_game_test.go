@@ -260,7 +260,7 @@ func TestAWorldKeyTypoStopsTheStartAndNeverOpensAnotherWorld(t *testing.T) {
 	}
 	defer func() { _ = reopened.Close() }()
 	if reopened.Game != deathFlagGame {
-		t.Fatalf("opened Game %d, want the unchanged initial Game %d", reopened.Game, deathFlagGame)
+		t.Fatalf("opened Game %d, want the unchanged Initial Game %d", reopened.Game, deathFlagGame)
 	}
 }
 

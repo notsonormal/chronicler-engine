@@ -215,9 +215,9 @@ VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.0000
 		_, err = raw.ExecContext(ctx, "DELETE FROM active_game")
 		storetest.WantOK(t, "delete active_game", err)
 		page, err := st.ListSavedGames(ctx, nil, 1, 10)
-		storetest.WantOK(t, "ListSavedGames no initial Game", err)
+		storetest.WantOK(t, "ListSavedGames no Initial Game", err)
 		if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != gid {
-			t.Fatalf("ListSavedGames without initial Game = %+v, want [%d]", page, gid)
+			t.Fatalf("ListSavedGames without Initial Game = %+v, want [%d]", page, gid)
 		}
 	})
 

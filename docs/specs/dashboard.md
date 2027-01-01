@@ -155,10 +155,10 @@ Then the response body carries the line "The data for this request is missing: t
 And the template of status-display is not a status element with data-status "idle"
 ```
 
-#### Scenario 10: With no active Game, the status display answers Ready
+#### Scenario 10: With no Initial Game, the status display answers Ready
 
 ```gherkin
-Given no active Game
+Given no Initial Game
 When the client requests GET /screen?parts=status-display
 Then the template of status-display is a status element with data-status "idle" and the label "Ready"
 ```
@@ -202,10 +202,10 @@ Then #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled 
 And none of the answers holds a #stop-btn
 ```
 
-#### Scenario 14: With no active Game, the action controls render as for an idle Game
+#### Scenario 14: With no Initial Game, the action controls render as for an idle Game
 
 ```gherkin
-Given no active Game
+Given no Initial Game
 When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
 Then the answer is 200
 And #submit-btn, #more-actions-btn and #autoplay-btn do not carry the disabled attribute

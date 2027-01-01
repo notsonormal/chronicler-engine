@@ -12,7 +12,7 @@ package jobspec
 //     Room change, a create of a Game) reports nothing. A trace test does not make it.
 //   - A step is reported while the design holds the lock of its Game, at the moment its change
 //     becomes visible to the queries of Engine: after the Store committed the write of the step,
-//     and before the lock is let go. A step that reads or moves the stored initial Game (every
+//     and before the lock is let go. A step that reads or moves the stored Initial Game (every
 //     request with a GameRef, SwitchGame, ResetGame, RemoveGame) is also reported under the lock
 //     that orders it. So the order of the lines is the order of the run.
 //   - A step that changes nothing but is a model action (Refused, StaleRefused, StopFails,
@@ -37,7 +37,7 @@ const (
 	ActStart = "Start"
 	// ActTyping (harness): game. The player typed text in the Action box of the page.
 	ActTyping = "Typing"
-	// ActPageLoad (harness): none. The page loads the stored initial Game.
+	// ActPageLoad (harness): none. The page loads the stored Initial Game.
 	ActPageLoad = "PageLoad"
 
 	// ActStaleRefused: game, the Game that the request named, empty for a header with no Game (R31).
@@ -84,10 +84,10 @@ const (
 	ActStop = "Stop"
 	// ActStopFails: game (R27a).
 	ActStopFails = "StopFails"
-	// ActSwitchGame: game, the Game that became the stored initial Game (R23c).
+	// ActSwitchGame: game, the Game that became the stored Initial Game (R23c).
 	ActSwitchGame = "SwitchGame"
 	// ActResetGame: game, the Game that was reset; into, the GameID of the new Game, which becomes
-	// the stored initial Game when the old Game was it or when none was stored (R29, R30). The
+	// the stored Initial Game when the old Game was it or when none was stored (R29, R30). The
 	// Jobs and the run of the old Game end, as for a Stop.
 	ActResetGame = "ResetGame"
 	// ActRemoveGame: game, the Game that was deleted (R30). Its Jobs and its run end.

@@ -29,7 +29,7 @@ Then no Stand-in Input appears and the existing Input stands at the end of Messa
 #### Scenario 3: Context window slices appear in order alongside History space and Story memory meters
 
 ```gherkin
-Given an active Game with Characters, Lore, Objectives, Story memory, Messages, World & State, and Instructions
+Given an Initial Game with Characters, Lore, Objectives, Story memory, Messages, World & State, and Instructions
 When the client reads Context
 Then Context includes the forecast notice noting that sizes are estimates and what the next Action can change
 And the Context window bar holds the seven slices in order: Characters & Persona, Lore, Objectives, Story memory, Messages, World & State, and Instructions

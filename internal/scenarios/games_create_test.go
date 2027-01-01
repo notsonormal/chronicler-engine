@@ -24,7 +24,7 @@ func TestACreateWithAWorldAndAPersonaAnswersNothingAndMakesTheNewGameTheInitialG
 	}
 	id := initialGame(t, a)
 	if id == before {
-		t.Fatal("the old Game is still the initial Game")
+		t.Fatal("the old Game is still the Initial Game")
 	}
 	entries := storyEntriesOf(t, a, id)
 	if len(entries) != 1 || entries[0].LogType != "narration" || entries[0].Text != "You stand on the roof." {
@@ -129,7 +129,7 @@ func TestACreateWithIncompleteSettingsOrARejectedValueAnswers400AndMakesNoGame(t
 		}
 	}
 	if id := initialGame(t, a); id != a.Game {
-		t.Errorf("the initial Game changed to %s", id)
+		t.Errorf("the Initial Game changed to %s", id)
 	}
 	if len(a.GameNames()) != 1 {
 		t.Errorf("a Game was made: %v", a.GameNames())
@@ -202,7 +202,7 @@ func TestAPersonaOfAnotherWorldIsRefusedWhileAFreePersonaPlaysInAnyWorld(t *test
 		t.Fatalf("%d %s", rec.Code, body)
 	}
 	if id := initialGame(t, a); id != before {
-		t.Fatalf("the initial Game changed to %s", id)
+		t.Fatalf("the Initial Game changed to %s", id)
 	}
 	games := len(a.GameNames())
 	if rec := a.Post("/games", harness.CreateForm(t, a, "b", "pf")); rec.Code != 200 {

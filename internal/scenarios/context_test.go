@@ -261,7 +261,7 @@ func TestContextShowsOrderedSlicesCapacityAndCompanionMeters(t *testing.T) {
 }
 
 // [docs/specs/context.md] SCENARIO: 4
-func TestContextMarksEngineCardChangesPlayerChangesAndObjectiveMaterial(t *testing.T) {
+func TestContextMarksCardChangesPlayerChangesAndObjectiveMaterial(t *testing.T) {
 	t.Parallel()
 	a := newStoryMemoryApp(t, memShapeNearACut,
 		withAnnScenario("Original Ann scenario."),

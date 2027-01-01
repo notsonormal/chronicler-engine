@@ -274,7 +274,7 @@ func busyScenarios() []scenario {
 			}
 			s := c.Eng.Status(ctx, 0)
 			if s.State != jobspec.StatusIdle || s.Label != jobspec.LabelReady {
-				c.T.Errorf("status with no initial Game: %+v, want Ready", s)
+				c.T.Errorf("status with no Initial Game: %+v, want Ready", s)
 			}
 		}},
 	}

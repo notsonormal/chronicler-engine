@@ -205,7 +205,7 @@ func RequireShippedWorld(worlds []world.World, worldKey ident.WorldKey) error {
 }
 
 func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
-	// Saved Games are read lazily so a damaged save cannot block a healthy initial Game.
+	// Saved Games are read lazily so a damaged save cannot block a healthy Initial Game.
 	seen := map[ident.GameID]bool{}
 	for _, candidates := range []func(context.Context) ([]story.Game, error){s.initialGame, s.savedGames} {
 		list, err := candidates(ctx)

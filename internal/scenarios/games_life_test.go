@@ -262,7 +262,7 @@ func TestJobContinuesForOwnGameWhileAnotherGameIsTheInitialGame(t *testing.T) {
 	}
 	gameB := initialGame(t, a)
 	if gameB == gameA {
-		t.Fatal("Game B did not become the initial Game")
+		t.Fatal("Game B did not become the Initial Game")
 	}
 	a.Game = gameB
 	a.Act("action for B")
@@ -976,12 +976,20 @@ func TestGameFormsCarryWorldAndModeDefaultsJSON(t *testing.T) {
 	}
 	if ws := worldSettings["test"]; ws["narrator_mode"] != "novel" || ws["narrative_perspective"] != "second" ||
 		ws["narrative_tense"] != "past" || ws["options_always_on"] != nil ||
-		ws["system_preset_id"] != harness.PresetID(preset.System, "novel") {
+		ws["system_preset_id"] != harness.PresetID(preset.System, "novel") ||
+		ws["quantifier_preset_id"] != harness.PresetID(preset.Quantifier, "novel") ||
+		ws["objective_check_preset_id"] != harness.PresetID(preset.ObjectiveCheck, "novel") ||
+		ws["impersonate_preset_id"] != harness.PresetID(preset.Impersonate, "novel") ||
+		ws["options_preset_id"] != harness.PresetID(preset.Options, "novel") {
 		t.Errorf("test world data-settings = %v", ws)
 	}
 	if ws := worldSettings["if_world"]; ws["narrator_mode"] != "interactive_fiction" || ws["narrative_perspective"] != "third" ||
 		ws["narrative_tense"] != "present" || ws["options_always_on"] != "true" ||
-		ws["system_preset_id"] != harness.PresetID(preset.System, "interactive_fiction") {
+		ws["system_preset_id"] != harness.PresetID(preset.System, "interactive_fiction") ||
+		ws["quantifier_preset_id"] != harness.PresetID(preset.Quantifier, "interactive_fiction") ||
+		ws["objective_check_preset_id"] != harness.PresetID(preset.ObjectiveCheck, "interactive_fiction") ||
+		ws["impersonate_preset_id"] != harness.PresetID(preset.Impersonate, "interactive_fiction") ||
+		ws["options_preset_id"] != harness.PresetID(preset.Options, "interactive_fiction") {
 		t.Errorf("if_world data-settings = %v", ws)
 	}
 

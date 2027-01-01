@@ -43,7 +43,7 @@ And the banner is not raised
 
 ```gherkin
 Given the dashboard is loaded with text check enabled
-When the client submits a misspelled command and the preview opens
+When the client submits a misspelled Action and the preview opens
 And the client confirms the preview
 Then the Action runs and the status returns to Ready
 And the command form is still in the document
@@ -206,7 +206,7 @@ And the banner is not raised
 
 ```gherkin
 Given the dashboard is loaded with text check enabled
-When the client submits a misspelled command and the preview opens
+When the client submits a misspelled Action and the preview opens
 Then the command input still holds the submitted text
 When the client confirms the preview with edits
 Then the preview closes and the command input is empty

@@ -443,11 +443,11 @@ Then the stored preset allows both modes
 #### Scenario 36: Each list of the panel shows the presets of its own type
 
 ```gherkin
-Given a created System, Quantifier, Objective Check, Impersonate and Options preset, each with its own name
+Given a created System, Quantifier, Objective check, Impersonate and Options preset, each with its own name
 When the client GET /screen?parts=prompt-presets
 Then the "System Prompts" section shows the name of the System preset
 And the "Quantifier Prompts" section shows the name of the Quantifier preset
-And the "Objective Check Prompts" section shows the name of the Objective Check preset
+And the "Objective Check Prompts" section shows the name of the Objective check preset
 And the "Impersonate Prompts" section shows the name of the Impersonate preset
 And the "Options Prompts" section shows the name of the Options preset
 ```
@@ -466,10 +466,10 @@ Then the Narrator, Quantifier and Options calls each carry an output token limit
 
 ### Active Game usage
 
-#### Scenario 38: Cards show "Used by this Game" for the active Game's presets, and omit it with no active Game
+#### Scenario 38: Cards show "Used by this Game" for the Initial Game's presets, and omit it with no Initial Game
 
 ```gherkin
-Given an active Game in Novel mode whose System preset is a copy of the Novel default, and a second Game whose System preset is the Novel default
+Given an Initial Game in Novel mode whose System preset is a copy of the Novel default, and a second Game whose System preset is the Novel default
 When the client GET /screen?parts=prompt-presets
 Then the copy's card carries a "Used by this Game" badge and a "Make Novel default" button
 And the Novel default's card carries a "Novel default" badge and a "Built-in" badge, and no "Used by this Game" badge
@@ -477,7 +477,7 @@ When the client POST /games/{second}/switch
 And the client GET /screen?parts=prompt-presets
 Then the Novel default's card carries a "Used by this Game" badge and the copy's card carries none
 
-Given an engine with no active Game
+Given an engine with no Initial Game
 When the client GET /screen?parts=prompt-presets
 Then no card carries a "Used by this Game" badge
 ```

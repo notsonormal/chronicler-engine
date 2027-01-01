@@ -398,7 +398,7 @@ func TestOptionsSlotDecidesModelOfOptionsCall(t *testing.T) {
 	}
 	initial, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
-		t.Fatal("expected initial Game")
+		t.Fatal("expected Initial Game")
 	}
 	a.Game = initial
 	a.Run("look")
@@ -433,7 +433,7 @@ func TestImpersonateSlotDecidesModelOfImpersonateCall(t *testing.T) {
 	}
 	initial, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
-		t.Fatal("expected initial Game")
+		t.Fatal("expected Initial Game")
 	}
 	a.Game = initial
 	a.Run("/impersonate hello")

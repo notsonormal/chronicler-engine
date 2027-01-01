@@ -15,7 +15,7 @@ See also: `docs/reference/dashboard.md`.
 #### Scenario 1: Every POST route answers with the revision stamp
 
 ```gherkin
-Given an engine with an active Game and a second saved Game
+Given an engine with an Initial Game and a second saved Game
 When the client sends each POST route of the router, each with the body of its form
 Then each answer carries X-Revision
 And the stamp of the answer has the form `<server>:<revision>`
@@ -29,8 +29,8 @@ And each later answer, a refusal with 409, carries X-Revision
 #### Scenario 2: The stamp of an answer is the stamp after its write
 
 ```gherkin
-Given an active Game and a second saved Game
-When the client POST /games/:id/settings for the active Game with a new Display name
+Given an Initial Game and a second saved Game
+When the client POST /games/:id/settings for the Initial Game with a new Display name
 Then the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
 
 When the client POST /games/99999999/delete (an idempotent delete of an unknown Game)
@@ -73,14 +73,14 @@ And each writes nothing and holds no status markup
 #### Scenario 4: A Game header naming a gone Game is refused on each Game-bound route, while another existing Game is accepted
 
 ```gherkin
-Given an initial Game and a second saved Game that is later deleted
+Given an Initial Game and a second saved Game that is later deleted
 When the client sends each Game-bound route of the router with the header X-Chronicler-Game set to the id of the deleted Game
 Then each response status is 409
 And the first line of each response body begins "The Game is gone, so "
 And the second line of each response body is "The request named a Game that does not exist."
 And each answer carries X-Revision
 And the `server:revision` of GET /changes is the same before and after each request
-And the story log of the initial Game holds the Messages it held before
+And the story log of the Initial Game holds the Messages it held before
 ```
 
 #### Scenario 5: A Stop naming a gone Game does not stop the Job of another Game
@@ -94,18 +94,18 @@ Then the Job ends with its Narration
 And the story log holds the opening Narration and the Narration of the Action
 ```
 
-#### Scenario 6: A request without the header acts on the initial Game, and a request naming another existing Game acts on that Game
+#### Scenario 6: A request without the header acts on the Initial Game, and a request naming another existing Game acts on that Game
 
 ```gherkin
-Given an initial Game and a second saved Game
+Given an Initial Game and a second saved Game
 When the client POST /history/:id with a new text and no X-Chronicler-Game header
 Then the response status is 200
-And the initial Game's Message holds the new text
+And the Initial Game's Message holds the new text
 When the client POST /history/:id with another new text and the header X-Chronicler-Game set to the id of the second Game
 Then the response status is 200
 And the second Game's Message holds the other new text
 
-Given no initial Game and two saved Games
+Given no Initial Game and two saved Games
 When the client POST /history/:id with a new text of the Game saved last and no X-Chronicler-Game header
 Then the response status is 200
 And that Game's Message holds the new text, also when the other Game has the higher id
@@ -114,7 +114,7 @@ And that Game's Message holds the new text, also when the other Game has the hig
 #### Scenario 7: A header that names no Game is refused on Game-bound routes, and a screen read naming a gone Game renders empty with Game not found
 
 ```gherkin
-Given an initial Game
+Given an Initial Game
 When the client POST /history/:id with the header X-Chronicler-Game set to "not-a-game"
 Then the response status is 409
 And the `server:revision` of GET /changes did not move
@@ -133,7 +133,7 @@ Then the response status is 409
 #### Scenario 8: A screen load answers one template for each named part, in the order asked
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 And the part names are:
   | header |
   | failure-banner |
@@ -158,7 +158,7 @@ When the client GET /screen?parts=status-display,header,story-log
 Then the response status is 200
 And the body holds one template with data-part="status-display", then one with data-part="header", then one with data-part="story-log"
 And the header X-Revision has the form `<server>:<revision>`
-And the header X-Game is the id of the active Game
+And the header X-Game is the id of the Initial Game
 When the client GET /screen with all of the part names, in the order of the list, and rewrite_message set to the id of the last Message
 Then the response status is 200
 And the body holds one template for each part name, in the order of the list
@@ -167,7 +167,7 @@ And the body holds one template for each part name, in the order of the list
 #### Scenario 9: A missing, unknown or repeated part name answers 400 and renders nothing
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client GET /screen with no parts query, with an empty one, with a part name that no part has, or with one name twice
 Then each response status is 400
 And each body holds no template
@@ -177,7 +177,7 @@ And the `server:revision` of GET /changes is the same before and after each requ
 #### Scenario 10: One part that fails to render fails the whole screen
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client GET /screen?parts=header,settings while the settings read fails
 Then the response status is 500
 And the response carries no HX-Reswap
@@ -193,19 +193,19 @@ And each body is an error fragment naming the failure and rendering no panel mar
 #### Scenario 11: A screen carries the revision of the changes route, and a write moves it
 
 ```gherkin
-Given an active Game
+Given an Initial Game
 When the client GET /screen?parts=header
 Then the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
-When the client POST /games/:id/settings for the active Game with a new Display name
+When the client POST /games/:id/settings for the Initial Game with a new Display name
 And the client GET /screen?parts=header
 Then the revision of the new X-Revision is higher than the earlier one
 And the template of the header shows the new name as a plain line, with no control
 ```
 
-#### Scenario 12: With no active Game the Game parts render empty and the other parts render
+#### Scenario 12: With no Initial Game the Game parts render empty and the other parts render
 
 ```gherkin
-Given an engine with no active Game
+Given an engine with no Initial Game
 When the client GET /screen?parts=header,story-log,visual-sidebar,options-dock,status-display,games
 Then the response status is 200
 And the header X-Game is empty
@@ -218,7 +218,7 @@ And the template of games holds the New Game control
 #### Scenario 13: The Worlds part fails when the Games that it counts cannot be read
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 And the read of the Games fails
 When the client GET /screen?parts=worlds
 Then the response status is 500
@@ -246,7 +246,7 @@ Then the story log holds the Input once
 #### Scenario 14: A games_page that is not a whole number of at least 1 answers 400 and renders nothing
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client GET /screen?parts=games&games_page=<value> for each of "0", "-1", "two" and ""
 Then each response status is "400 BAD_REQUEST"
 And each body is an error fragment that names games_page
@@ -256,7 +256,7 @@ And no body holds a template
 #### Scenario 15: A part whose read fails answers the failure of that read, not a configuration error
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 And the read of the LLM messages fails
 When the client GET /screen?parts=failure-banner, /screen?parts=settings and /screen?parts=llm-messages
 Then each response status is 500
@@ -267,7 +267,7 @@ And no body calls the failure a configuration error
 #### Scenario 16: Each kind of failed request answers its status and one body
 
 ```gherkin
-Given an engine with an active Game and a second saved Game
+Given an engine with an Initial Game and a second saved Game
 When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 
@@ -295,7 +295,7 @@ And no body starts with "Error: "
 #### Scenario 17: A refusal names what was not done
 
 ```gherkin
-Given an initial Game and a second saved Game that was deleted
+Given an Initial Game and a second saved Game that was deleted
 When the client sends each Game-bound route of the router with the header X-Chronicler-Game set to the id of the deleted Game
 Then each response status is 409
 And the first line of each body is "The Game is gone, so <the words of the route>."
@@ -317,7 +317,7 @@ And the second line of each body is "Still thinking..."
 #### Scenario 18: The first line of a failed answer says what was not done
 
 ```gherkin
-Given an engine with an active Game and a second saved Game
+Given an engine with an Initial Game and a second saved Game
 When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 And the body is one line, "The Game settings were not saved: The Display name cannot be empty."
@@ -349,7 +349,7 @@ And the second line of the body holds the text of the rejection
 #### Scenario 19: A request that names no last Message is invalid on each route that needs one
 
 ```gherkin
-Given an engine with an active Game whose story holds an Input and its Narration
+Given an engine with an Initial Game whose story holds an Input and its Narration
 When the client POST /history/delete, /swipe/new, /retrigger, /events/trigger, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with no field message
 Then each response is a 400
 And each body is one line ending in ": The request names no Message." with the words of its route
@@ -359,7 +359,7 @@ And the story log still holds every Message
 #### Scenario 20: Each row of the words table words its route
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client sends each route of the words table a request that the route does not take: GET to each POST route, and POST to each GET opener and to GET /debug/is_busy
 Then each response is a 405
 And the body is one line, the sentence of that route: for example "The Game settings were not saved." for /games/{id}/settings, "The Action was not sent." for /action and "The form was not opened." for /fragment/games/new
@@ -379,7 +379,7 @@ And a failed preset edit, preset delete or text-check save keeps the stored reco
 #### Scenario 22: A message that is not a number answers 422 with the words of its route
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client POST /history/delete, /swipe/new, /retrigger, /events/trigger, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with the field message set to "latest"
 Then each response is a 422
 And the first line of each body is the sentence of its route
@@ -390,7 +390,7 @@ And the story log still holds every Message
 #### Scenario 23: A form POST with no Content-Type answers 415 with the words of its route
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client POST /history/delete and /games/{id}/settings with a body and no Content-Type header
 Then each response is a 415
 And the first line of each body is the sentence of its route
@@ -401,7 +401,7 @@ And the story log still holds every Message
 #### Scenario 24: The second line holds the whole text of a long rejection
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client POST /history/{id} with an id that is 2000 letters and no number
 Then the response is a 400
 And the first line of the body is the sentence of its route
@@ -442,10 +442,10 @@ And the second line of each body is "The page showed a Message that is no longer
 And no story Message, Swipe or Rewrite request changes
 ```
 
-#### Scenario 27: With no active Game, every Game-bound route answers 400 naming No active game
+#### Scenario 27: With no Initial Game, every Game-bound route answers 400 naming No active game
 
 ```gherkin
-Given an engine whose storage holds no active Game
+Given an engine whose storage holds no Initial Game
 When the client sends each Game-bound route of the router
 Then each response status is 400
 And each body holds "No active game"
@@ -454,7 +454,7 @@ And each body holds "No active game"
 #### Scenario 28: Each form with its own slot or report-slot panel renders one slot, and no other element holds a slot
 
 ```gherkin
-Given an engine with an active Game, story entries, saved Connections, built-in and custom presets, Worlds, saved Games and an LLM message
+Given an engine with an Initial Game, story entries, saved Connections, built-in and custom presets, Worlds, saved Games and an LLM message
 When the client requests GET /, every part of GET /screen?parts=<name>, and each dialog opener
 Then every form of the edit dialog and of the story editor, #command-form and #autoplay-form holds one error slot as a direct child
 And every panel with data-report-slot holds, as a direct child, the one error slot that it names
@@ -482,13 +482,13 @@ And Tab 2 receives X-Game {G2}, G2's Display name in header, and G1 in Saved Gam
 When Tab 1 sends POST /action and Tab 2 sends POST /action concurrently, each carrying its own X-Chronicler-Game
 Then each Game saves only its own Narration
 And GET /debug/state?game={G1} and GET /debug/state?game={G2} each return their own Game's state
-And GET /fragment/message/{id}/room of a G1 Narration with X-Chronicler-Game {G1} opens the Room dialog, while G2 is the initial Game
+And GET /fragment/message/{id}/room of a G1 Narration with X-Chronicler-Game {G1} opens the Room dialog, while G2 is the Initial Game
 ```
 
 #### Scenario 32: A matching story_token skips rendering story-log and returns data-unchanged
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client requests GET /screen?parts=story-log,status-display without story_token
 Then the story-log template carries a non-empty data-token attribute and the rendered log entries
 When the client requests GET /screen?parts=story-log,status-display&story_token=<token> while no story content, busy state, pending row, or server id changed
@@ -500,7 +500,7 @@ And status-display still renders and the answer carries X-Revision and X-Game
 #### Scenario 33: story_token misses on story changes, state transitions, Game switches, restarts, or unknown tokens
 
 ```gherkin
-Given an engine with an active Game and its current story_token
+Given an engine with an Initial Game and its current story_token
 When a write that changes the story is saved (a new Message, a new Swipe, an event Narration, a new Swipe state, an edit of a Message, a Swipe switch, a delete of the last Message, a use of a Draft, or a Save of the Game settings, of the World or of the Persona), or the busy state, pending Input row, active Game, or server id changes, or the client passes an unknown or omitted story_token
 Then GET /screen?parts=story-log&story_token=<token> returns status 200 with full story-log markup and an updated data-token
 ```
@@ -508,7 +508,7 @@ Then GET /screen?parts=story-log&story_token=<token> returns status 200 with ful
 #### Scenario 34: Status steps and non-story writes keep story_token unchanged
 
 ```gherkin
-Given an engine with an active Game and its current story_token
+Given an engine with an Initial Game and its current story_token
 When status-only transitions, LLM call log writes, Options dock updates, failure line updates, Memory entry writes, Card change writes, Rewrite chat writes, or Settings, Preset, and Connection writes commit
 Then GET /screen?parts=story-log&story_token=<old> returns <template data-part="story-log" data-unchanged></template> when busy and pending flags did not change
 ```
@@ -516,7 +516,7 @@ Then GET /screen?parts=story-log&story_token=<old> returns <template data-part="
 #### Scenario 35: A history_page that is not a whole number of at least 1 answers 400 and renders nothing
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client GET /screen?parts=story-history&history_page=<value> for each of "0", "-1", "two" and ""
 Then each response status is "400 BAD_REQUEST"
 And each body is an error fragment that names history_page
@@ -526,7 +526,7 @@ And no body holds a template
 #### Scenario 36: A context_mode other than empty, next, or sent answers 400 and renders nothing
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 When the client GET /screen?parts=context&context_mode=<value> for invalid values such as "previous" or "raw"
 Then each response status is "400 BAD_REQUEST"
 And each body is an error fragment that names context_mode
@@ -536,7 +536,7 @@ And no body holds a template
 #### Scenario 37: A change that lands while the screen renders is newer than the stamp of the answer
 
 ```gherkin
-Given an engine with an active Game
+Given an engine with an Initial Game
 And a GET /screen?parts=story-log that is reading the story
 When the revision of the engine moves
 And the read goes on
@@ -605,7 +605,7 @@ And the status display still answers "Generating narration…"
 
 ```gherkin
 Given a Game G1 of the World "The Tower" with the Persona Amy, whose Job is held at its narrator call
-And a Game G2 of the World "The Cellar" with the Persona Zed, which is the initial Game and has no Job
+And a Game G2 of the World "The Cellar" with the Persona Zed, which is the Initial Game and has no Job
 When the client sends GET /debug/is_busy, GET /fragment/games/new and GET /fragment/game/persona with X-Chronicler-Game set to G1
 Then /debug/is_busy answers "true"
 And the New Game form lists the World "The Tower" first

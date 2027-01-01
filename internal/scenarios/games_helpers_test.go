@@ -98,7 +98,7 @@ func initialGame(t *testing.T, a *harness.App) ident.GameID {
 	t.Helper()
 	id, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
-		t.Fatal("no Game is stored as the initial Game")
+		t.Fatal("no Game is stored as the Initial Game")
 	}
 	return id
 }

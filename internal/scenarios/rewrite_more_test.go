@@ -444,7 +444,7 @@ func TestResetDeletesChatsOfOldGame(t *testing.T) {
 	postExpectEmpty200(t, a, "/reset", nil)
 	initial, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
-		t.Fatal("no initial Game after reset")
+		t.Fatal("no Initial Game after reset")
 	}
 	a.Game = initial
 

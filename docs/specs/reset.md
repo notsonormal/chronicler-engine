@@ -39,7 +39,7 @@ Then the new Game's story log holds its opening Narration
 And the new Game's story log holds no Input and no Narration of the Job the reset ended
 ```
 
-#### Scenario 4: A reset answers nothing and makes the new Game the initial Game
+#### Scenario 4: A reset answers nothing and makes the new Game the Initial Game
 
 ```gherkin
 Given a Game
@@ -47,7 +47,7 @@ When the client POST /reset
 Then the response status is "200 OK"
 And the response body is empty
 And the response has no "HX-Refresh" header
-And the initial Game is a new Game
+And the Initial Game is a new Game
 ```
 
 #### Scenario 5: A reset keeps the Display name and the Game settings
@@ -75,7 +75,7 @@ And its System preset is the System preset of the Game it replaced
 #### Scenario 7: The Reset confirm says what a reset keeps and what it removes
 
 ```gherkin
-Given an active Game
+Given an Initial Game
 When the client GET /screen?parts=games
 Then the Reset control asks for a confirmation
 And the confirmation says that the story so far is deleted

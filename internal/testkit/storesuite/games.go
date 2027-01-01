@@ -394,9 +394,9 @@ func testResetGame(t *testing.T, design storetest.Design) {
 		resetInitialID, err := env.Store.ResetGame(ctx, otherID, "initial-reset")
 		storetest.WantOK(t, "ResetGame initial", err)
 		initial, ok, err = env.Store.InitialGame(ctx)
-		storetest.WantOK(t, "InitialGame after reset of initial Game", err)
+		storetest.WantOK(t, "InitialGame after reset of Initial Game", err)
 		if !ok || initial != resetInitialID {
-			t.Fatalf("initial after reset of initial Game = (%d,%v), want (%d,true)", initial, ok, resetInitialID)
+			t.Fatalf("initial after reset of Initial Game = (%d,%v), want (%d,true)", initial, ok, resetInitialID)
 		}
 		story, err := env.Store.Story(ctx, newID)
 		storetest.WantOK(t, "Story new", err)
@@ -457,7 +457,7 @@ func testDeleteGame(t *testing.T, design storetest.Design) {
 
 		storetest.WantOK(t, "DeleteGame initial g2", env.Store.DeleteGame(ctx, g2))
 		if _, ok, err := env.Store.InitialGame(ctx); err != nil || ok {
-			t.Fatalf("InitialGame after deleting initial Game = (%v, %v)", ok, err)
+			t.Fatalf("InitialGame after deleting Initial Game = (%v, %v)", ok, err)
 		}
 		g3, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g3", DisplayName: "G3", Settings: gs})
 		storetest.WantOK(t, "g3", err)
