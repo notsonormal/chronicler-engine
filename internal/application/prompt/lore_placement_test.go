@@ -189,40 +189,340 @@ func TestOptionsPromptRendersLoadedLoreInlineWithRelationshipFiltering(t *testin
 	}
 }
 
-func TestDroppedByCutTracksKeyedLoreAndCharactersAcrossCut(t *testing.T) {
+func TestSteeringMatchesPlacePreCutLoreOnlyForGuideAndImpersonateAction(t *testing.T) {
 	t.Parallel()
-	n := loreSample()
-	n.World.Lorebook.Entries = append(n.World.Lorebook.Entries, world.LoreEntry{
-		Key: "cipher", Name: "Cipher", Text: "Old cipher notes.", Mode: world.LoadKeyed, Keys: []string{"cipher"},
-	})
-	n.History = []prompt.HistoryMessage{
-		{ID: 1, Role: ports.RoleAssistant, Text: "Rain falls outside."},
-		{ID: 2, Role: ports.RoleUser, Text: "Meet Katryn about the vault and cipher."},
-		{ID: 3, Role: ports.RoleAssistant, Text: "Walk along the river."},
-		{ID: 4, Role: ports.RoleUser, Text: "Remember the cipher."},
+	base := func() prompt.Narration {
+		n := loreSample()
+		n.History = []prompt.HistoryMessage{
+			{ID: 1, Role: ports.RoleAssistant, Text: "Opening rain."},
+			{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("walk ", 260)},
+			{ID: 3, Role: ports.RoleAssistant, Text: strings.Repeat("fog ", 260)},
+			{ID: 4, Role: ports.RoleUser, Text: "Wait quietly."},
+		}
+		n.LoadedEntries = story.LoadedEntries{
+			Lore: map[ident.LoreKey]ident.MessageID{"vault": 2},
+		}
+		return n
 	}
-	n.LoadedEntries = story.LoadedEntries{
-		Characters: map[ident.CharacterID]ident.MessageID{"katryn": 2},
-		Lore:       map[ident.LoreKey]ident.MessageID{"vault": 2, "cipher": 2},
-	}
-	budget := prompt.Budget{MaxContext: 4096, MaxHistory: 2000, MaxOutput: 512}
-	newMem := []story.MemoryEntry{
-		{FirstMessageID: 1, LastMessageID: 3, StoryTime: "Evening", Place: "River", TookPart: []string{"Katryn"}, WhatHappened: "Katryn walked by the river."},
-	}
-	// Katryn stays via MemoryEntry match; Cipher stays via kept Message 4; Vault drops out.
-	lore, chars := prompt.DroppedByCut(n, budget, 1, 3, newMem)
-	if !slices.Equal(lore, []ident.LoreKey{"vault"}) {
-		t.Fatalf("dropped lore = %v, want [vault]", lore)
-	}
-	if len(chars) != 0 {
-		t.Fatalf("dropped chars = %v, want empty", chars)
+	budget := prompt.Budget{MaxContext: 4096, MaxHistory: 500, MaxOutput: 512}
+
+	for _, tc := range []struct {
+		name     string
+		edit     func(*prompt.Narration)
+		wantCard bool
+	}{
+		{
+			name: "guide steers pre-cut lore to last kept row",
+			edit: func(n *prompt.Narration) {
+				n.Guide = "Remember the vault."
+			},
+			wantCard: true,
+		},
+		{
+			name: "impersonate action steers pre-cut lore",
+			edit: func(n *prompt.Narration) {
+				n.Impersonate = true
+				n.Action = "I head toward the vault."
+			},
+			wantCard: true,
+		},
+		{
+			name: "normal narration action does not steer pre-cut lore",
+			edit: func(n *prompt.Narration) {
+				n.Action = "I head toward the vault."
+			},
+			wantCard: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			n := base()
+			tc.edit(&n)
+			reserved := prompt.ReserveCut(n, budget)
+			if reserved.Cut().KeptFrom() < 2 {
+				t.Fatalf("expected cut past message 2, got KeptFrom=%d", reserved.Cut().KeptFrom())
+			}
+			built, err := prompt.AssembleWithCut(n, budget, reserved)
+			if err != nil {
+				t.Fatalf("AssembleWithCut: %v", err)
+			}
+			var all strings.Builder
+			for _, m := range built.Messages {
+				all.WriteString(m.Text)
+				all.WriteByte('\n')
+			}
+			got := strings.Contains(all.String(), "--- Vault ---")
+			if got != tc.wantCard {
+				t.Fatalf("contains Vault = %v, want %v:\n%s", got, tc.wantCard, all.String())
+			}
+		})
 	}
 
-	newMemNoKatryn := []story.MemoryEntry{
-		{FirstMessageID: 1, LastMessageID: 3, StoryTime: "Evening", Place: "River", WhatHappened: "Walked by the river."},
+	t.Run("steering with zero kept rows does not panic", func(t *testing.T) {
+		t.Parallel()
+		n := base()
+		n.Guide = "Remember the vault."
+		n.History = []prompt.HistoryMessage{
+			{ID: 1, Role: ports.RoleAssistant, Text: "Opening rain."},
+			{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("walk ", 400)},
+		}
+		tiny := prompt.Budget{MaxContext: 900, MaxHistory: 50, MaxOutput: 100}
+		reserved := prompt.ReserveCut(n, tiny)
+		if reserved.Cut().KeptFrom() != len(n.History) {
+			t.Fatalf("expected all history dropped (KeptFrom=%d, len=%d)", reserved.Cut().KeptFrom(), len(n.History))
+		}
+		insp := prompt.InspectWithCut(n, tiny, reserved)
+		if insp.KeptFrom != len(n.History) {
+			t.Fatalf("KeptFrom = %d, want %d", insp.KeptFrom, len(n.History))
+		}
+	})
+}
+
+func TestLoadedEntriesAtCutBoundaryAndAlwaysOnEntries(t *testing.T) {
+	t.Parallel()
+	n := loreSample()
+	// Message 3 is firstKept; vault is loaded at 3, mentioned in opening (msg 1),
+	// and not mentioned in msg 3 or 4. Always-on entries in LoadedEntries must not
+	// render in <LoadedLore>.
+	n.History = []prompt.HistoryMessage{
+		{ID: 1, Role: ports.RoleAssistant, Text: "The vault and charter open the night."},
+		{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("stride ", 260)},
+		{ID: 3, Role: ports.RoleAssistant, Text: strings.Repeat("stone ", 260)},
+		{ID: 4, Role: ports.RoleUser, Text: "Listen closely."},
 	}
-	lore, chars = prompt.DroppedByCut(n, budget, 1, 3, newMemNoKatryn)
-	if !slices.Equal(lore, []ident.LoreKey{"vault"}) || !slices.Equal(chars, []ident.CharacterID{"katryn"}) {
-		t.Fatalf("dropped = (%v, %v), want ([vault], [katryn])", lore, chars)
+	n.LoadedEntries = story.LoadedEntries{
+		Characters: map[ident.CharacterID]ident.MessageID{"laurie": 1},
+		Lore: map[ident.LoreKey]ident.MessageID{
+			"vault":   3,
+			"charter": 1,
+		},
+	}
+	budget := prompt.Budget{MaxContext: 4096, MaxHistory: 700, MaxOutput: 512}
+	reserved := prompt.ReserveCut(n, budget)
+	if reserved.Cut().KeptFrom() != 2 {
+		t.Fatalf("KeptFrom = %d, want 2 (firstKept=3)", reserved.Cut().KeptFrom())
+	}
+	built, err := prompt.AssembleWithCut(n, budget, reserved)
+	if err != nil {
+		t.Fatalf("AssembleWithCut: %v", err)
+	}
+	if strings.Contains(built.Messages[1].Text, "Still active from earlier in the story:") {
+		t.Fatalf("atMessage == firstKept or always-on entry leaked into post-cut block:\n%s", built.Messages[1].Text)
+	}
+	var all strings.Builder
+	for _, m := range built.Messages {
+		all.WriteString(m.Text)
+		all.WriteByte('\n')
+	}
+	full := all.String()
+	if !strings.Contains(full, "Added to the story here:\n--- Vault ---") {
+		t.Fatalf("expected Vault inline at firstKept:\n%s", full)
+	}
+	if strings.Contains(full, "Added to the story here:\n--- Laurie ---") || strings.Contains(full, "Added to the story here:\n--- Charter ---") {
+		t.Fatalf("always-on entry rendered in <LoadedLore>:\n%s", full)
+	}
+}
+
+func TestPartnerVisibilityAcrossPerKeptAndPostCutBlocks(t *testing.T) {
+	t.Parallel()
+	makeSample := func() prompt.Narration {
+		n := loreSample()
+		maren := world.Character{
+			ID: "maren",
+			CardSheet: world.CardSheet{
+				Name: "Maren", Description: "Courier.", Personality: "Brisk.",
+				Relationships: []world.Relationship{
+					{With: "katryn", Static: "Owes Katryn a cipher."},
+				},
+			},
+		}
+		n.World.Characters = append(n.World.Characters, maren)
+		n.World.Lorebook.CharacterModes = append(n.World.Lorebook.CharacterModes,
+			world.CharacterLoadRule{CharacterID: "maren", Mode: world.LoadKeyed, Keys: []string{"Maren"}},
+		)
+		return n
+	}
+
+	t.Run("earlier perKept character reveals partner relationship on later perKept character", func(t *testing.T) {
+		t.Parallel()
+		n := makeSample()
+		n.History = []prompt.HistoryMessage{
+			{ID: 1, Role: ports.RoleAssistant, Text: "Rain starts."},
+			{ID: 2, Role: ports.RoleUser, Text: "Katryn arrives."},
+			{ID: 3, Role: ports.RoleAssistant, Text: "Maren follows."},
+		}
+		n.LoadedEntries = story.LoadedEntries{
+			Characters: map[ident.CharacterID]ident.MessageID{"katryn": 2, "maren": 3},
+		}
+		built, err := assemble(n, roomy)
+		if err != nil {
+			t.Fatalf("assemble: %v", err)
+		}
+		var all strings.Builder
+		for _, m := range built.Messages {
+			all.WriteString(m.Text)
+		}
+		if !strings.Contains(all.String(), "Owes Katryn a cipher.") {
+			t.Fatalf("expected Maren card to show Katryn relationship:\n%s", all.String())
+		}
+	})
+
+	t.Run("post-cut characters reveal partner relationships within post-cut and into perKept", func(t *testing.T) {
+		t.Parallel()
+		n := makeSample()
+		n.History = []prompt.HistoryMessage{
+			{ID: 1, Role: ports.RoleAssistant, Text: "Katryn waits by the pier."},
+			{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("walk ", 260)},
+			{ID: 3, Role: ports.RoleAssistant, Text: strings.Repeat("step ", 260)},
+			{ID: 4, Role: ports.RoleUser, Text: "Maren knocks on the door."},
+		}
+		n.LoadedEntries = story.LoadedEntries{
+			Characters: map[ident.CharacterID]ident.MessageID{"katryn": 1, "maren": 4},
+		}
+		budget := prompt.Budget{MaxContext: 4096, MaxHistory: 500, MaxOutput: 512}
+		built, err := assemble(n, budget)
+		if err != nil {
+			t.Fatalf("assemble: %v", err)
+		}
+		var all strings.Builder
+		for _, m := range built.Messages {
+			all.WriteString(m.Text)
+		}
+		if !strings.Contains(all.String(), "Owes Katryn a cipher.") {
+			t.Fatalf("expected perKept Maren card to show post-cut Katryn relationship:\n%s", all.String())
+		}
+
+		// Now put Maren before the cut too, matched via StoryMemory, so both are in post-cut <LoadedLore>.
+		n.History[3].Text = "Look around the empty room."
+		n.LoadedEntries.Characters["maren"] = 2
+		n.MemoryEntries = []story.MemoryEntry{
+			{FirstMessageID: 1, LastMessageID: 2, StoryTime: "Dusk", Place: "Pier", TookPart: []string{"Maren"}, WhatHappened: "Maren crossed the pier."},
+		}
+		builtPost, err := assemble(n, budget)
+		if err != nil {
+			t.Fatalf("assemble post-cut: %v", err)
+		}
+		if !strings.Contains(builtPost.Messages[1].Text, "Owes Katryn a cipher.") {
+			t.Fatalf("expected post-cut Maren card to show post-cut Katryn relationship:\n%s", builtPost.Messages[1].Text)
+		}
+	})
+}
+
+func TestExtraPartnerDeltaTokensAccountsForCandidateRelationshipsInMemoryBudget(t *testing.T) {
+	t.Parallel()
+	makeWorld := func() prompt.Narration {
+		laurie := world.Character{ID: "laurie", CardSheet: world.CardSheet{Name: "Laurie", Description: "Archivist."}}
+		katryn := world.Character{ID: "katryn", CardSheet: world.CardSheet{Name: "Katryn", Description: "Broker."}}
+		maren := world.Character{
+			ID: "maren",
+			CardSheet: world.CardSheet{
+				Name: "Maren", Description: "Courier.",
+				Relationships: []world.Relationship{
+					{With: "julian", WithPersona: true, Static: "Met Julian."},
+					{With: "katryn", Static: "Trusted Katryn."},
+				},
+			},
+		}
+		doran := world.Character{
+			ID: "doran",
+			CardSheet: world.CardSheet{
+				Name: "Doran", Description: "Watchman.",
+				Relationships: []world.Relationship{
+					{With: "katryn", Static: "Watched Katryn."},
+				},
+			},
+		}
+		lyra := world.Character{
+			ID: "lyra",
+			CardSheet: world.CardSheet{
+				Name: "Lyra", Description: "Clerk.",
+				Relationships: []world.Relationship{
+					{With: "katryn", Static: "Tracked Katryn."},
+				},
+			},
+		}
+		w := world.World{
+			WorldMeta:  world.WorldMeta{Name: "City", Description: "Rainy city."},
+			Characters: []world.Character{laurie, katryn, maren, doran, lyra},
+			Lorebook: world.Lorebook{
+				CharacterModes: []world.CharacterLoadRule{
+					{CharacterID: "laurie", Mode: world.LoadAlwaysOn},
+					{CharacterID: "katryn", Mode: world.LoadKeyed, Keys: []string{"Katryn"}},
+					{CharacterID: "maren", Mode: world.LoadKeyed, Keys: []string{"Maren"}},
+					{CharacterID: "doran", Mode: world.LoadKeyed, Keys: []string{"Doran"}},
+					{CharacterID: "lyra", Mode: world.LoadKeyed, Keys: []string{"Lyra"}},
+				},
+			},
+		}
+		return prompt.Narration{
+			World:       w,
+			Persona:     world.Persona{CardSheet: world.CardSheet{Name: "Julian"}},
+			Perspective: "third",
+			Tense:       "past",
+			Room:        world.Room{ID: "r1", Name: "Alley"},
+			Present:     []world.Character{laurie},
+			History: []prompt.HistoryMessage{
+				{ID: 1, Role: ports.RoleAssistant, Text: "Opening rain."},
+				{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("walk ", 450)},
+				{ID: 3, Role: ports.RoleAssistant, Text: "Maren and Doran arrive."},
+				{ID: 4, Role: ports.RoleUser, Text: "Lyra waits."},
+			},
+			LoadedEntries: story.LoadedEntries{
+				Characters: map[ident.CharacterID]ident.MessageID{
+					"katryn": 2,
+					"maren":  3,
+					"doran":  3,
+					"lyra":   4,
+				},
+			},
+			MemoryEntries: []story.MemoryEntry{
+				{ID: 1, FirstMessageID: 1, LastMessageID: 2, StoryTime: "Dusk", Place: "Alley", TookPart: []string{"Katryn"}, WhatHappened: "Katryn passed the alley."},
+			},
+		}
+	}
+
+	// Compare MemoryUsed with the identical Katryn MemoryEntry when only the Katryn
+	// relationships on Maren/Doran/Lyra are present vs removed.
+	withPartner := makeWorld()
+	withoutPartner := makeWorld()
+	withoutPartner.World.Characters[2].Relationships = withoutPartner.World.Characters[2].Relationships[:1] // keep only julian (WithPersona)
+	withoutPartner.World.Characters[3].Relationships = nil
+	withoutPartner.World.Characters[4].Relationships = nil
+
+	budget := prompt.Budget{MaxContext: 4096, MaxHistory: 500, MaxOutput: 512}
+	resWith := prompt.ReserveCut(withPartner, budget)
+	inspWith := prompt.InspectWithCut(withPartner, budget, resWith)
+	resWithout := prompt.ReserveCut(withoutPartner, budget)
+	inspWithout := prompt.InspectWithCut(withoutPartner, budget, resWithout)
+	if len(inspWith.Built.DroppedMemoryEntries) != 0 {
+		t.Fatalf("expected memory entry to fit under 500 history budget, dropped=%d", len(inspWith.Built.DroppedMemoryEntries))
+	}
+	if inspWith.MemoryUsed != 139 || inspWithout.MemoryUsed != 111 {
+		t.Fatalf("MemoryUsed with=%d without=%d, want 139 and 111 (delta 28)", inspWith.MemoryUsed, inspWithout.MemoryUsed)
+	}
+
+	// Fixed literal budgets around MemorySpace == 139 (exact fit) and 138 (1 token short for withPartner).
+	exactBudget := prompt.Budget{MaxContext: 4096, MaxHistory: 278, MaxOutput: 512}
+	exactRes := prompt.ReserveCut(withPartner, exactBudget)
+	exactInsp := prompt.InspectWithCut(withPartner, exactBudget, exactRes)
+	if exactInsp.MemorySpace != 139 || len(exactInsp.Built.DroppedMemoryEntries) != 0 {
+		t.Fatalf("exact boundary: MemorySpace=%d want 139, dropped=%d", exactInsp.MemorySpace, len(exactInsp.Built.DroppedMemoryEntries))
+	}
+
+	tightBudget := prompt.Budget{MaxContext: 4096, MaxHistory: 276, MaxOutput: 512}
+	tightRes := prompt.ReserveCut(withPartner, tightBudget)
+	tightInsp := prompt.InspectWithCut(withPartner, tightBudget, tightRes)
+	if tightInsp.MemorySpace != 138 || len(tightInsp.Built.DroppedMemoryEntries) != 1 {
+		t.Fatalf("tight boundary: MemorySpace=%d want 138, dropped=%d want 1", tightInsp.MemorySpace, len(tightInsp.Built.DroppedMemoryEntries))
+	}
+	if _, err := prompt.AssembleWithCut(withPartner, tightBudget, tightRes); err != nil {
+		t.Fatalf("AssembleWithCut at tight boundary must not overflow: %v", err)
+	}
+
+	// Baseline without the Katryn relationships still fits comfortably in MemorySpace 138.
+	tightNoRelRes := prompt.ReserveCut(withoutPartner, tightBudget)
+	tightNoRelInsp := prompt.InspectWithCut(withoutPartner, tightBudget, tightNoRelRes)
+	if len(tightNoRelInsp.Built.DroppedMemoryEntries) != 0 {
+		t.Fatalf("without relationships should fit in MemorySpace=138, dropped=%d", len(tightNoRelInsp.Built.DroppedMemoryEntries))
 	}
 }
