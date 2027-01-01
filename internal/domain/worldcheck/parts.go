@@ -140,8 +140,9 @@ func Unmentioned(m world.Map, room world.Room) []Exit {
 		if !ok {
 			continue
 		}
-		target, _ := m.Room(to)
-		if !mentions(room.Description, side, target.Name) {
+		// A broken exit is a fault of its own, and has no name to mention.
+		target, there := m.Room(to)
+		if there && !mentions(room.Description, side, target.Name) {
 			out = append(out, Exit{Side: side, To: to, Name: target.Name})
 		}
 	}

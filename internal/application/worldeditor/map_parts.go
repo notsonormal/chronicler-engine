@@ -34,6 +34,8 @@ type RoomFields struct {
 
 // ExitField is the exit on one side of a Room, with To empty when there is none.
 type ExitField struct {
+	// Missing says that the stored exit leads to a Room that is not on the map.
+	Missing        bool
 	Side, To, Name string
 	// NoWayBack marks an exit whose Room has no exit back.
 	NoWayBack bool
@@ -72,13 +74,13 @@ func roomFields(w world.World, room world.Room) *RoomFields {
 	for _, side := range world.ExitSides {
 		exit := ExitField{Side: side}
 		if to, ok := room.Exits[side]; ok {
-			target, _ := w.Map.Room(to)
+			target, there := w.Map.Room(to)
 			exit.To, exit.Name = string(to), target.Name
 			back := false
 			for _, t := range target.Exits {
 				back = back || t == room.ID
 			}
-			exit.NoWayBack = !back
+			exit.Missing, exit.NoWayBack = !there, there && !back
 			if slices.ContainsFunc(unmentioned, func(e worldcheck.Exit) bool { return e.Side == side }) {
 				f.Unmentioned = append(f.Unmentioned, exit)
 			}

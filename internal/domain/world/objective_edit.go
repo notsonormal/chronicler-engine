@@ -105,7 +105,7 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoC
 		o.DoneWhen, o.DoneBy = strings.TrimSpace(withLF(*edit.DoneWhen)), ""
 	}
 	if edit.DoneBy != nil && *edit.DoneBy != o.DoneBy {
-		if err := w.checkEndsObjective(o, *edit.DoneBy); err != nil {
+		if err := w.CheckEndsObjective(o, *edit.DoneBy); err != nil {
 			return AlsoChanged{}, err
 		}
 		o.DoneBy = *edit.DoneBy
@@ -332,7 +332,8 @@ func (w *World) endedBy(key ident.TriggerKey, except ident.ObjectiveKey) (Object
 	return w.Objectives[i], true
 }
 
-func (w *World) checkEndsObjective(o Objective, key ident.TriggerKey) error {
+// CheckEndsObjective says why the Event key cannot be the ending of o.
+func (w *World) CheckEndsObjective(o Objective, key ident.TriggerKey) error {
 	if key == "" {
 		return nil
 	}
@@ -341,7 +342,7 @@ func (w *World) checkEndsObjective(o Objective, key ident.TriggerKey) error {
 		return errtext.Errorf("The World has no Event '%s'.", key)
 	}
 	if w.Triggers[i].Nudge != "" {
-		return errtext.Errorf("“%s” is a nudge, and a nudge cannot end an Objective.", key)
+		return errtext.Errorf("“%s” is a Nudge, and a Nudge cannot end an Objective.", w.Triggers[i].DisplayName())
 	}
 	if of := w.Triggers[i].Objective; of != "" && of != o.Key {
 		return errtext.Errorf("“%s” belongs to another Objective, so it cannot end “%s”.", w.Triggers[i].DisplayName(), o.DisplayName())

@@ -200,7 +200,7 @@ func (a *atlas) applyObjectives(w world.World, states []story.SwipeState) {
 			continue
 		}
 		for _, room := range w.Map.Rooms() {
-			if string(room.ID) == objective.Place || string(room.RegionID) == objective.Place && !room.Hidden || slices.Contains(objective.Shows, room.ID) {
+			if objective.ShowsRoom(room) {
 				a.visible[room.ID] = true
 			}
 		}

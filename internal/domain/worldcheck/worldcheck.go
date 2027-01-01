@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -134,15 +135,15 @@ func (k *checker) objectives() {
 			k.look(part, name, "The Objective “%s” has no ending. %s", name, UnendedResult(w, o))
 		}
 		if o.DoneBy != "" {
-			switch t, ok := k.hasTrigger(o.DoneBy); {
+			t, ok := k.hasTrigger(o.DoneBy)
+			switch err := w.CheckEndsObjective(o, o.DoneBy); {
 			case !ok:
 				k.look(part, name, "The Objective “%s” ends with the Event “%s”, which is not in this World.", name, o.DoneBy)
-			case t.Objective != o.Key:
+			case t.Objective != o.Key && t.Nudge == "":
 				k.look(part, name, "The Objective “%s” ends with the Event “%s”, which does not belong to it. "+
 					"The Event can happen at another time and then ends nothing.", name, t.DisplayName())
-			}
-			if o.DoneWhen != "" {
-				k.look(part, name, "The Objective “%s” has two endings: an Event and a judgement of the AI.", name)
+			case err != nil:
+				k.look(part, name, "The Objective “%s” never ends. %s", name, err.Error())
 			}
 		}
 		if strings.TrimSpace(o.Direction) == "" {
@@ -194,11 +195,29 @@ func (k *checker) triggers() {
 			if at := slices.IndexFunc(w.Objectives, func(o world.Objective) bool { return o.DoneBy == t.Key }); at >= 0 {
 				ends = " It ends the Objective “" + w.Objectives[at].DisplayName() + "” at once."
 			}
-			k.look(part, name, "The Event “%s” has no condition, so it comes with the first Narration of the Game.%s "+
-				"Add a condition if the player should do something first.", name, ends)
+			when := "comes with the first Narration of the Game"
+			if eventBefore(w, t) {
+				when = "comes early in the Game, after the Events before it that are due, one with each Narration"
+			}
+			k.look(part, name, "The Event “%s” has no condition, so it %s.%s "+
+				"Add a condition if the player should do something first.", name, when, ends)
 		}
 		k.unledPlace(t, part, name, called)
 	}
+}
+
+// eventBefore says that an Event before t in the World can be due after the same Narration. Only
+// one Event comes with a Narration, so t then waits.
+func eventBefore(w world.World, t world.Trigger) bool {
+	for _, other := range w.Triggers {
+		if other.Key == t.Key {
+			break
+		}
+		if other.Nudge == "" && rules.CanComeTogether(w, t, other) {
+			return true
+		}
+	}
+	return false
 }
 
 // unconditional says that the author set nothing that the Event waits for.
@@ -293,6 +312,10 @@ func regionOf(w world.World, place string) (ident.RegionID, bool) {
 
 func (k *checker) scenarios() {
 	w := k.w
+	usual := func(s world.Scenario) bool { return s.ID == w.DefaultScenarioID }
+	if w.DefaultScenarioID != "" && !slices.ContainsFunc(w.Scenarios, usual) {
+		k.look(world.PartRef{}, "", "The default starting scenario “%s” is not in this World.", w.DefaultScenarioID)
+	}
 	for _, s := range w.Scenarios {
 		part := ref(world.PartScenario, s.ID)
 		for _, id := range s.Characters {
@@ -329,10 +352,16 @@ func (k *checker) rooms() {
 			}
 		}
 	}
+	for _, region := range w.Map.Regions {
+		if _, ok := w.Map.Room(region.TravelRoom); !ok && region.TravelRoom != "" {
+			k.look(ref(world.PartRegion, region.ID), region.Name, "The Travel Room of “%s” is “%s”, which is not on the map.",
+				region.Name, region.TravelRoom)
+		}
+	}
 	shown := map[ident.RoomID]bool{}
 	for _, o := range w.Objectives {
 		for _, room := range w.Map.Rooms() {
-			if string(room.ID) == o.Place || string(room.RegionID) == o.Place && !room.Hidden || slices.Contains(o.Shows, room.ID) {
+			if o.ShowsRoom(room) {
 				shown[room.ID] = true
 			}
 		}
@@ -347,6 +376,13 @@ func (k *checker) rooms() {
 			if (room.Hidden || region.Hidden) && !shown[room.ID] {
 				k.lookGroup(GroupHidden, part, room.Name, "Nothing tells the player about the hidden Room “%s”. It shows on the map only "+
 					"after a visit. To show it earlier, name it in “Shows hidden Rooms” of an Objective.", room.Name)
+			}
+			for _, side := range world.ExitSides {
+				if to, ok := room.Exits[side]; ok {
+					if _, there := w.Map.Room(to); !there {
+						k.look(part, room.Name, "The exit %s of “%s” leads to the Room “%s”, which is not on the map.", side, room.Name, to)
+					}
+				}
 			}
 			for _, exit := range Unmentioned(w.Map, room) {
 				k.lookGroup(GroupExits, part, room.Name, "The Description of “%s” does not mention the exit %s to “%s”.",
@@ -367,8 +403,8 @@ func (k *checker) cards(c world.Contents) {
 	for _, character := range k.characters {
 		relationships(ref(world.PartCharacter, character.ID), character.CardSheet)
 	}
-	for key, persona := range c.Personas {
-		relationships(ref(world.PartPersona, key), persona)
+	for _, persona := range c.PersonaList() {
+		relationships(ref(world.PartPersona, persona.Key), persona.CardSheet)
 	}
 }
 

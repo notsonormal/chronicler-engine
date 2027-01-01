@@ -59,6 +59,9 @@ func nextPlay(r *http.Request) (worldeditor.TryPlay, error) {
 		} else {
 			play.Scenario = ident.ScenarioID(key)
 		}
+	// "reset" gives up the start too, which can be what the World no longer allows.
+	case "reset":
+		play = worldeditor.TryPlay{}
 	case "again":
 		play.Answers = nil
 	case "back":

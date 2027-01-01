@@ -25,12 +25,12 @@ type CardEdit struct {
 	// SetItem writes one item of the Inventory anew, and RemoveItem takes one out. Both name it by
 	// its place, which an edit of the text does not move.
 	SetItem    *ItemEdit
-	RemoveItem *int
+	RemoveItem string
 }
 
-// ItemEdit is the new text of the item at one place of the Inventory, counted from 0.
+// ItemEdit gives the item that reads Old the text Text.
 type ItemEdit struct {
-	At   int
+	Old  string
 	Text string
 }
 
@@ -59,31 +59,27 @@ func (e CardEdit) apply(sheet *CardSheet, key string, samePlace []NamedCard, kin
 	return nil
 }
 
+// An item is named by its text, not by its place, which another change can move. A stored card can
+// hold one item twice, and a change of it leaves one.
 func (e CardEdit) editItems(sheet *CardSheet) error {
 	if set := e.SetItem; set != nil {
 		text := strings.TrimSpace(set.Text)
+		at := slices.Index(sheet.Inventory, set.Old)
 		switch {
-		case set.At < 0 || set.At >= len(sheet.Inventory):
-			return itemMissing()
+		case at < 0:
+			return errtext.Wrap(errtext.ErrNotFound, "That item is no longer in the Inventory")
 		case text == "":
 			return errtext.New("An item needs a text. Use Remove to take it out.")
-		case text != sheet.Inventory[set.At] && slices.Contains(sheet.Inventory, text):
+		case text != set.Old && slices.Contains(sheet.Inventory, text):
 			return errtext.Errorf("“%s” is already in the Inventory.", text)
 		}
-		sheet.Inventory = slices.Clone(sheet.Inventory)
-		sheet.Inventory[set.At] = text
+		items := without(sheet.Inventory, set.Old)
+		sheet.Inventory = slices.Insert(items, at, text)
 	}
-	if at := e.RemoveItem; at != nil {
-		if *at < 0 || *at >= len(sheet.Inventory) {
-			return itemMissing()
-		}
-		sheet.Inventory = slices.Concat(sheet.Inventory[:*at], sheet.Inventory[*at+1:])
+	if slices.Contains(sheet.Inventory, e.RemoveItem) {
+		sheet.Inventory = without(sheet.Inventory, e.RemoveItem)
 	}
 	return nil
-}
-
-func itemMissing() error {
-	return errtext.Wrap(errtext.ErrNotFound, "That item is no longer in the Inventory")
 }
 
 func namedCards[K ~string](sheets map[K]CardSheet) []NamedCard {

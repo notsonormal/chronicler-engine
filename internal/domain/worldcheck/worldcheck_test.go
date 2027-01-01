@@ -61,7 +61,13 @@ func TestTheCheckFindsEachPlantedFault(t *testing.T) {
 		{"an ending of another Objective", func(w *world.World, _ *world.Contents) {
 			w.Objectives[1].DoneWhen, w.Objectives[1].DoneBy = "", "clock"
 		}, "which does not belong to it", false},
-		{"two endings", func(w *world.World, _ *world.Contents) { w.Objectives[0].DoneBy = "clock" }, "has two endings", false},
+		{"an ending by a Nudge", func(w *world.World, _ *world.Contents) {
+			w.Triggers[0].Narration, w.Triggers[0].Nudge = nil, "It ticks."
+			w.Objectives[0].DoneWhen, w.Objectives[0].DoneBy = "", "clock"
+		}, "is a Nudge, and a Nudge cannot end", false},
+		{"a Travel Room off the map", func(w *world.World, _ *world.Contents) { w.Map.Regions[0].TravelRoom = "loft" }, "The Travel Room of", false},
+		{"a default scenario that is gone", func(w *world.World, _ *world.Contents) { w.DefaultScenarioID = "gone" }, "The default starting scenario “gone”", false},
+		{"an exit to no Room", func(w *world.World, _ *world.Contents) { room(w, 0).Exits[world.East] = "loft" }, "The exit east of “Hall” leads to the Room “loft”", false},
 		{"no Direction", func(w *world.World, _ *world.Contents) { w.Objectives[0].Direction = " " }, "has no Direction", false},
 		{"a Place off the map", func(w *world.World, _ *world.Contents) { w.Objectives[1].Place = "loft" }, "has the Place “loft”", false},
 		{"a shown Room off the map", func(w *world.World, _ *world.Contents) { w.Objectives[1].Shows = []ident.RoomID{"loft"} }, "shows the Room “loft”", false},
@@ -118,5 +124,52 @@ func TestAWorldThatIsOnlyUnfinishedHasNoFault(t *testing.T) {
 	w.Scenarios = nil
 	if len(worldcheck.Stops(w)) != 1 || len(worldcheck.Faults(w)) != 0 {
 		t.Errorf("stops %+v, faults %+v", worldcheck.Stops(w), worldcheck.Faults(w))
+	}
+}
+
+func TestTheCheckSaysOnlyWhatIsTrue(t *testing.T) {
+	t.Parallel()
+	text := func(contents world.Contents) string {
+		var all []string
+		for _, f := range worldcheck.Check(contents) {
+			all = append(all, f.Text)
+		}
+		return strings.Join(all, "\n")
+	}
+
+	both := sound()
+	both.World.Objectives[0].DoneBy = "clock"
+	if got := text(both); got != "" {
+		t.Errorf("a judgement that is kept beside an Event is not read, but the check says %q", got)
+	}
+
+	two := sound()
+	two.World.Triggers[0].RoomID = ""
+	bell := event("bell")
+	bell.Objective = "find"
+	two.World.Triggers = append(two.World.Triggers, bell)
+	got := text(two)
+	if strings.Count(got, "comes with the first Narration") != 1 || !strings.Contains(got, "“bell” has no condition, so it comes early in the Game") {
+		t.Errorf("one Event comes with a Narration: %q", got)
+	}
+
+	gone := sound()
+	gone.World.Map.Regions[0].Rooms[0].Exits[world.North] = "loft"
+	gone.World.Map.Regions[0].Rooms[0].Description = "Dust."
+	if got := text(gone); strings.Contains(got, "does not mention") {
+		t.Errorf("a broken exit needs no word in the Description: %q", got)
+	}
+}
+
+func TestTheCheckListsTheSameFindingsInTheSameOrder(t *testing.T) {
+	t.Parallel()
+	contents := sound()
+	lonely := world.CardSheet{Name: "P", Relationships: []world.Relationship{{With: "bob", Static: "Friend."}}}
+	contents.Personas = map[ident.PersonaKey]world.CardSheet{"a": lonely, "b": lonely, "c": lonely, "d": lonely}
+	first := worldcheck.Check(contents)
+	for range 30 {
+		if !slices.Equal(worldcheck.Check(contents), first) {
+			t.Fatal("the order of the findings changes")
+		}
 	}
 }

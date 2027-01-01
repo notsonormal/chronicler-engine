@@ -83,3 +83,11 @@ Then the Objective has the Room under "Shows hidden Rooms"
 When the client removes it there
 Then the Objective no longer has it
 ```
+
+#### Scenario 9: A stored exit or Travel Room that leads to no Room shows on its page
+
+```gherkin
+Given a stored exit and a Travel Room that name no Room of the map
+When the client opens the page of the Room and of the Region
+Then each names the missing Room, and does not say that there is none
+```

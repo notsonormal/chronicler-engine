@@ -216,7 +216,7 @@ func TestAddingACharacterTrimsHerNameAndSavesEachFieldAndDropsBlankInventory(t *
 		"add_item", "   ",
 		"add_item", "lantern",
 	)
-	postExpectEmpty200(t, a, page, formOf("item_at", "1", "item_text", " brass lantern "))
+	postExpectEmpty200(t, a, page, formOf("item_old", "lantern", "item_text", " brass lantern "))
 	postExpectEmpty200(t, a, page, formOf("partner", "character:gabriella", "relationship", "Old rival."))
 	uploadPortraits(t, a, page, map[string]string{
 		"headshot_image": "data/images/gabriella_headshot.png",

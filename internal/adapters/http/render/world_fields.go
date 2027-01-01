@@ -140,7 +140,6 @@ type checkBlock struct {
 // lineItem is one item of a list of texts, edited in place.
 type lineItem struct {
 	blockForm
-	At                  int
 	Label, Text, Remove string
 }
 
@@ -216,7 +215,7 @@ func (f *fieldSet) inventory(items []string) {
 		form := f.form("item")
 		form.ID, form.Slot = form.ID+"-"+n, form.Slot+"-"+n
 		chips.Lines = append(chips.Lines, lineItem{
-			blockForm: form, At: i, Label: "Item " + n, Text: text, Remove: removeVals("remove_item", strconv.Itoa(i)),
+			blockForm: form, Label: "Item " + n, Text: text, Remove: removeVals("remove_item", text),
 		})
 	}
 }

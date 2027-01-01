@@ -2,11 +2,13 @@ package scenarios_test
 
 import (
 	"encoding/json"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -68,4 +70,24 @@ func TestTryItFromAnObjectiveSaysWhatItCannotKnow(t *testing.T) {
 		t.Error("a start from a starting scenario says what only a start at an Objective cannot know")
 	}
 	contains(t, getHTML(t, a, worldScreenURI("world/keep/try/objective/arrive")), unknown)
+}
+
+// [docs/specs/try_it.md] SCENARIO: 5
+func TestTryItStartsWhereAGameStartsAndCanAlwaysStartAgain(t *testing.T) {
+	t.Parallel()
+	w, chars, personas := triggerSeedWorld()
+	w.Scenarios, w.DefaultScenarioID = nil, ""
+	w.Map.Regions = []world.Region{{ID: "outer", Name: "Outer Ward", Rooms: []world.Room{{ID: "start", Name: "Cellar Steps"}}}}
+	a := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds, s.Characters, s.Personas = []world.World{w}, chars, personas
+	}))
+	contains(t, getHTML(t, a, worldScreenURI("world/keep/try")), "The player is in", "Cellar Steps", `id="try-next"`)
+
+	status, body := tryNext(t, a, worldeditor.TryPlay{Scenario: "gone"}, url.Values{"do": {"next"}, "room": {"start"}})
+	if status != 200 {
+		t.Fatalf("answer = %d %s", status, body)
+	}
+	contains(t, body, "That starting scenario is not in this World any more.", "Start again", `value="reset"`)
+	_, body = tryNext(t, a, worldeditor.TryPlay{Scenario: "gone"}, url.Values{"do": {"reset"}})
+	contains(t, body, "Cellar Steps", `id="try-next"`)
 }

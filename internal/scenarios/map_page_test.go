@@ -172,3 +172,17 @@ func TestAHiddenRoomListsAndTakesTheObjectivesThatShowIt(t *testing.T) {
 		t.Fatalf("Shows = %v, want it without the Room", o.Shows)
 	}
 }
+
+// [docs/specs/map.md] SCENARIO: 9
+func TestAStoredExitToNoRoomShowsOnTheRoomPage(t *testing.T) {
+	t.Parallel()
+	w, chars, personas := triggerSeedWorld()
+	w.Map.Regions = []world.Region{{ID: "outer", Name: "Outer Ward", TravelRoom: "loft", Rooms: []world.Room{
+		{ID: "gate", Name: "Keep Gate", Exits: map[string]ident.RoomID{"north": "attic"}},
+	}}}
+	a := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds, s.Characters, s.Personas = []world.World{w}, chars, personas
+	}))
+	contains(t, getHTML(t, a, worldScreenURI("world/keep/edit/room/gate")), "“attic”, which is not on the map")
+	contains(t, getHTML(t, a, worldScreenURI("world/keep/edit/region/outer")), "“loft”, which is not on the map")
+}

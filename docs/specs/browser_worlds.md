@@ -313,3 +313,21 @@ Given a changed World, and the screen "Check this World" or "Try it"
 When the client takes the change back
 Then the Undo is sent through the queue of the saves
 ```
+
+#### Scenario 31: An item of an Inventory is changed by what it reads
+
+```gherkin
+Given a Character with three items
+When the client removes one item twice before the page is drawn anew
+Then only that item is gone
+When the client changes one item two times in a row before the first save is answered
+Then the item has the last text
+```
+
+#### Scenario 32: What is not a whole number is not saved
+
+```gherkin
+Given an Event with a number in its condition
+When the client types "1e" in that field
+Then the field says that it was not saved, and the Event keeps the number
+```

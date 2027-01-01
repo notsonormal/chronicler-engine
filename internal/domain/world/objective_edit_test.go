@@ -288,7 +288,7 @@ func TestARefusedEditOfAnObjectiveSaysWhyAndChangesNothing(t *testing.T) {
 		{"unknown place", "mall", world.ObjectiveEdit{Place: ptr("gone")}, "'gone'"},
 		{"unknown lore", "mall", world.ObjectiveEdit{AddMaterial: "gone"}, "'gone'"},
 		{"unknown Trigger", "mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("gone"))}, "'gone'"},
-		{"nudge as ending", "mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("hint"))}, "nudge"},
+		{"nudge as ending", "mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("hint"))}, "is a Nudge"},
 		{"ending of another", "park", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("alarm"))}, "belongs to another Objective"},
 		{"unknown Objective", "gone", world.ObjectiveEdit{Name: ptr("x")}, "no longer exists"},
 	} {

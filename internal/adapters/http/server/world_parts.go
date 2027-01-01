@@ -188,30 +188,11 @@ func cardEditOf(form url.Values) (world.CardEdit, error) {
 		Scenario: textOf(form, "scenario"), ExampleDialogue: textOf(form, "example_dialogue"), Secrets: textOf(form, "secrets"),
 		AddItem: form.Get("add_item"),
 	}
-	if form.Has("item_at") {
-		at, err := placeOf(form, "item_at")
-		if err != nil {
-			return edit, err
-		}
-		edit.SetItem = &world.ItemEdit{At: at, Text: form.Get("item_text")}
+	if form.Has("item_old") {
+		edit.SetItem = &world.ItemEdit{Old: form.Get("item_old"), Text: form.Get("item_text")}
 	}
-	if form.Has("remove_item") {
-		at, err := placeOf(form, "remove_item")
-		if err != nil {
-			return edit, err
-		}
-		edit.RemoveItem = &at
-	}
+	edit.RemoveItem = form.Get("remove_item")
 	return edit, nil
-}
-
-// placeOf reads the place of an item in its list.
-func placeOf(form url.Values, name string) (int, error) {
-	at, err := strconv.Atoi(form.Get(name))
-	if err != nil {
-		return 0, errtext.Wrap(errtext.ErrInvalidInput, "Name the item by its place in the list")
-	}
-	return at, nil
 }
 
 func (s *server) savePersona(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
@@ -281,7 +262,6 @@ const (
 	directionField = "direction_"
 )
 
-// boolOf reads a checkbox, whose form sends "false" before it, so the last value counts.
 func (s *server) saveRoom(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
 	edit := world.RoomEdit{
 		Name: textOf(form, "name"), Description: textOf(form, "description"), Navigation: textOf(form, "navigation"),

@@ -364,11 +364,17 @@ async function sendSaves() {
     source.addEventListener("htmx:beforeSend", takeRequest);
     source.addEventListener("htmx:timeout", takeTimeout);
     save.unsaved.state = "sent";
+    // A hidden field names what the server has by now, which an earlier save can have changed.
+    const named = Array.from(save.element.querySelectorAll("[data-follows]"));
+    named.forEach((field) => (save.values[field.name] = field.value));
     // A request that does not arrive rejects, and its status says so.
     await htmx.ajax("POST", save.path, { source: source, values: save.values, swap: "none" }).catch(() => {});
     source.removeEventListener("htmx:beforeSend", takeRequest);
     source.removeEventListener("htmx:timeout", takeTimeout);
     saveQueue.shift();
+    if (xhr && outcomeOfStatus(xhr.status) === "done") {
+      named.forEach((field) => (field.value = save.values[field.dataset.follows].trim()));
+    }
     finishSave(save, xhr, late);
   }
 }
@@ -385,6 +391,12 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
   if (element.tagName === "FORM" && !files && last && last.element === element && last.key === key) return;
   clearInlineError(anySlotOf(element));
   const unsaved = recordOf(element);
+  // The browser reads what is not a number as no text, which would take the value away.
+  if (Array.from(element.querySelectorAll("input[type=number]")).some((field) => !field.checkValidity())) {
+    dropUnsaved(unsaved);
+    renderInlineError(anySlotOf(element), "This is not a whole number, so it was not saved.", "");
+    return;
+  }
   unsaved.state = "waiting";
   if (element.matches("[data-keeps-typing]")) {
     element.querySelectorAll(TYPED_FIELD + ", select").forEach((field) => {

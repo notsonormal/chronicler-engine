@@ -2,6 +2,7 @@ package render
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
@@ -34,6 +35,11 @@ func exitNames(exits []worldeditor.ExitField) string {
 	return worldeditor.AndList(names)
 }
 
+// missingRoom is the choice that shows a stored key of a Room that is not on the map.
+func missingRoom(key string) views.ChoiceOption {
+	return views.ChoiceOption{Value: key, Label: "“" + key + "”, which is not on the map", Selected: true}
+}
+
 // roomBlocks are the fields of a Room. screen is the screen that they stand on.
 func roomBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage, href func(world.PartKind) func(string) string, screen WorldScreen) {
 	r := page.Room
@@ -54,8 +60,11 @@ func roomBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, imag
 	f.blocks = append(f.blocks, block{Heading: "Exits"})
 	for _, e := range r.Exits {
 		none := "No exit"
-		c := f.choiceOf("exit_"+e.Side, strings.ToUpper(e.Side[:1])+e.Side[1:], "",
-			append([]views.ChoiceOption{{Value: "", Label: none, Selected: e.To == ""}}, optionList(r.Others, e.To)...))
+		options := append([]views.ChoiceOption{{Value: "", Label: none, Selected: e.To == ""}}, optionList(r.Others, e.To)...)
+		if e.Missing {
+			options = append(options, missingRoom(e.To))
+		}
+		c := f.choiceOf("exit_"+e.Side, strings.ToUpper(e.Side[:1])+e.Side[1:], "", options)
 		exit := &exitBlock{Choice: c}
 		if e.To == "" {
 			exit.Add = &partAction{
@@ -102,8 +111,11 @@ func regionBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, hr
 		rooms.Items = append(rooms.Items, link{Href: href(world.PartRoom)(room.Key), Name: room.Name})
 	}
 	f.blocks = append(f.blocks, block{Events: rooms})
-	f.choice("travel_room", "Travel Room", "The Room from which the player leaves for other Regions.",
-		append([]views.ChoiceOption{{Value: "", Label: "None", Selected: r.TravelRoom == ""}}, optionList(r.AllRooms, r.TravelRoom)...))
+	travel := append([]views.ChoiceOption{{Value: "", Label: "None", Selected: r.TravelRoom == ""}}, optionList(r.AllRooms, r.TravelRoom)...)
+	if r.TravelRoom != "" && !slices.ContainsFunc(r.AllRooms, func(o worldeditor.Option) bool { return o.Key == r.TravelRoom }) {
+		travel = append(travel, missingRoom(r.TravelRoom))
+	}
+	f.choice("travel_room", "Travel Room", "The Room from which the player leaves for other Regions.", travel)
 	f.blocks = append(f.blocks, block{Check: &checkBlock{
 		blockForm: f.form("hidden"), Name: "hidden", Label: "Hidden at first", On: r.Hidden,
 		Hint: "It shows once the player has visited one of its Rooms, or once an Objective starts that has the " +

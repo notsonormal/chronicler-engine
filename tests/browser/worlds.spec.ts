@@ -943,3 +943,55 @@ test("Undo waits its turn on every screen of the World", needsLayout, async ({ p
     await waitForScreen(page);
   }
 });
+
+// [docs/specs/browser_worlds.md] SCENARIO: 31
+test("an item of an Inventory is changed by what it reads", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  const url = `${engine.url}/worlds/redmist_estate/characters/gabriella`;
+  for (const item of ["rope", "lamp", "key"]) await page.request.post(url, { form: { add_item: item } });
+  await askNow(page);
+  await page.evaluate(() => (window.location.hash = "world/redmist_estate/edit/character/gabriella"));
+  const item = (text: string) => page.locator(`input[name="item_text"][value="${text}"]`);
+  await expect(item("rope")).toBeVisible();
+  await waitForScreen(page);
+  await lateSaves(page);
+
+  await page.getByRole("button", { name: "Remove rope" }).dblclick();
+  await expect(item("rope")).toHaveCount(0);
+  await waitForScreen(page);
+  await expect(item("lamp")).toHaveCount(1);
+
+  const field = page.locator('input[name="item_text"]').last();
+  await field.fill("iron key");
+  await field.press("Enter");
+  const last = savedPost(page, "brass");
+  await field.fill("brass key");
+  await field.press("Enter");
+  await last;
+  await waitForScreen(page);
+  await expect(item("brass key")).toHaveCount(1);
+  await expect(item("iron key")).toHaveCount(0);
+  await expect(item("key")).toHaveCount(0);
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 32
+test("what is not a whole number is not saved", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await page.locator('a[href*="/edit/trigger/"]').first().click();
+  const field = page.locator(".frame-number input").first();
+  await expect(field).toBeVisible();
+  await field.fill("7");
+  await field.press("Tab");
+  await waitForScreen(page);
+  let posts = 0;
+  page.on("request", (req) => (posts += req.method() === "POST" && req.url().includes("/triggers/") ? 1 : 0));
+  await field.fill("");
+  await field.pressSequentially("1e");
+  await field.press("Tab");
+  await expect(page.getByText("This is not a whole number, so it was not saved.")).toBeVisible();
+  expect(posts).toBe(0);
+});

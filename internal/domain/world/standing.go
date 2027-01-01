@@ -65,3 +65,9 @@ func (w World) PlaceRoom(place string) (ident.RoomID, bool) {
 	}
 	return "", false
 }
+
+// ShowsRoom says that the Room map shows the Room from the start of the Objective: it is the Place,
+// it is in the Region that is the Place and is not hidden, or the Objective names it.
+func (o Objective) ShowsRoom(room Room) bool {
+	return string(room.ID) == o.Place || string(room.RegionID) == o.Place && !room.Hidden || slices.Contains(o.Shows, room.ID)
+}

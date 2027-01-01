@@ -225,16 +225,19 @@ func (t tryWorld) start(play TryPlay) (state story.SwipeState, opening, reason s
 		return t.stands(state, "")
 	}
 	chosen := play.Scenario
-	if chosen == "" {
-		usual, ok := w.DefaultScenario()
-		if !ok {
-			return story.SwipeState{}, "", "A Game needs a starting scenario. Add one on the Edit screen."
-		}
+	if usual, ok := w.DefaultScenario(); ok && chosen == "" {
 		chosen = usual.ID
 	}
 	i := slices.IndexFunc(w.Scenarios, func(s world.Scenario) bool { return s.ID == chosen })
 	if i < 0 {
-		return story.SwipeState{}, "", "That starting scenario is not in this World any more."
+		if chosen != "" {
+			return story.SwipeState{}, "", "That starting scenario is not in this World any more."
+		}
+		// A Game of a World without a starting scenario starts in the default Room.
+		if _, ok := w.Map.Room(story.DefaultStartingRoomID()); !ok {
+			return story.SwipeState{}, "", "A Game needs a starting scenario. Add one on the Edit screen."
+		}
+		i = 0
 	}
 	swipes, _ := story.NewOpening(w, t.persona, w.Perspective, w.Tense)
 	return t.stands(swipes[i].State, swipes[i].Text)
