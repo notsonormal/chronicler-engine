@@ -12,7 +12,7 @@ import (
 )
 
 // addCharacterWithHeadshot adds a Character to a World and gives the Character a headshot, as the
-// pages do, and gives the key. base is the address of the server, and empty with serveWith.
+// pages do, and gives the key. base is the address of the server, and empty with served.
 func addCharacterWithHeadshot(
 	t *testing.T, do func(*http.Request) (*http.Response, error), base, world, name string, png []byte,
 ) string {
@@ -61,10 +61,11 @@ func addCharacterWithHeadshot(
 	return key
 }
 
-func serveWith(h http.Handler) func(*http.Request) (*http.Response, error) {
-	return func(req *http.Request) (*http.Response, error) {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec.Result(), nil
-	}
+// served answers a request with a handler, with no server.
+type served struct{ handler http.Handler }
+
+func (s served) Do(req *http.Request) (*http.Response, error) {
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	return rec.Result(), nil
 }

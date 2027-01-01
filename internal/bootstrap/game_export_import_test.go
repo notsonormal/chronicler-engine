@@ -69,7 +69,7 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	}()
 
 	pngBytes := testimages.PNG("witness")
-	witness := addCharacterWithHeadshot(t, serveWith(srcApp.Handler), "", "the_pk_girl", "Extra Witness", pngBytes)
+	witness := addCharacterWithHeadshot(t, served{srcApp.Handler}.Do, "", "the_pk_girl", "Extra Witness", pngBytes)
 
 	for _, cmd := range []string{"look around the mall", "check the shop window"} {
 		req := httptest.NewRequest("POST", "/action", strings.NewReader(url.Values{"command": {cmd}}.Encode()))
