@@ -118,6 +118,11 @@
     font-size: var(--font-size-small);
 }
 
+/* Any rule for one kind of link wins over this. */
+:where(.world-screen) a {
+    color: var(--color-accent-cyan);
+}
+
 .world-crumbs a,
 .world-row-name {
     display: inline-flex;
@@ -1590,7 +1595,8 @@ a.btn-cyan {
     margin: 0 auto;
 }
 
-.check-page section {
+.check-page section,
+.check-page > p {
     margin-top: 20px;
 }
 
@@ -1656,10 +1662,6 @@ a.btn-cyan {
 .try-main > .frame-fields {
     max-width: 720px;
     margin-inline: auto;
-}
-
-.try-body a {
-    color: var(--color-accent-cyan);
 }
 
 .try-now {

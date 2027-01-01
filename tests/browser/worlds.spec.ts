@@ -803,15 +803,24 @@ test("a failed upload after the person moved on names the image only", needsReal
   );
 });
 
-// A control that the stylesheets miss is drawn in the colours of the browser, white on this dark page.
+// A control that the stylesheets miss is drawn in the colours of the browser, white on this dark
+// page, and a link in the browser's blue or violet.
+const LINK_BLUES = ["rgb(0, 0, 238)", "rgb(85, 26, 139)", "rgb(158, 158, 255)", "rgb(208, 173, 240)"];
+
 async function browserDrawnControls(page: Page): Promise<string[]> {
   await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy", "");
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll("input:not([type=file]):not([type=checkbox]):not([type=radio]), select, textarea, button"))
+  return page.evaluate((blues) => {
+    document.querySelectorAll<HTMLDetailsElement>(".world-screen details").forEach((d) => (d.open = true));
+    const controls = "input:not([type=file]):not([type=checkbox]):not([type=radio]), select, textarea, button";
+    return Array.from(document.querySelectorAll(controls + ", a[href]"))
       .filter((el) => el.checkVisibility())
-      .filter((el) => ["rgb(255, 255, 255)", "rgb(239, 239, 239)"].includes(getComputedStyle(el).backgroundColor))
-      .map((el) => location.hash + " " + el.outerHTML.slice(0, 120)),
-  );
+      .filter((el) =>
+        el.matches("a")
+          ? blues.includes(getComputedStyle(el).color)
+          : ["rgb(255, 255, 255)", "rgb(239, 239, 239)"].includes(getComputedStyle(el).backgroundColor),
+      )
+      .map((el) => location.hash + " " + el.outerHTML.slice(0, 120));
+  }, LINK_BLUES);
 }
 
 // [docs/specs/browser_worlds.md] SCENARIO: 33
@@ -833,6 +842,11 @@ test("every control of the World editor has the look of the dashboard", needsLay
     await expect(page.locator(".world-screen")).toHaveAttribute("data-world-address", address);
     found.push(...(await browserDrawnControls(page)));
   }
+  // A Narration brings the links of what happened.
+  await page.evaluate(() => (window.location.hash = "world/the_pk_girl/try"));
+  await page.locator("#try-next").click();
+  await expect(page.locator(".try-results li")).toHaveCount(1);
+  found.push(...(await browserDrawnControls(page)));
   await page.evaluate(() => (window.location.hash = "worlds"));
   await expect(page.locator("#world-new-open")).toBeVisible();
   await page.locator("#world-new-open").click();
