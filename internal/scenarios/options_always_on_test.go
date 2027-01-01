@@ -3,7 +3,6 @@ package scenarios_test
 import (
 	"context"
 	"errors"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -35,8 +34,8 @@ func TestAlwaysOnToggleGeneratesOptionsAfterNarration(t *testing.T) {
 	a.Game = id
 
 	a.Run("look")
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Fatalf("offered = %v, want %v", got, setAItems)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Fatalf("offered = %v (err=%v), want %v", dockView.Options, err, setAItems)
 	}
 	dock := a.Screen("options-dock")
 	if !strings.Contains(dock, "options-strip") || !strings.Contains(dock, "Search the desk") {
@@ -51,13 +50,13 @@ func TestImpersonateLeavesOfferedSetUnchanged(t *testing.T) {
 	a.Model.Queue("narration", mock.Reply{Text: "You look around."}, mock.Reply{Text: "You say hello."})
 	a.Model.Queue("options", mock.Reply{Text: setA})
 	a.Run("look")
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Fatalf("setup offered = %v", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Fatalf("setup offered = %v (err=%v)", dockView.Options, err)
 	}
 
 	a.Run("/impersonate hello")
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Errorf("offered after impersonate = %v, want %v", got, setAItems)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Errorf("offered after impersonate = %v (err=%v), want %v", dockView.Options, err, setAItems)
 	}
 	if dock := a.Screen("options-dock"); !strings.Contains(dock, "Search the desk") {
 		t.Errorf("dock = %s", dock)
@@ -72,13 +71,13 @@ func TestNarrationWithToggleOffClearsOfferedSet(t *testing.T) {
 	a.Model.Queue("options", mock.Reply{Text: setA})
 	a.Run("look")
 	a.Run("/options")
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Fatalf("setup offered = %v", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Fatalf("setup offered = %v (err=%v)", dockView.Options, err)
 	}
 
 	a.Run("look")
-	if got := currentDock(t, a).Offered; len(got) != 0 {
-		t.Errorf("offered after narration = %v, want empty", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || len(dockView.Options) != 0 {
+		t.Errorf("offered after narration = %v (err=%v), want empty", dockView.Options, err)
 	}
 	if dock := a.Screen("options-dock"); strings.Contains(dock, "options-strip") {
 		t.Errorf("dock still shows strip: %s", dock)
@@ -150,13 +149,13 @@ func TestFailedAlwaysOnOptionsRunEmptiesSetAndReportsInDockAndBannerOnly(t *test
 		mock.Reply{Text: "still unparseable"},
 	)
 	a.Run("look")
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Fatalf("first turn offered = %v", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Fatalf("first turn offered = %v (err=%v)", dockView.Options, err)
 	}
 
 	a.Run("look")
-	if got := currentDock(t, a).Offered; len(got) != 0 {
-		t.Errorf("offered after failed options = %v, want empty", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || len(dockView.Options) != 0 {
+		t.Errorf("offered after failed options = %v (err=%v), want empty", dockView.Options, err)
 	}
 	dock := a.Screen("options-dock")
 	if strings.Contains(dock, "options-strip") {
@@ -189,8 +188,8 @@ func TestAlwaysOnWithoutAgentEmptiesSetAndReportsUnavailable(t *testing.T) {
 	seedOffered(t, a, []string{"Inspect the ledger"})
 
 	a.Run("look")
-	if got := currentDock(t, a).Offered; len(got) != 0 {
-		t.Errorf("offered = %v, want empty", got)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || len(dockView.Options) != 0 {
+		t.Errorf("offered = %v (err=%v), want empty", dockView.Options, err)
 	}
 	dock := a.Screen("options-dock")
 	if strings.Contains(dock, "options-strip") {
@@ -229,8 +228,8 @@ func TestOptionsFollowsFailedStateUpdateAndKeepsSendHeldUntilItEnds(t *testing.T
 	close(optGate)
 	a.Done()
 
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Errorf("offered = %v, want %v", got, setAItems)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Errorf("offered = %v (err=%v), want %v", dockView.Options, err, setAItems)
 	}
 	if notice := dockNotice(a.Screen("options-dock")); notice != "" {
 		t.Errorf("unexpected notice = %q", notice)
@@ -245,11 +244,7 @@ func TestOptionsFollowsFailedStateUpdateAndKeepsSendHeldUntilItEnds(t *testing.T
 func TestTurningOnAlwaysOnInGameSettingsGeneratesOptionsAfterNextNarration(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	form := settingsFormValues(g)
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("options_always_on", "true")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
 		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
@@ -259,8 +254,8 @@ func TestTurningOnAlwaysOnInGameSettingsGeneratesOptionsAfterNextNarration(t *te
 	a.Model.Queue("options", mock.Reply{Text: setA})
 	a.Run("look")
 
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Fatalf("offered = %v, want %v", got, setAItems)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Fatalf("offered = %v (err=%v), want %v", dockView.Options, err, setAItems)
 	}
 	if dock := a.Screen("options-dock"); !strings.Contains(dock, "options-strip") || !strings.Contains(dock, "Search the desk") {
 		t.Errorf("dock = %s", dock)
@@ -271,11 +266,7 @@ func TestTurningOnAlwaysOnInGameSettingsGeneratesOptionsAfterNextNarration(t *te
 func TestTurningOffAlwaysOnInGameSettingsStopsOptionsCallAfterNarration(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(alwaysOnSeed))
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	form := settingsFormValues(g)
+	form := a.GameSettingsFormValues(a.Game)
 	form.Del("options_always_on")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
 		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
@@ -306,27 +297,24 @@ func TestSaveSwitchingNarratorModeLeavesOfferedSetAlone(t *testing.T) {
 	seedOffered(t, a, setAItems)
 	a.Model.Queue("options", mock.Reply{Text: setB, MayStay: true})
 
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	form := url.Values{
-		"display_name":          {g.DisplayName},
-		"narrator_mode":         {"interactive_fiction"},
-		"narrative_perspective": {"third"},
-		"narrative_tense":       {"past"},
-		"system_preset_id":      {"sys_if"},
-		"quantifier_preset_id":  {"quantifier_default"},
-		"impersonate_preset_id": {"impersonate_default"},
-		"options_preset_id":     {"options_default"},
-	}
+	form := a.GameSettingsFormValues(a.Game)
+	form.Set("narrator_mode", "interactive_fiction")
+	form.Set("narrative_perspective", "third")
+	form.Set("narrative_tense", "past")
+	form.Set("system_preset_id", "sys_if")
+	form.Set("quantifier_preset_id", "quantifier_default")
+	form.Set("impersonate_preset_id", "impersonate_default")
+	form.Set("options_preset_id", "options_default")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
 		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
 	}
 
 	a.Done()
-	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
-		t.Fatalf("offered = %v, want %v", got, setAItems)
+	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
+		t.Fatalf("offered = %v (err=%v), want %v", dockView.Options, err, setAItems)
+	}
+	if dock := a.Screen("options-dock"); !strings.Contains(dock, "Search the desk") {
+		t.Errorf("dock = %s", dock)
 	}
 }
 
@@ -352,8 +340,8 @@ func TestAnOptionsSetThatCannotBeSavedShowsTheOptionsFailure(t *testing.T) {
 			a.Faults.FailOnceAfter("SetDock", 0, errors.New("the disk is full"))
 			close(gate)
 			a.Done()
-			if got := currentDock(t, a).Offered; !slices.Equal(got, tc.offered) {
-				t.Errorf("offered = %v, want %v", got, tc.offered)
+			if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, tc.offered) {
+				t.Errorf("offered = %v (err=%v), want %v", dockView.Options, err, tc.offered)
 			}
 			dock := a.Screen("options-dock")
 			if notice := dockNotice(dock); notice != "Options generation failed." || !strings.Contains(dock, "the disk is full") {

@@ -193,6 +193,38 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 	}
 }
 
+func TestImpersonateStoresRawOtherVariablesAndFiltersPrompt(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	env := newMultiScenarioEnv(t)
+
+	env.mock.Queue("narration", mock.Reply{Text: "Impersonated."})
+	impRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
+		Game: env.gameID, Settings: env.settings(), JobID: 1, Kind: jobspec.CallImpersonate,
+		Action: jobspec.Action{Kind: jobspec.Impersonate, Text: "Amy asks {{system}} to open."},
+	})
+	if err != nil {
+		t.Fatalf("Impersonate Narrator: %v", err)
+	}
+	req := env.mock.Requests()[len(env.mock.Requests())-1]
+	promptUser := req.Messages[len(req.Messages)-1].Text
+	if !strings.Contains(promptUser, "Amy asks [FILTERED] to open.") {
+		t.Fatalf("impersonate prompt did not filter {{system}}:\n%s", promptUser)
+	}
+	storetest.WantOK(t, "SaveText imp", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+		_, serr := tx.SaveText(ctx, env.gameID, impRes.Meta, nil, impRes.World, jobspec.StoryEntry{Kind: jobspec.KindImpersonate, Text: "Impersonated."})
+		return serr
+	}))
+	msgs, err := env.store.Story(ctx, env.gid)
+	storetest.WantOK(t, "Story", err)
+	if len(msgs) == 0 {
+		t.Fatal("expected saved story messages")
+	}
+	if got := msgs[len(msgs)-1].Swipes[0].ImpersonateDirection; got != "Amy asks {{system}} to open." {
+		t.Fatalf("ImpersonateDirection = %q, want %q", got, "Amy asks {{system}} to open.")
+	}
+}
+
 func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

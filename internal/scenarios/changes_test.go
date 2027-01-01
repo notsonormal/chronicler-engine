@@ -133,12 +133,9 @@ type saveRequest struct {
 func savesOf(t *testing.T, a fullApp) map[string]saveRequest {
 	t.Helper()
 	settingsOf := func(id ident.GameID) url.Values {
-		g, err := a.Store.Game(t.Context(), id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		g.DisplayName = "Renamed Realm"
-		return settingsFormValues(g)
+		form := a.GameSettingsFormValues(id)
+		form.Set("display_name", "Renamed Realm")
+		return form
 	}
 	return map[string]saveRequest{
 		"create a Game":          {"/games", harness.CreateForm(t, a.App, "tower", "amy")},
