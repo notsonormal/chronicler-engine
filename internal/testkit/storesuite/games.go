@@ -116,9 +116,10 @@ func testCreateGame(t *testing.T, design storetest.Design) {
 			t.Fatalf("gate swipe = %+v", s0)
 		}
 		s1 := msgs[0].Swipes[1]
+		// trig-bell is listed as fired too, but it still has obj-2 to end.
 		if s1.Index != 1 || s1.Text != "Rowan steps onto wet cobbles as bells ring for Rowan." || s1.State.CurrentRoomID != "yard" ||
 			len(s1.State.CharactersPresent) != 1 || s1.State.CharactersPresent[0] != "aria" ||
-			len(s1.State.FiredTriggers) != 1 || s1.State.FiredTriggers[0] != "trig-bell" ||
+			len(s1.State.FiredTriggers) != 1 || s1.State.FiredTriggers[0] != "trig-nudge" ||
 			!reflect.DeepEqual(s1.State.Objectives, story.ObjectiveProgress{"obj-1": {Status: story.ObjectiveDone}, "obj-2": startedObjective()}) ||
 			s1.EventRecord != nil {
 			t.Fatalf("courtyard swipe = %+v", s1)

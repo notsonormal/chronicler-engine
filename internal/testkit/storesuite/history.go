@@ -1,6 +1,7 @@
 package storesuite
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"reflect"
@@ -51,6 +52,11 @@ type editing struct {
 func newEditing(t *testing.T, env *storetest.Env) *editing {
 	worlds := catalogue.NewWorlds(env.Store)
 	return &editing{t, env, worlds, catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)}
+}
+
+func (e *editing) deleteCharacter(ctx context.Context, key ident.WorldKey, id ident.CharacterID) error {
+	_, err := e.characters.Delete(ctx, key, id)
+	return err
 }
 
 // contents reads the World "alpha" with its cards.
@@ -217,7 +223,7 @@ func testRestoreShipped(t *testing.T, design storetest.Design) {
 			return nil
 		}))
 		env.Clock.Advance(2 * time.Hour)
-		storetest.WantOK(t, "delete bram", e.characters.Delete(ctx, key, "bram"))
+		storetest.WantOK(t, "delete bram", e.deleteCharacter(ctx, key, "bram"))
 		storetest.WantOK(t, "delete a Persona", e.personas.Delete(ctx, key, "hero-alpha"))
 		env.Clock.Advance(2 * time.Hour)
 		e.describe(key, "Changed")
@@ -289,7 +295,7 @@ func testDeletedShippedCardComesBack(t *testing.T, design storetest.Design) {
 		e := newEditing(t, env)
 		const key = "alpha"
 		start := e.contents()
-		storetest.WantOK(t, "delete bram", e.characters.Delete(ctx, key, "bram"))
+		storetest.WantOK(t, "delete bram", e.deleteCharacter(ctx, key, "bram"))
 		storetest.WantOK(t, "delete the Persona", e.personas.Delete(ctx, key, "hero-alpha"))
 		without := e.contents()
 		takeBram := func() error {
@@ -372,7 +378,7 @@ func testHistoryHoldsImages(t *testing.T, design storetest.Design) {
 		_, err := e.characters.Create(ctx, "mine",
 			world.Character{ID: "cora", CardSheet: world.CardSheet{Name: "Cora", ProfileImage: ref}}, catalogue.PortraitUploads{})
 		storetest.WantOK(t, "create cora", err)
-		storetest.WantOK(t, "delete cora", e.characters.Delete(ctx, "mine", "cora"))
+		storetest.WantOK(t, "delete cora", e.deleteCharacter(ctx, "mine", "cora"))
 		e.wantImage("Undo can show it", ref, nil)
 		e.reopen(b)
 		storetest.WantOK(t, "Undo", e.undo("mine"))
@@ -402,7 +408,7 @@ func testHistoryWriteFails(t *testing.T, design storetest.Design) {
 			BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
 		storetest.WantOK(t, "create trigger", err)
 		env.Commits.Reset()
-		if err := e.characters.Delete(t.Context(), key, "bram"); err == nil {
+		if err := e.deleteCharacter(t.Context(), key, "bram"); err == nil {
 			t.Fatal("the edit was stored without its history")
 		}
 		storetest.AssertCommits(t, "a failed edit", env.Commits, 0)
@@ -473,7 +479,7 @@ func testOrphanHistory(t *testing.T, design storetest.Design) {
 				ctx := t.Context()
 				e := newEditing(t, env)
 				// Only a card changes, so the World itself stays a shipped one.
-				storetest.WantOK(t, "delete bram", e.characters.Delete(ctx, "alpha", "bram"))
+				storetest.WantOK(t, "delete a Persona", e.personas.Delete(ctx, "alpha", "hero-alpha"))
 
 				shipped := storetest.DefaultShipped()
 				shipped.Worlds = shipped.Worlds[1:]

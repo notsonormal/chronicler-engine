@@ -182,3 +182,25 @@ func TestNewOpeningRendersPerspectiveTenseAndPersonaFields(t *testing.T) {
 		t.Fatalf("start premise = %q, want %q", swipes[0].StartPremise, want)
 	}
 }
+
+func TestATriggerThatStillHasAnObjectiveToEndDoesNotStartAsFired(t *testing.T) {
+	t.Parallel()
+	w := world.World{
+		Objectives: []world.Objective{
+			{Key: "done", DoneBy: "t_done"},
+			{Key: "current", DoneBy: "t_current", Needs: []ident.ObjectiveKey{"done"}},
+			{Key: "later", DoneBy: "t_later", Needs: []ident.ObjectiveKey{"current"}},
+		},
+		Triggers: []world.Trigger{{Key: "t_done"}, {Key: "t_current"}, {Key: "t_later"}},
+	}
+	scenario := &world.Scenario{
+		Objectives:    []ident.ObjectiveKey{"current"},
+		FiredTriggers: []ident.TriggerKey{"t_done", "t_current", "t_later"},
+	}
+
+	state := story.StartingState(scenario, w, "hall")
+
+	if !slices.Equal(state.FiredTriggers, []ident.TriggerKey{"t_done"}) {
+		t.Errorf("fired = %v, want only the one whose Objective starts done", state.FiredTriggers)
+	}
+}

@@ -60,6 +60,8 @@ func newDockEnv(t *testing.T, rt fataler, alwaysOn bool) *dockEnv {
 	}
 	ctx := context.Background()
 	gs := storetest.SampleGameSettings()
+	// The model counts no event Narration, and the World of the fixtures has one that can come.
+	gs.Events = story.EventsManual
 	gs.OptionsAlwaysOn = alwaysOn
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "dock-g1", DisplayName: "Dock G1", Settings: gs,

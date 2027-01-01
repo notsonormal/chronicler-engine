@@ -203,7 +203,7 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	personas := catalogue.NewPersonas(catalogue.NewWorlds(store))
 	images := catalogue.NewImages(store)
 
-	if err := chars.Delete(ctx, "harbor", "aria"); err != nil {
+	if _, err := chars.Delete(ctx, "harbor", "aria"); err != nil {
 		t.Fatal(err)
 	}
 	ariaCard, err := store.Character(ctx, "keep", "aria")

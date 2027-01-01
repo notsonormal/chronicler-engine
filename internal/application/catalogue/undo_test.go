@@ -166,7 +166,8 @@ func TestUndoTakesBackTheEditsOfCharactersAndWorldPersonas(t *testing.T) {
 	storetest.WantOK(t, "edit a shipped Character", err)
 	_, err = personas.Create(ctx, "alpha", world.Persona{Key: "second", CardSheet: world.CardSheet{Name: "Second"}}, catalogue.PortraitUploads{})
 	storetest.WantOK(t, "create a Persona", err)
-	storetest.WantOK(t, "delete a made Character", characters.Delete(ctx, "alpha", "cora"))
+	_, err = characters.Delete(ctx, "alpha", "cora")
+	storetest.WantOK(t, "delete a made Character", err)
 
 	for range 4 {
 		storetest.WantOK(t, "Undo", undo(t, worlds, "alpha"))
@@ -186,7 +187,8 @@ func TestUndoBringsBackADeletedShippedCard(t *testing.T) {
 	first, err := store.Characters(ctx, "alpha")
 	storetest.WantOK(t, "Characters", err)
 
-	storetest.WantOK(t, "delete a shipped Character", characters.Delete(ctx, "alpha", "bram"))
+	_, err = characters.Delete(ctx, "alpha", "bram")
+	storetest.WantOK(t, "delete a shipped Character", err)
 	storetest.WantOK(t, "Undo of the delete", undo(t, worlds, "alpha"))
 	got, err := store.Characters(ctx, "alpha")
 	storetest.WantOK(t, "Characters", err)
