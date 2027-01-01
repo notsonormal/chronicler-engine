@@ -41,9 +41,11 @@
 <h2 id="edit-dialog-title">New Objective</h2>
 <p class="place-line">Objective of {{.Name}}</p>
 <form hx-post="{{.FormAction}}" hx-swap="none">
-<input type="hidden" name="objective" value="{{.Reference}}" />{{with .Screen}}<input type="hidden" name="screen" value="{{.}}" />{{end}}
+{{if not .Choices}}<input type="hidden" name="objective" value="{{.Reference}}" />{{end}}{{with .Screen}}<input type="hidden" name="screen" value="{{.}}" />{{end}}
 <label>Name <input type="text" name="name" placeholder="For example: Find a way into the cellar" autocomplete="off" required />
 <span class="form-field-hint">Only you see the name.</span></label>
+{{if .Choices}}<label>Objective that it follows
+<select name="objective" hx-get="{{.ChoiceURL}}" hx-include="closest form" hx-target="next .story-spots" hx-select=".story-spots" hx-swap="outerHTML">{{template "world-options" .Follows}}</select></label>{{end}}
 <fieldset class="story-spots"><legend>When it opens</legend>
 {{range .Spots}}<label class="checkbox-label"><input type="radio" name="where" value="{{.Value}}"{{if .Selected}} checked{{end}} required /> <span>{{.Label}}<small>{{.Description}}</small></span></label>{{end}}
 </fieldset>

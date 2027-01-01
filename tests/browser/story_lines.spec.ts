@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Engine } from "./support/engine";
 import { expect, openDashboard, test } from "./support/fixtures";
-import { openWorldEditor } from "./support/worlds";
+import { openGroup, openWorldEditor } from "./support/worlds";
+import { needsLayout } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { askNow, slowTheTimer } from "./support/screen";
 
@@ -52,7 +53,7 @@ test("a person adds an Objective from the picture, fills it in on its page, and 
 });
 
 // [docs/specs/browser_story_lines.md] SCENARIO: 2
-test("a screen load keeps a name that is not saved yet, and Undo drops it", async ({ page, launch }) => {
+test("a screen load keeps a name that is not saved yet, and Undo drops it", needsLayout, async ({ page, launch }) => {
   await openLines(page, await launch(), "the_run");
   const name = drawerName(page);
   await name.fill("Run left");
@@ -69,7 +70,7 @@ test("a screen load keeps a name that is not saved yet, and Undo drops it", asyn
 });
 
 // [docs/specs/browser_story_lines.md] SCENARIO: 3
-test("a refused name stays in its field with the reason", async ({ page, launch }) => {
+test("a refused name stays in its field with the reason", needsLayout, async ({ page, launch }) => {
   await openLines(page, await launch(), "the_run");
   const name = drawerName(page);
   const reason = page.locator('.lines-drawer [data-error-slot="objective-name"]');
@@ -97,7 +98,7 @@ test("the drawer opens and closes from the keyboard", async ({ page, launch }) =
 });
 
 // [docs/specs/browser_story_lines.md] SCENARIO: 5
-test("a save that does not reach the engine keeps the text", async ({ page, launch }) => {
+test("a save that does not reach the engine keeps the text", needsLayout, async ({ page, launch }) => {
   await openLines(page, await launch(), "the_run");
   await page.route("**/objectives/the_run", (route) => route.abort());
   const name = drawerName(page);
@@ -109,7 +110,7 @@ test("a save that does not reach the engine keeps the text", async ({ page, laun
 });
 
 // [docs/specs/browser_story_lines.md] SCENARIO: 6
-test("an edit of an Objective that another tab deleted says that it is gone", async ({ page, launch }) => {
+test("an edit of an Objective that another tab deleted says that it is gone", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
   await openLines(page, engine, "the_run");
   const name = drawerName(page);
@@ -124,7 +125,7 @@ test("an edit of an Objective that another tab deleted says that it is gone", as
 });
 
 // [docs/specs/browser_story_lines.md] SCENARIO: 7
-test("the selected Objective and the cursor stay through a load", async ({ page, launch }) => {
+test("the selected Objective and the cursor stay through a load", needsLayout, async ({ page, launch }) => {
   await openLines(page, await launch(), "the_run");
   const name = drawerName(page);
   await name.evaluate((input: HTMLInputElement) => {
@@ -143,3 +144,25 @@ test("the selected Objective and the cursor stay through a load", async ({ page,
   await page.reload();
   await expect(drawerName(page)).toHaveValue("The run");
 });
+
+// [docs/specs/browser_story_lines.md] SCENARIO: 8
+test("the list of the Edit screen lets the person choose which Objective a new one follows", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "the_pk_girl");
+  await openGroup(page, "Objectives");
+  await page.locator("#world-parts #objective-new-open-the_pk_girl").click();
+  const dialog = page.locator("#edit-dialog");
+  await dialog.locator('input[name="name"]').fill("Hide in the lab");
+  await dialog.locator('select[name="objective"]').selectOption("the_run");
+  await expect(dialog.locator(".story-spots")).toContainText("After “The run”");
+  await expect(dialog.locator('input[name="name"]')).toHaveValue("Hide in the lab");
+
+  await dialog.locator('input[name="where"][value="after"]').check();
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".frame-part h2")).toHaveText("Hide in the lab");
+  await expect(page.locator(".frame-page")).toContainText("The run");
+});
+

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -212,6 +213,8 @@ func (r *Renderer) StoryLines(v worldeditor.StoryLines) (string, error) {
 
 type newObjectiveFormData struct {
 	worldeditor.NewObjective
+	ChoiceURL string
+	Follows   []views.ChoiceOption
 	// Screen is "edit" for the dialog of the Edit screen, which then opens the page of the Objective.
 	Screen     string
 	FormAction string
@@ -220,5 +223,6 @@ type newObjectiveFormData struct {
 func (r *Renderer) NewObjectiveForm(v worldeditor.NewObjective, screen string) (string, error) {
 	return r.run("new-objective-form", newObjectiveFormData{
 		NewObjective: v, Screen: screen, FormAction: "/worlds/" + url.PathEscape(string(v.Key)) + "/objectives",
+		ChoiceURL: newObjectiveURL(string(v.Key), ""), Follows: optionList(v.Choices, v.Reference),
 	})
 }

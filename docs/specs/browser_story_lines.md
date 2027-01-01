@@ -78,3 +78,13 @@ Then the drawer lists what "The run" now needs
 When the client loads the page again
 Then "The run" is still selected
 ```
+
+#### Scenario 8: The list of the Edit screen lets the person choose which Objective a new one follows
+
+```gherkin
+Given the World editor of The PK Girl with no Objective shown
+When the client presses + Objective, types a name, and chooses "The run" as the Objective that it follows
+Then the dialog offers "After “The run”" and keeps the typed name
+When the client chooses that and creates the Objective
+Then its page shows that it needs "The run"
+```

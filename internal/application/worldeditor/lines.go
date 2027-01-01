@@ -120,7 +120,9 @@ type NewObjective struct {
 	Name string
 	// Reference is the Objective that the places are named after, and empty when there is none.
 	Reference string
-	Spots     []Spot
+	// Choices are the Objectives that can be the Reference, when the person did not name one.
+	Choices []Option
+	Spots   []Spot
 }
 
 type Spot struct {
@@ -143,6 +145,7 @@ func NewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot string) 
 			return form
 		}
 		o, _ = w.Objective(lines[0].Last)
+		form.Choices = objectiveOptions(w)
 	}
 	form.Reference = string(o.Key)
 	var next []ident.ObjectiveKey
