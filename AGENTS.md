@@ -24,4 +24,4 @@ An interactive fiction engine in Go: an HTTP server with an HTMX dashboard, LLM-
 
 ## Comments and docs
 
-Keep tickets, plans, work records, and external paths out of comments, docs, test names, and commit messages. `scripts/gate.py` runs `scripts/public_check.py` on tracked files (`--history` also scans commit messages).
+Keep tickets, plans, work records, and external paths out of comments, docs, test names, and commit messages. `scripts/gate.py` runs `scripts/public_check.py` on tracked files.
