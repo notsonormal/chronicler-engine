@@ -217,7 +217,18 @@ func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) er
 	})
 }
 
-func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
+func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History) error) error {
+	return c.updateWorld(ctx, key, false, edit)
+}
+
+func (c *catalogStore) RevertWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History) error) error {
+	return c.updateWorld(ctx, key, true, edit)
+}
+
+// A revert brings an earlier state back, so a deleted shipped card and its images are not refused.
+func (c *catalogStore) updateWorld(
+	ctx context.Context, key ident.WorldKey, revert bool, edit func(*world.Contents, *world.History) error,
+) error {
 	return c.db.writeShown(ctx, func(q queryer) (bool, error) {
 		if err := c.notTombed(ctx, q, key); err != nil {
 			return false, err
@@ -226,35 +237,47 @@ func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit
 		if err != nil {
 			return false, err
 		}
-		after := before.Clone()
-		if err := edit(&after); err != nil {
+		old, err := historyQ(ctx, q, key)
+		if err != nil {
+			return false, wrapRead(failure.RecordWorld, err)
+		}
+		after, history := before.Clone(), old.Clone()
+		if err := edit(&after, &history); err != nil {
 			return false, err
 		}
 		if after.World.Key != key {
 			return false, bad("an edit cannot change the world key")
 		}
-		if len(story.RemovedMapRooms(before.World.Map, after.World.Map)) > 0 {
-			games, err := activeGameRoomsForWorld(ctx, q, key)
-			if err != nil {
-				return false, err
-			}
-			if err := story.CheckWorldMapEdit(before.World.Map, after.World.Map, games); err != nil {
-				return false, err
-			}
+		if err := checkRooms(ctx, q, before, after); err != nil {
+			return false, err
 		}
 		change := before.ChangeTo(after)
-		if change.Empty() {
-			return false, nil
+		if !revert && !change.Empty() {
+			added := world.MissingRefs(before.UploadedImageRefs(), after.UploadedImageRefs())
+			if err := checkImageRefs(ctx, q, added); err != nil {
+				return false, err
+			}
 		}
-		added := world.MissingRefs(before.UploadedImageRefs(), after.UploadedImageRefs())
-		if err := checkImageRefs(ctx, q, added); err != nil {
+		if err := c.putContentsChange(ctx, q, after.World, change, revert); err != nil {
 			return false, err
 		}
-		if err := c.putContentsChange(ctx, q, after.World, change); err != nil {
+		if err := putHistory(ctx, q, key, old, history); err != nil {
 			return false, err
 		}
-		return change.ShownInStoryLog, gcImages(ctx, q, world.MissingRefs(after.UploadedImageRefs(), before.UploadedImageRefs()))
+		named := append(before.UploadedImageRefs(), old.UploadedImageRefs()...)
+		return change.ShownInStoryLog, gcImages(ctx, q, named)
 	})
+}
+
+func checkRooms(ctx context.Context, q queryer, before, after world.Contents) error {
+	if len(story.RemovedMapRooms(before.World.Map, after.World.Map)) == 0 {
+		return nil
+	}
+	games, err := activeGameRoomsForWorld(ctx, q, after.World.Key)
+	if err != nil {
+		return err
+	}
+	return story.CheckWorldMapEdit(before.World.Map, after.World.Map, games)
 }
 
 func (c *catalogStore) contentsQ(ctx context.Context, q queryer, key ident.WorldKey) (world.Contents, error) {
@@ -273,14 +296,14 @@ func (c *catalogStore) contentsQ(ctx context.Context, q queryer, key ident.World
 	return world.NewContents(w, characters, personas), nil
 }
 
-func (c *catalogStore) putContentsChange(ctx context.Context, q queryer, w world.World, change world.ContentsChange) error {
+func (c *catalogStore) putContentsChange(ctx context.Context, q queryer, w world.World, change world.ContentsChange, revert bool) error {
 	if change.World {
 		if err := putWorld(ctx, q, w); err != nil {
 			return err
 		}
 	}
 	for _, ch := range change.SavedCharacters {
-		if err := putCharacter(ctx, q, ch); err != nil {
+		if err := putCharacter(ctx, q, ch, revert); err != nil {
 			return err
 		}
 	}
@@ -290,7 +313,7 @@ func (c *catalogStore) putContentsChange(ctx context.Context, q queryer, w world
 		}
 	}
 	for _, p := range change.SavedPersonas {
-		if err := c.putWorldPersona(ctx, q, p); err != nil {
+		if err := c.putWorldPersona(ctx, q, p, revert); err != nil {
 			return err
 		}
 	}
@@ -465,7 +488,14 @@ func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) erro
 		if err != nil {
 			return err
 		}
+		history, err := historyQ(ctx, q, key)
+		if err != nil {
+			return wrapRead(failure.RecordWorld, err)
+		}
+		refs = append(refs, history.UploadedImageRefs()...)
 		for _, stmt := range []string{
+			"DELETE FROM world_history_heads WHERE world_key=?",
+			"DELETE FROM world_history WHERE world_key=?",
 			"DELETE FROM worlds WHERE world_key=?",
 			"DELETE FROM characters WHERE world_key=?",
 			"DELETE FROM personas WHERE world_key=?",

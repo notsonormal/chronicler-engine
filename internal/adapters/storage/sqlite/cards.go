@@ -174,11 +174,21 @@ func (c *catalogStore) Character(ctx context.Context, wk ident.WorldKey, id iden
 	})
 }
 
-func putCharacter(ctx context.Context, q queryer, ch world.Character) error {
+// freeKey refuses the key of a deleted shipped card. A revert brings that card back, so it frees the
+// key instead.
+func freeKey(ctx context.Context, q queryer, revert bool, kind, scope, id string) (reserved bool, err error) {
+	if !revert {
+		return tombed(ctx, q, kind, scope, id)
+	}
+	_, err = q.ExecContext(ctx, "DELETE FROM tombstones WHERE kind=? AND scope=? AND id=?", kind, scope, id)
+	return false, err
+}
+
+func putCharacter(ctx context.Context, q queryer, ch world.Character, revert bool) error {
 	if ch.ID == "" {
 		return bad("character needs an id")
 	}
-	if t, err := tombed(ctx, q, "character", string(ch.WorldKey), string(ch.ID)); err != nil {
+	if t, err := freeKey(ctx, q, revert, "character", string(ch.WorldKey), string(ch.ID)); err != nil {
 		return err
 	} else if t {
 		return fmt.Errorf("%w: character %q in world %q", errtext.ErrKeyReserved, ch.ID, ch.WorldKey)
@@ -261,11 +271,11 @@ func putPersona(ctx context.Context, q queryer, p world.Persona) error {
 	return err
 }
 
-func (c *catalogStore) putWorldPersona(ctx context.Context, q queryer, p world.Persona) error {
+func (c *catalogStore) putWorldPersona(ctx context.Context, q queryer, p world.Persona, revert bool) error {
 	if p.Key == "" {
 		return bad("persona key is empty")
 	}
-	if t, err := tombed(ctx, q, "persona", "", string(p.Key)); err != nil {
+	if t, err := freeKey(ctx, q, revert, "persona", "", string(p.Key)); err != nil {
 		return err
 	} else if t {
 		return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, p.Key)

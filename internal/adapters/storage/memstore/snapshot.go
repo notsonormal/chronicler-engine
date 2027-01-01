@@ -62,6 +62,7 @@ type Snapshot struct {
 	ImageHashes []string
 	Games       map[ident.GameID]GameSnapshot
 	Images      map[string]world.Image
+	Histories   map[ident.WorldKey]world.History
 }
 
 func (s *Store) DataVersion() uint64 {
@@ -133,6 +134,12 @@ func (s *Store) Snapshot() (Snapshot, uint64) {
 			}
 			return snap.Tombstones[i].ID < snap.Tombstones[j].ID
 		})
+	}
+	for key, h := range s.histories {
+		if snap.Histories == nil {
+			snap.Histories = make(map[ident.WorldKey]world.History, len(s.histories))
+		}
+		snap.Histories[key] = h.Clone()
 	}
 	for hash, img := range s.images {
 		snap.Images[hash] = cloneImage(img)
@@ -216,6 +223,7 @@ func OpenFromSnapshot(cfg Config, snap Snapshot) (*Store, error) {
 		presets:         map[ident.PresetID]preset.Preset{},
 		tombstones:      map[tombKey]bool{},
 		images:          map[string]world.Image{},
+		histories:       map[ident.WorldKey]world.History{},
 	}
 	s.games = newPlayEngine(s.now)
 
@@ -354,6 +362,14 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		s.personas[cp.Key] = cp
 		s.personasBytes += personaBytes(cp)
 	}
+
+	for key, h := range snap.Histories {
+		if err := s.requireWorldLocked(key); err != nil {
+			return err
+		}
+		s.histories[key] = h.Clone()
+	}
+	s.historyBytes = historiesBytes(s.histories)
 
 	for _, p := range snap.Presets {
 		if p.ID == "" {

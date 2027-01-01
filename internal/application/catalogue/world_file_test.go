@@ -61,7 +61,7 @@ func newWorldsService(store ports.Store, staticImgs map[string][]byte) *catalogu
 	if staticImgs != nil {
 		reader = mapStaticImageReader(staticImgs)
 	}
-	return catalogue.NewWorlds(store).WithWorldFiles(datafiles.WorldFileCodec{}, reader)
+	return catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)).WithWorldFiles(datafiles.WorldFileCodec{}, reader)
 }
 
 func TestWorldExportFailsOnMissingOrEscapingStaticImage(t *testing.T) {

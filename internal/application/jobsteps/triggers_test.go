@@ -117,7 +117,7 @@ func newTriggerRig(t *testing.T, triggers []world.Trigger, opts ...triggerRigOpt
 	}
 	return &triggerRig{
 		t: t, store: store, bridge: bridge, engine: engine, model: model,
-		reader: views.NewReader(store, catalogue.NewWorlds(store), engine), game: gid, obs: obs,
+		reader: views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), engine), game: gid, obs: obs,
 	}
 }
 

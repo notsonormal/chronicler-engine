@@ -49,7 +49,7 @@ func readContents(ctx context.Context, t *testing.T, store ports.Store) world.Co
 func testEditSeesCards(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
-		storetest.WantOK(t, "UpdateWorld", env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+		storetest.WantOK(t, "UpdateWorld", env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents, _ *world.History) error {
 			characters, personas := slices.Sorted(maps.Keys(c.Characters)), slices.Sorted(maps.Keys(c.Personas))
 			if !slices.Equal(characters, []ident.CharacterID{"aria", "bram"}) || !slices.Equal(personas, []ident.PersonaKey{"hero-alpha"}) {
 				t.Errorf("the edit sees %v and %v", characters, personas)
@@ -81,7 +81,7 @@ func testOnlyChangedRecordsAreStored(t *testing.T, design storetest.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		storetest.WantOK(t, "an edit without a change", env.Store.UpdateWorld(ctx, "alpha", noEdit))
 		storetest.AssertCommits(t, "an edit without a change", env.Commits, 0)
-		storetest.WantOK(t, "one Character", env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+		storetest.WantOK(t, "one Character", env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents, _ *world.History) error {
 			sheet := c.Characters["aria"]
 			sheet.Description = "Edited"
 			c.Characters["aria"] = sheet
@@ -132,7 +132,7 @@ func testRefusedEditStoresNothing(t *testing.T, design storetest.Design) {
 			}, ports.ErrUnknownImage},
 		}
 		for _, tc := range cases {
-			err := env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+			err := env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents, _ *world.History) error {
 				c.World.Name = "Renamed"
 				c.Characters["cora"] = world.CardSheet{Name: "Cora"}
 				delete(c.Characters, "aria")
@@ -164,7 +164,7 @@ func testAddedImagesAreChecked(t *testing.T, design storetest.Design) {
 		t.Run(b.Name, func(t *testing.T) {
 			env := storetest.OpenEnv(ctx, t, design, b, shipped)
 			storetest.WantOK(t, "edit a World and a card that name a missing image",
-				env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+				env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents, _ *world.History) error {
 					c.World.Name = "Renamed"
 					sheet := c.Characters["aria"]
 					sheet.Description = "Edited"
@@ -180,7 +180,7 @@ func testAddedImagesAreChecked(t *testing.T, design storetest.Design) {
 				"on a Character":    func(c *world.Contents) { c.Characters["cora"] = world.CardSheet{ProfileImage: other} },
 				"on a Persona":      func(c *world.Contents) { c.Personas["second"] = world.CardSheet{HeadshotImage: other} },
 			} {
-				storetest.WantErr(t, name, env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+				storetest.WantErr(t, name, env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents, _ *world.History) error {
 					add(c)
 					return nil
 				}), ports.ErrUnknownImage)
@@ -229,7 +229,7 @@ func testPanicInEdit(t *testing.T, design storetest.Design) {
 		var recovered any
 		func() {
 			defer func() { recovered = recover() }()
-			_ = env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+			_ = env.Store.UpdateWorld(ctx, "alpha", func(c *world.Contents, _ *world.History) error {
 				c.World.Name = "Ghost"
 				c.Characters["ghost"] = world.CardSheet{Name: "Ghost"}
 				panic("boom")

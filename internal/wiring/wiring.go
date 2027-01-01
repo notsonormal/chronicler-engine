@@ -150,7 +150,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	connTestService := appsettings.NewTestService(settingsService, deps.Models, env).
 		WithDemo(demoKey)
 	presetService := presets.New(store)
-	worldCatalogue := catalogue.NewWorlds(store).WithWorldFiles(
+	worldCatalogue := catalogue.NewWorlds(store, deps.Clock).WithWorldFiles(
 		datafiles.WorldFileCodec{},
 		datafiles.NewStaticImageReader(deps.DataDirs),
 	)

@@ -943,8 +943,8 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if a.Get(sharedPath).Code != http.StatusNotFound {
-		t.Fatal("shared image should be gone after last reference cleared")
+	if a.Get(sharedPath).Code != http.StatusOK {
+		t.Fatal("shared image deleted while the history of a World names it")
 	}
 
 	first := makePNGBytes("first")
@@ -962,15 +962,23 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	}, uploadPart{field: "headshot_upload", filename: "3.webp", data: third}); rec.Code != http.StatusOK {
 		t.Fatalf("save 3+keep2 = %d %q", rec.Code, rec.Body)
 	}
-	if a.Get(p1).Code != http.StatusNotFound || a.Get(p2).Code != http.StatusOK || a.Get(p3).Code != http.StatusOK {
+	if a.Get(p1).Code != http.StatusOK || a.Get(p2).Code != http.StatusOK || a.Get(p3).Code != http.StatusOK {
 		t.Fatalf("unexpected GC state after replace: p1=%d p2=%d p3=%d", a.Get(p1).Code, a.Get(p2).Code, a.Get(p3).Code)
 	}
 
 	if rec := a.Post("/worlds/test/characters/uploader/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete uploader = %d %q", rec.Code, rec.Body)
 	}
-	if a.Get(p2).Code != http.StatusNotFound || a.Get(p3).Code != http.StatusNotFound {
-		t.Fatalf("expected p2 and p3 deleted after uploader delete")
+	for _, path := range []string{sharedPath, p1, p2, p3} {
+		if a.Get(path).Code != http.StatusOK {
+			t.Fatalf("%s deleted while the history of a World names it", path)
+		}
+	}
+	deleteWorlds(t, a, "test", "second_world")
+	for _, path := range []string{sharedPath, p1, p2, p3} {
+		if a.Get(path).Code != http.StatusNotFound {
+			t.Fatalf("%s should be gone with the last history that names it", path)
+		}
 	}
 }
 
@@ -1286,8 +1294,16 @@ func TestCopiedCharacterSharesUploadedPortraitUntilBothAreDeleted(t *testing.T) 
 	if rec := a.Post("/worlds/target_world/characters/uploader/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete copy = %d %q", rec.Code, rec.Body)
 	}
+	if rec := a.Get(path); rec.Code != http.StatusOK {
+		t.Fatalf("GET after copy delete, which Undo can take back = %d, want 200", rec.Code)
+	}
+	deleteWorlds(t, a, "source_world")
+	if rec := a.Get(path); rec.Code != http.StatusOK {
+		t.Fatalf("GET while the history of the other World names the upload = %d, want 200", rec.Code)
+	}
+	deleteWorlds(t, a, "target_world")
 	if rec := a.Get(path); rec.Code != http.StatusNotFound {
-		t.Fatalf("GET after copy delete = %d, want 404", rec.Code)
+		t.Fatalf("GET after both histories are gone = %d, want 404", rec.Code)
 	}
 }
 
@@ -1350,5 +1366,13 @@ func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
 	copied := requireChar(t, a, "target_world", "aria")
 	if !reflect.DeepEqual(copied.Relationships, wantRels) {
 		t.Fatalf("copied.Relationships = %+v, want %+v", copied.Relationships, wantRels)
+	}
+}
+
+// deleteWorlds deletes the Worlds, and so their histories.
+func deleteWorlds(t *testing.T, a *harness.App, keys ...ident.WorldKey) {
+	t.Helper()
+	for _, key := range keys {
+		storetest.WantOK(t, "DeleteWorld", a.Store.DeleteWorld(context.Background(), key))
 	}
 }

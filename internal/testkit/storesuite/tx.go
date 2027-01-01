@@ -443,7 +443,7 @@ func testRollbackAndMissingGame(t *testing.T, design storetest.Design) {
 	})
 }
 
-func dropTriggers(c *world.Contents) error {
+func dropTriggers(c *world.Contents, _ *world.History) error {
 	w := &c.World
 	w.Triggers = nil
 	return nil

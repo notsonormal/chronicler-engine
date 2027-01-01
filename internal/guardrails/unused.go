@@ -20,7 +20,11 @@ import (
 
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
-var KeptForTests = map[string]string{
+// noPageYet marks a part of the core that no route calls yet. CheckUnused refuses the entry once a
+// route calls it.
+const noPageYet = "a read or a change of the versions of a World that no page calls yet"
+
+var KeptUnused = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":                 "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Requests":               "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Started":                "the mock model is a double, and only the browser tests run it inside the product",
@@ -28,6 +32,15 @@ var KeptForTests = map[string]string{
 	"internal/adapters/storage/memstore.Open":                 "ports.Store opener kept for tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.OpenWithConfig":       "ports.Store opener kept for testkit and scenario tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
+	"internal/application/catalogue.Worlds.Redo":              noPageYet,
+	"internal/application/catalogue.Worlds.Restore":           noPageYet,
+	"internal/application/catalogue.Worlds.Version":           noPageYet,
+	"internal/application/catalogue.Worlds.Versions":          noPageYet,
+	"internal/domain/world.History.RedoStep":                  noPageYet,
+	"internal/domain/world.History.Restore":                   noPageYet,
+	"internal/domain/world.History.Version":                   noPageYet,
+	"internal/domain/world.History.Versions":                  noPageYet,
+	"internal/domain/world.VersionMark":                       noPageYet,
 }
 
 func UnusedCode(root string) (map[string]string, error) {
@@ -90,7 +103,7 @@ func CheckUnused(unused, kept map[string]string) []string {
 	}
 	for name := range kept {
 		if unused[name] == "" {
-			problems = append(problems, "KeptForTests names "+name+", which the product uses or which is gone")
+			problems = append(problems, "KeptUnused names "+name+", which the product uses or which is gone")
 		}
 	}
 	slices.Sort(problems)

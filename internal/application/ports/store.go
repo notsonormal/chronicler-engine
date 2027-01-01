@@ -134,7 +134,9 @@ type Store interface {
 	// UpdateWorld runs edit on the World with its Characters and World Personas, and saves what the
 	// edit changed, in one atomic transaction. It is the only write of a Character and of a World
 	// Persona. The first change of a shipped World or card stores a user copy of that one record,
-	// which for a World is the whole World without its cards. An error of edit comes back unchanged
+	// which for a World is the whole World without its cards. The History that edit leaves is stored
+	// in the same write. An image stays while a record or the history of a World names it, and
+	// DeleteWorld deletes the history. An error of edit comes back unchanged
 	// and leaves everything as it was. edit must not call the Store and must not change the World key.
 	// Deleting a shipped card reserves its key.
 	//
@@ -143,7 +145,14 @@ type Store interface {
 	// free, with ErrInUse for an edit that removes a Persona that a Game uses or a map Room where a
 	// Game of the World stands, and with ErrUnknownImage for an edit that adds a reference to an
 	// uploaded image that is not there.
-	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error
+	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History) error) error
+	// RevertWorld is UpdateWorld for an edit that brings an earlier state back. It can also bring back
+	// a deleted card that came with Chronicler, and it does not check image references: the history
+	// holds the images of its states.
+	RevertWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History) error) error
+	// WorldHistory reads the World with its cards and its history at one moment. A World that is not
+	// there is ErrNotFound.
+	WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error)
 	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
 

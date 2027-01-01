@@ -325,7 +325,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 		for _, pr := range presetsCopy {
 			addBytes += presetBytes(pr)
 		}
-		if err := s.checkLimitLocked(addBytes); err != nil {
+		if err := s.checkLimitLocked(addBytes, importedRefs(imgsCopy)...); err != nil {
 			return false, err
 		}
 

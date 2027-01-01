@@ -27,6 +27,13 @@ func objectiveNames(t *testing.T, store ports.Store) string {
 	return strings.Join(names, ", ")
 }
 
+func canUndo(t *testing.T, worlds *catalogue.Worlds, key ident.WorldKey) bool {
+	t.Helper()
+	can, err := worlds.CanUndo(t.Context(), key)
+	storetest.WantOK(t, "CanUndo", err)
+	return can
+}
+
 func undo(t *testing.T, worlds *catalogue.Worlds, key ident.WorldKey) error {
 	t.Helper()
 	_, _, err := worlds.Undo(t.Context(), key)
@@ -37,11 +44,11 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store)
+	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
 	triggers, objectives := catalogue.NewTriggers(worlds), catalogue.NewObjectives(worlds)
 	first, err := store.World(ctx, "alpha")
 	storetest.WantOK(t, "World", err)
-	if worlds.CanUndo("alpha") || !errors.Is(undo(t, worlds, "alpha"), errtext.ErrInvalidInput) {
+	if canUndo(t, worlds, "alpha") || !errors.Is(undo(t, worlds, "alpha"), errtext.ErrInvalidInput) {
 		t.Error("a World without edits must have nothing to undo")
 	}
 
@@ -71,7 +78,7 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	for range 3 {
 		storetest.WantOK(t, "Undo", undo(t, worlds, "alpha"))
 	}
-	if worlds.CanUndo("alpha") {
+	if canUndo(t, worlds, "alpha") {
 		t.Error("every edit is taken back, and there is still something to undo")
 	}
 	last, err := store.World(ctx, "alpha")
@@ -81,11 +88,11 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	}
 }
 
-func TestUndoKeepsTheLastFiftyVersionsAndForgetsADeletedWorld(t *testing.T) {
+func TestUndoKeepsTheLastTwentyStepsAndForgetsADeletedWorld(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store)
+	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
 	storetest.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Mine"}))
 	name := func() string {
 		w, err := store.World(ctx, "mine")
@@ -96,49 +103,18 @@ func TestUndoKeepsTheLastFiftyVersionsAndForgetsADeletedWorld(t *testing.T) {
 		storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", world.WorldMeta{Name: fmt.Sprintf("Mine %d", i)}))
 	}
 	undone := 0
-	for ; worlds.CanUndo("mine"); undone++ {
+	for ; canUndo(t, worlds, "mine"); undone++ {
 		storetest.WantOK(t, "Undo", undo(t, worlds, "mine"))
 	}
-	if undone != 50 || name() != "Mine 9" {
-		t.Errorf("%d versions, the oldest is %q", undone, name())
+	if undone != world.UndoStepsKept || name() != "Mine 39" {
+		t.Errorf("%d steps, the oldest is %q", undone, name())
 	}
 
 	storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", world.WorldMeta{Name: "Again"}))
 	storetest.WantOK(t, "Delete", worlds.Delete(ctx, "mine"))
 	storetest.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Other"}))
-	if worlds.CanUndo(ident.WorldKey("mine")) {
+	if canUndo(t, worlds, "mine") {
 		t.Error("Undo would bring a deleted World back over a new one")
-	}
-}
-
-func TestTheUndoHistoryOfAllWorldsHasOneSizeLimit(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	worlds := catalogue.NewWorlds(openTestStore(t, storetest.DefaultShipped()))
-	for _, key := range []ident.WorldKey{"small", "large"} {
-		storetest.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: key, Name: string(key)}))
-	}
-	storetest.WantOK(t, "Update", worlds.Update(ctx, "small", world.WorldMeta{Name: "Small"}))
-	for i := range 20 {
-		text := strings.Repeat("a", 1<<20)
-		storetest.WantOK(t, "Update", worlds.Update(ctx, "large", world.WorldMeta{Name: fmt.Sprintf("Large %d", i), Description: text}))
-	}
-	if worlds.CanUndo("small") {
-		t.Error("the oldest version is still there")
-	}
-	undone := 0
-	for ; worlds.CanUndo("large"); undone++ {
-		storetest.WantOK(t, "Undo", undo(t, worlds, "large"))
-	}
-	if undone == 0 || undone > 8 {
-		t.Errorf("%d versions of 1 MB are kept", undone)
-	}
-
-	huge := strings.Repeat("a", 20<<20)
-	storetest.WantOK(t, "Update", worlds.Update(ctx, "large", world.WorldMeta{Name: "Huge", Description: huge}))
-	storetest.WantOK(t, "Update", worlds.Update(ctx, "large", world.WorldMeta{Name: "Large"}))
-	if !worlds.CanUndo("large") {
-		t.Error("the last edit cannot be undone, because the World is large")
 	}
 }
 
@@ -146,7 +122,7 @@ func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store)
+	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
 	img := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nhall"))
 	storetest.WantOK(t, "PutImage", store.PutImage(ctx, img))
 	withImage := func(path string) world.WorldMeta {
@@ -158,9 +134,8 @@ func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	first.Key = "mine"
 	storetest.WantOK(t, "Create", worlds.Create(ctx, first))
 	storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", withImage("")))
-	if _, err := store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {
-		t.Fatalf("an image that nothing shows must be gone: %v", err)
-	}
+	_, err := store.Image(ctx, img.Hash)
+	storetest.WantOK(t, "an image that Undo can show again stays", err)
 	storetest.WantOK(t, "Undo", undo(t, worlds, "mine"))
 	got, err := store.Image(ctx, img.Hash)
 	storetest.WantOK(t, "Image", err)
@@ -173,7 +148,7 @@ func TestUndoTakesBackTheEditsOfCharactersAndWorldPersonas(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store)
+	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
 	characters, personas := catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)
 	cards := func() ([]world.Character, []world.Persona) {
 		t.Helper()
@@ -202,21 +177,30 @@ func TestUndoTakesBackTheEditsOfCharactersAndWorldPersonas(t *testing.T) {
 	}
 }
 
-func TestUndoIsRefusedForADeletedShippedCardAndForAPersonaInUse(t *testing.T) {
+func TestUndoBringsBackADeletedShippedCard(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, storetest.DefaultShipped())
-	worlds := catalogue.NewWorlds(store)
-	characters, personas := catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)
+	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	characters := catalogue.NewCharacters(worlds)
+	first, err := store.Characters(ctx, "alpha")
+	storetest.WantOK(t, "Characters", err)
 
 	storetest.WantOK(t, "delete a shipped Character", characters.Delete(ctx, "alpha", "bram"))
-	for range 2 {
-		err := undo(t, worlds, "alpha")
-		storetest.WantErr(t, "Undo of the delete", err, errtext.ErrKeyReserved)
-		if !strings.Contains(err.Error(), `the Character "Bram"`) || !worlds.CanUndo("alpha") {
-			t.Errorf("the refusal must name the card and keep the version: %v", err)
-		}
+	storetest.WantOK(t, "Undo of the delete", undo(t, worlds, "alpha"))
+	got, err := store.Characters(ctx, "alpha")
+	storetest.WantOK(t, "Characters", err)
+	if !reflect.DeepEqual(got, first) {
+		t.Errorf("the Characters after Undo: %+v", got)
 	}
+}
+
+func TestUndoIsRefusedForAPersonaInUse(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := openTestStore(t, storetest.DefaultShipped())
+	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
+	personas := catalogue.NewPersonas(worlds)
 
 	_, err := personas.Create(ctx, "beta", world.Persona{Key: "pilot", CardSheet: world.CardSheet{Name: "Pilot"}}, catalogue.PortraitUploads{})
 	storetest.WantOK(t, "create a Persona", err)
@@ -228,5 +212,8 @@ func TestUndoIsRefusedForADeletedShippedCardAndForAPersonaInUse(t *testing.T) {
 	storetest.WantErr(t, "Undo of the new Persona", err, errtext.ErrInUse)
 	if !strings.Contains(err.Error(), "Voyage") {
 		t.Errorf("the refusal must name the Game: %v", err)
+	}
+	if !canUndo(t, worlds, "beta") {
+		t.Error("a refused Undo must keep the step")
 	}
 }

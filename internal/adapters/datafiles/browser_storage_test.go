@@ -251,8 +251,20 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		Tombstones:  []datafiles.BrowserStorageTombstone{{Kind: "character", Scope: "alpha", ID: "aria"}},
 		ImageHashes: []string{img.Hash},
 	}
+	back := world.Diff(
+		world.NewContents(world.World{}, nil, nil),
+		world.NewContents(inWorld, []world.Character{inChar}, []world.Persona{inPersona}),
+	)
+	at := time.Date(2026, 3, 4, 5, 6, 7, 8, time.UTC)
+	inState.Histories = map[ident.WorldKey]world.History{inWorld.Key: {
+		Newest: 2, EditedAt: at, LastStep: 2,
+		Older: []world.Version{{Number: 1, At: at, Back: back}},
+		Undo:  []world.Step{{ID: 1, At: at, Back: back}},
+		Redo:  []world.Step{{ID: 2, At: at, Back: back}},
+	}}
 
 	assertAllFieldsNonZero(t, "BrowserStorageState", reflect.ValueOf(inState), map[string]bool{
+		"BrowserStorageState.Histories":                                true,
 		"BrowserStorageState.Worlds[].Characters":                      true,
 		"BrowserStorageState.Worlds[].Triggers[].After":                true,
 		"BrowserStorageState.Worlds[].Triggers[].Nudge":                true,

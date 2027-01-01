@@ -238,8 +238,19 @@ func (s faultyStore) CreateWorld(ctx context.Context, w world.WorldMeta) error {
 	return errOrFault(ctx, s.f, fault{name: "CreateWorld"}, func() error { return s.Store.CreateWorld(ctx, w) })
 }
 
-func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
+func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History) error) error {
 	return errOrFault(ctx, s.f, fault{name: "UpdateWorld"}, func() error { return s.Store.UpdateWorld(ctx, key, edit) })
+}
+
+func (s faultyStore) RevertWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History) error) error {
+	return errOrFault(ctx, s.f, fault{name: "RevertWorld"}, func() error { return s.Store.RevertWorld(ctx, key, edit) })
+}
+
+func (s faultyStore) WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error) {
+	if err := s.f.check(ctx, fault{name: "WorldHistory", record: failure.RecordWorld}); err != nil {
+		return world.Contents{}, world.History{}, err
+	}
+	return s.Store.WorldHistory(ctx, key)
 }
 
 func (s faultyStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {

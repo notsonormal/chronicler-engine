@@ -89,7 +89,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{StoryView: sv})
+			reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng, views.ReaderConfig{StoryView: sv})
 
 			nextBefore, err := sv.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
@@ -278,7 +278,7 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{StoryView: sv})
+			reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng, views.ReaderConfig{StoryView: sv})
 
 			nextBefore, err := sv.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
@@ -466,7 +466,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{StoryView: sv})
+	reader := views.NewReader(store, catalogue.NewWorlds(store, storetest.NewClock(storetest.Now)), eng, views.ReaderConfig{StoryView: sv})
 
 	next, err := sv.NextNarratorPrompt(ctx, g2, "")
 	storetest.WantOK(t, "NextNarratorPrompt", err)
@@ -691,7 +691,7 @@ func TestContextSentPartObjectiveStartedDoesNotFalselyFlagChangedAndAvoidsFullSt
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(guarded, catalogue.NewWorlds(guarded), eng)
+			reader := views.NewReader(guarded, catalogue.NewWorlds(guarded, storetest.NewClock(storetest.Now)), eng)
 
 			ctxView, err := reader.Context(ctx, id, false)
 			storetest.WantOK(t, "Context without Store.Story", err)

@@ -12,6 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func writeDataFile(t *testing.T, root, rel, content string) {
@@ -126,7 +127,7 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenSQLite: %v", err)
 	}
-	worlds := catalogue.NewWorlds(store)
+	worlds := catalogue.NewWorlds(store, storetest.NewClock(storetest.Now))
 	loaded, err := worlds.Get(ctx, "harbor_mystery")
 	if err != nil {
 		t.Fatalf("catalogue.Get: %v", err)
@@ -150,7 +151,7 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
 	}
 	defer func() { _ = reopened.Close() }()
 
-	got, err := catalogue.NewWorlds(reopened).Get(ctx, "harbor_mystery")
+	got, err := catalogue.NewWorlds(reopened, storetest.NewClock(storetest.Now)).Get(ctx, "harbor_mystery")
 	if err != nil {
 		t.Fatalf("reopened Get: %v", err)
 	}

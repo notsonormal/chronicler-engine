@@ -2,7 +2,6 @@ package memstore
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
@@ -110,6 +109,7 @@ type memStore struct {
 	presets     map[ident.PresetID]preset.Preset
 	tombstones  map[tombKey]bool
 	images      map[string]world.Image
+	histories   map[ident.WorldKey]world.History
 	imageOrder  []string
 	hasSettings bool
 	settings    settings.Settings
@@ -125,6 +125,7 @@ type memStore struct {
 	settingsBytes int64
 	gamesBytes    int64
 	llmBytes      int64
+	historyBytes  int64
 }
 
 var _ ports.Store = (*memStore)(nil)
@@ -169,6 +170,7 @@ func OpenSnapshotStore(cfg Config) (*Store, error) {
 		presets:         map[ident.PresetID]preset.Preset{},
 		tombstones:      map[tombKey]bool{},
 		images:          map[string]world.Image{},
+		histories:       map[ident.WorldKey]world.History{},
 	}
 	s.games = newPlayEngine(s.now)
 	if shipped.hasSettings {
@@ -188,17 +190,7 @@ func (s *memStore) now() time.Time { return normTime(s.clock()) }
 
 func (s *memStore) usedBytesLocked() int64 {
 	return s.imagesBytes + s.worldsBytes + s.charsBytes + s.personasBytes +
-		s.presetsBytes + s.settingsBytes + s.gamesBytes + s.llmBytes
-}
-
-func (s *memStore) checkLimitLocked(delta int64) error {
-	if s.maxBytes <= 0 || delta <= 0 {
-		return nil
-	}
-	if s.usedBytesLocked()+delta > s.maxBytes {
-		return fmt.Errorf("%w: visitor storage limit reached", ports.ErrStorageLimit)
-	}
-	return nil
+		s.presetsBytes + s.settingsBytes + s.gamesBytes + s.llmBytes + s.historyBytes
 }
 
 func (s *memStore) notify(changed, storyChanged bool) {

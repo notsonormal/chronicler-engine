@@ -57,8 +57,22 @@ func allWorldImageRefs(ctx context.Context, q queryer) (map[string]bool, error) 
 	return refs, err
 }
 
-func imageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
+// historyImageUsed reports whether a version or a step of a World names the image.
+func historyImageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
+	return exists(ctx, q, "SELECT 1 FROM world_history WHERE instr(images, ?)>0 LIMIT 1", ref)
+}
+
+// recordImageUsed reports whether a card or the history of a World names the image.
+func recordImageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
 	used, err := cardImageUsed(ctx, q, ref)
+	if err != nil || used {
+		return used, err
+	}
+	return historyImageUsed(ctx, q, ref)
+}
+
+func imageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
+	used, err := recordImageUsed(ctx, q, ref)
 	if err != nil || used {
 		return used, err
 	}
@@ -98,7 +112,7 @@ func gcImages(ctx context.Context, q queryer, refs []string) error {
 	}
 	var worldRefs map[string]bool
 	for _, ref := range candidates {
-		used, err := cardImageUsed(ctx, q, ref)
+		used, err := recordImageUsed(ctx, q, ref)
 		if err != nil {
 			return err
 		}

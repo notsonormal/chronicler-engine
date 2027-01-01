@@ -19,13 +19,14 @@ type WorldDetails struct {
 
 type Worlds struct {
 	store        ports.Store
-	past         *pastVersions
+	clock        ports.Clock
 	codec        WorldFileCodec
 	staticImages StaticImageReader
 }
 
-func NewWorlds(store ports.Store) *Worlds {
-	return &Worlds{store: store, past: newPastVersions()}
+// NewWorlds takes the clock that dates the edits, and so ends a sitting of them.
+func NewWorlds(store ports.Store, clock ports.Clock) *Worlds {
+	return &Worlds{store: store, clock: clock}
 }
 
 func (s *Worlds) WithWorldFiles(codec WorldFileCodec, staticImages StaticImageReader) *Worlds {
@@ -103,12 +104,7 @@ func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.Worl
 }
 
 func (s *Worlds) Delete(ctx context.Context, key ident.WorldKey) error {
-	s.past.editing.Lock()
-	defer s.past.editing.Unlock()
 	err := s.store.DeleteWorld(ctx, key)
-	if err == nil {
-		s.past.forget(key)
-	}
 	if err == nil || errors.Is(err, errtext.ErrNotFound) {
 		return nil
 	}

@@ -70,7 +70,7 @@ func randomCardEdits(t *testing.T, design storetest.Design) {
 						rt.Fatalf("PutImage: %v", err)
 					}
 				}
-				errs = append(errs, store.UpdateWorld(ctx, key, func(c *world.Contents) error {
+				errs = append(errs, store.UpdateWorld(ctx, key, func(c *world.Contents, _ *world.History) error {
 					switch {
 					case persona && remove:
 						delete(c.Personas, ident.PersonaKey(id))

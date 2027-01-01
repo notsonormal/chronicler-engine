@@ -112,7 +112,7 @@ func testShippedIsolation(t *testing.T, design storetest.Design) {
 	})
 }
 
-func noEdit(*world.Contents) error { return nil }
+func noEdit(*world.Contents, *world.History) error { return nil }
 
 func testWorldSections(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
