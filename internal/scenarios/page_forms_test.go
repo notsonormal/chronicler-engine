@@ -178,8 +178,9 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 			if got := read(f.id).Get(name); got != changed {
 				t.Errorf("%s: %s of %s = %q after the change to %q", page, name, f.id, got, changed)
 			}
-			if strings.HasPrefix(name, "exit_") {
-				// A new exit gets its way back, so an exit without one comes back only with Undo.
+			if strings.HasPrefix(name, "exit_") || name == "region" {
+				// A new exit gets its way back, and a Room that changes its Region goes to the end of
+				// the new one, so only Undo puts both back as they were.
 				if rec := a.Post(base[:strings.LastIndex(base, "/rooms/")]+"/undo", nil); rec.Code != http.StatusOK {
 					t.Fatalf("Undo = %d %q", rec.Code, rec.Body)
 				}
@@ -227,21 +228,38 @@ func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 	if lore == 0 || objectives == 0 || triggers == 0 {
 		t.Fatalf("shipped data has %d lore entries, %d Objectives, %d Triggers", lore, objectives, triggers)
 	}
-	// The pages of one World are many, so the map and the rest run beside each other, each on its
-	// own copy of the shipped data.
 	for _, w := range shipped.Worlds {
-		for _, half := range []string{"map", "story"} {
-			t.Run(string(w.Key)+"/"+half, func(t *testing.T) {
-				t.Parallel()
-				everyFieldOfOneWorld(t, w.Key, half == "map")
-			})
-		}
+		t.Run(string(w.Key), func(t *testing.T) {
+			t.Parallel()
+			everyFieldOfOneWorld(t, w.Key)
+		})
 	}
 }
 
-// everyFieldOfOneWorld changes every field of the pages of the map of one World, or of all its
-// other pages, and compares the World file before and after.
-func everyFieldOfOneWorld(t *testing.T, key ident.WorldKey, ofMap bool) {
+// pageShape says which fields the forms of a page have, and which of its checkboxes are set. A page
+// with the shape of another one has no field of its own to change.
+func pageShape(forms []pageForm) string {
+	var shapes []string
+	for _, f := range forms {
+		var fields []string
+		for name := range f.values {
+			switch value := f.values.Get(name); value {
+			case "true", "false":
+				fields = append(fields, name+"="+value)
+			default:
+				fields = append(fields, name)
+			}
+		}
+		slices.Sort(fields)
+		shapes = append(shapes, strings.Join(fields, ","))
+	}
+	slices.Sort(shapes)
+	return strings.Join(slices.Compact(shapes), ";")
+}
+
+// everyFieldOfOneWorld posts every form of every page of a World unchanged, changes the fields of
+// one page of each kind and shape, and compares the World file before and after.
+func everyFieldOfOneWorld(t *testing.T, key ident.WorldKey) {
 	t.Helper()
 	shipped := shippeddata.LoadShipped(t, "../../data")
 	a := harness.New(t, harness.NoGame(), harness.WithDataDir("../../data"),
@@ -250,10 +268,8 @@ func everyFieldOfOneWorld(t *testing.T, key ident.WorldKey, ofMap bool) {
 
 	checked := map[string]int{}
 	before := exportedWorld(t, a, w.Key)
+	shapes := map[string]bool{}
 	check := func(kind, collection, part string) {
-		if (kind == "region" || kind == "room") != ofMap {
-			return
-		}
 		page := editURI(string(w.Key), kind+"/"+part)
 		base := "/worlds/" + url.PathEscape(string(w.Key)) + "/" + collection + "/" + url.PathEscape(part)
 		forms := pageForms(getHTML(t, a, page), base)
@@ -265,8 +281,11 @@ func everyFieldOfOneWorld(t *testing.T, key ident.WorldKey, ofMap bool) {
 				form.post(t, a, form.values)
 			}
 		}
-		changeEveryField(t, a, page, base, forms)
 		checked[kind]++
+		if shape := kind + " " + pageShape(forms); !shapes[shape] {
+			shapes[shape] = true
+			changeEveryField(t, a, page, base, forms)
+		}
 	}
 	for _, region := range w.Map.Regions {
 		check("region", "regions", string(region.ID))
@@ -306,11 +325,8 @@ func everyFieldOfOneWorld(t *testing.T, key ident.WorldKey, ofMap bool) {
 	if len(after) != len(before) {
 		t.Errorf("%s: %d files after, %d before", w.Key, len(after), len(before))
 	}
-	wanted := []string{"scenario", "character", "persona"}
-	if ofMap {
-		wanted = []string{"region", "room"}
-	}
-	for _, kind := range wanted {
+	t.Logf("pages: %v, of which changed: %d", checked, len(shapes))
+	for _, kind := range []string{"region", "room", "scenario", "character", "persona"} {
 		if checked[kind] == 0 {
 			t.Errorf("no %s was checked", kind)
 		}
