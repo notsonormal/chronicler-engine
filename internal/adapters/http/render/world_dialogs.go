@@ -26,7 +26,7 @@ type newPartData struct {
 // scenario.
 func (r *Renderer) NewPart(key ident.WorldKey, kind world.PartKind, rooms []worldeditor.Option) (string, error) {
 	return r.run("part-new", newPartData{
-		Title:     "+ " + worldeditor.PartNoun(kind),
+		Title:     "New " + worldeditor.PartNoun(kind),
 		Action:    "/worlds/" + url.PathEscape(string(key)) + "/" + partPaths[kind],
 		WantsRoom: kind == world.PartScenario,
 		Rooms:     optionList(rooms, ""),
@@ -46,7 +46,7 @@ func (r *Renderer) NewTrigger(key ident.WorldKey, kind world.TriggerKind, object
 		path = "/nudges"
 	}
 	return r.run("part-new", newPartData{
-		Title: "+ " + kind.String(), Action: "/worlds/" + url.PathEscape(string(key)) + path, TextLabel: kind.String(),
+		Title: "New " + kind.String(), Action: "/worlds/" + url.PathEscape(string(key)) + path, TextLabel: kind.String(),
 		Objective: objective,
 	})
 }

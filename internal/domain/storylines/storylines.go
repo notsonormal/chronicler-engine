@@ -32,7 +32,7 @@ type Picture struct {
 	// Wide says that at most two boxes stand side by side, so each has room for more than its name.
 	Wide  bool
 	Boxes []Box
-	Links         []Link
+	Links []Link
 }
 
 type Box struct {

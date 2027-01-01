@@ -74,14 +74,14 @@ test("making an Event, giving it conditions, moving it and deleting it", needsLa
 
   const sheet = page.locator(".frame-sheet");
   await expect(sheet.locator("h2")).toHaveText("Merchant Warning");
-  await expect(sheet).toContainText("It comes at once");
+  await expect(sheet).toContainText("Comes: At once");
   const link = page.locator('[id^="world-part-trigger-"]', { hasText: "Merchant Warning" });
   await expect(link).toHaveCount(1);
 
   await sheet.locator("summary", { hasText: "Place condition" }).click();
   const place = sheet.getByLabel("Place", { exact: true });
   await expect(place).toBeVisible();
-  await expect(sheet).toContainText("It comes at once");
+  await expect(sheet).toContainText("Comes: At once");
   await place.selectOption("front_gates");
   await expect(sheet).toContainText("In Front Gates.");
 

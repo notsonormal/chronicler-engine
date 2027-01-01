@@ -132,7 +132,7 @@ func eventFields(c world.Contents, t world.Trigger) *EventFields {
 	return f
 }
 
-// timing says in sentences when the engine brings the Event or the Nudge.
+// timing says when the engine brings the Event or the Nudge. The first sentence completes "Comes:".
 func timing(w world.World, characters []world.Character, t world.Trigger, from string) []string {
 	every := t.Every != nil && *t.Every > 0
 	after := t.After != nil && *t.After > 0
@@ -141,13 +141,13 @@ func timing(w world.World, characters []world.Character, t world.Trigger, from s
 	case after || t.Place() != "":
 		first = TriggerWhen(w, characters, t) + "."
 	case t.Requirement == nil:
-		first = "It comes at once: with the first Narration of " + from + "."
+		first = "At once, with the first Narration of " + from + "."
 		if every {
-			first = "It comes at once, with the first Narration of " + from + ", and then every " +
+			first = "At once, with the first Narration of " + from + ", and then every " +
 				count(*t.Every, "Narration", "Narrations") + "."
 		}
 	case t.Requirement.Operator == world.OperatorEq && t.Requirement.Threshold == 0:
-		first = "It comes at once, unless the player has already met " + characterName(characters, t.CharacterID) + "."
+		first = "At once, unless the player has already met " + characterName(characters, t.CharacterID) + "."
 	default:
 		first = TriggerWhen(w, characters, t) + "."
 	}

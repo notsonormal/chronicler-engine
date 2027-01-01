@@ -37,11 +37,15 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 		append([]views.ChoiceOption{{Label: "Any", Selected: e.Objective == ""}}, optionList(e.Objectives, e.Objective)...))
 
 	f.blocks = append(f.blocks, block{Heading: "Conditions"})
+	timing := slices.Clone(e.Timing)
+	if len(timing) > 0 {
+		timing[0] = "Comes: " + timing[0]
+	}
+	f.blocks = append(f.blocks, block{Sentences: timing})
 	f.number("after", "After Narrations", "Counted from the start of "+e.CountedFrom+". Leave empty for no count.",
 		"Narrations", e.After)
 	f.place(e)
 	f.meeting(e)
-	f.blocks = append(f.blocks, block{Sentences: e.Timing})
 
 	if e.Kind == world.TriggerNudge {
 		f.number("every", "Repeat", "Leave empty to give the Nudge once.", "Narrations between two times", e.Every)
