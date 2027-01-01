@@ -98,11 +98,11 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoC
 			return AlsoChanged{}, errtext.New("Objective name cannot be empty.")
 		}
 	}
-	if edit.Direction != nil && *edit.Direction != o.Direction {
-		o.Direction = strings.TrimSpace(*edit.Direction)
+	if edit.Direction != nil && withLF(*edit.Direction) != o.Direction {
+		o.Direction = strings.TrimSpace(withLF(*edit.Direction))
 	}
-	if edit.DoneWhen != nil && *edit.DoneWhen != o.DoneWhen {
-		o.DoneWhen, o.DoneBy = strings.TrimSpace(*edit.DoneWhen), ""
+	if edit.DoneWhen != nil && withLF(*edit.DoneWhen) != o.DoneWhen {
+		o.DoneWhen, o.DoneBy = strings.TrimSpace(withLF(*edit.DoneWhen)), ""
 	}
 	if edit.DoneBy != nil && *edit.DoneBy != o.DoneBy {
 		if err := w.checkEndsObjective(o, *edit.DoneBy); err != nil {

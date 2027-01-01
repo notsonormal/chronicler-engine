@@ -120,6 +120,7 @@ func (f *fieldSet) place(e *worldeditor.EventFields) {
 		f.blocks = append(f.blocks, block{Draft: &draftBlock{ID: choice.ID + "-add", Label: "+ Place condition", Choice: &choice}})
 		return
 	}
+	choice.Prompt = ""
 	choice.Options = []views.ChoiceOption{{Value: "", Label: "No place condition"}}
 	f.blocks = append(f.blocks, block{Choice: &choice})
 }
@@ -148,6 +149,7 @@ func (f *fieldSet) meeting(e *worldeditor.EventFields) {
 		}
 		return
 	}
+	who.Prompt = ""
 	who.Options = slices.Concat([]views.ChoiceOption{{Value: "", Label: "No meeting condition"}}, who.Options)
 	f.blocks = append(f.blocks, block{Row: []choiceBlock{meets, who}})
 }

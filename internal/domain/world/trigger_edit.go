@@ -95,7 +95,7 @@ func (w *World) AddTrigger(draft NewTrigger, tag string) (ident.TriggerKey, erro
 	if draft.Kind != TriggerEvent && draft.Kind != TriggerNudge {
 		return "", errtext.New("Add an Event or a Nudge.")
 	}
-	name, text := strings.TrimSpace(draft.Name), strings.TrimSpace(draft.Text)
+	name, text := strings.TrimSpace(draft.Name), strings.TrimSpace(withLF(draft.Text))
 	switch {
 	case name == "":
 		return "", errtext.Errorf("%s name cannot be empty.", draft.Kind)
@@ -174,10 +174,10 @@ func (t *Trigger) editName(name *string) error {
 }
 
 func (t *Trigger) editText(text *string) error {
-	if text == nil || *text == t.Text() {
+	if text == nil || withLF(*text) == t.Text() {
 		return nil
 	}
-	v := strings.TrimSpace(*text)
+	v := strings.TrimSpace(withLF(*text))
 	switch {
 	case t.Nudge == "" && t.Narration == nil:
 		return errtext.Errorf("“%s” only brings in lore, so it has no text to change.", t.DisplayName())

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,6 +26,7 @@ type pageForm struct {
 	// choices are the values that a select, a radio group, a checkbox or an image slot can take.
 	choices   map[string][]string
 	texts     []string
+	numbers   []string
 	multipart bool
 	// adds is a form that adds an entry to a list, and holds no stored value.
 	adds bool
@@ -112,7 +114,11 @@ func pageForms(page, base string) []pageForm {
 				}
 			default:
 				form.values.Add(name, value)
-				form.texts = append(form.texts, name)
+				if inputType == "number" {
+					form.numbers = append(form.numbers, name)
+				} else {
+					form.texts = append(form.texts, name)
+				}
 			}
 		}
 	}
@@ -139,6 +145,9 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 		for name := range f.values {
 			changed := ""
 			switch {
+			case slices.Contains(f.numbers, name):
+				n, _ := strconv.Atoi(f.values.Get(name))
+				changed = strconv.Itoa(n + 1)
 			case slices.Contains(f.texts, name):
 				changed = strings.TrimSpace(f.values.Get(name) + " changed")
 			case len(f.choices[name]) > 0:
@@ -159,7 +168,10 @@ func changeEveryField(t *testing.T, a *harness.App, page, base string, forms []p
 			// A change may also change something else, which the answer then says.
 			if f.multipart {
 				f.post(t, a, values)
-			} else if rec := a.Post(f.url, values); rec.Code != http.StatusOK {
+			} else if rec := a.Post(f.url, values); strings.Contains(rec.Body.String(), "ends the Objective") {
+				// An Event that ends an Objective stays an Event of that Objective.
+				continue
+			} else if rec.Code != http.StatusOK {
 				t.Fatalf("POST %s %v = %d %q", f.url, values, rec.Code, rec.Body)
 			}
 			if got := read(f.id).Get(name); got != changed {
@@ -238,9 +250,16 @@ func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 		for _, e := range w.Lorebook.Entries {
 			check("lore", "lore", string(e.Key))
 		}
+		for _, o := range w.Objectives {
+			check("objective", "objectives", string(o.Key))
+		}
+		for _, tr := range w.Triggers {
+			check("trigger", "events", string(tr.Key))
+		}
 		after := exportedWorld(t, a, w.Key)
 		for name := range maps.Keys(before) {
-			if after[name] != before[name] {
+			// A count of 0 Narrations and no count mean the same, and a changed and restored field stores none.
+			if strings.ReplaceAll(after[name], `"after": 0`, `"after": null`) != strings.ReplaceAll(before[name], `"after": 0`, `"after": null`) {
 				t.Errorf("%s: %s changed:\n%s\nwant\n%s", w.Key, name, after[name], before[name])
 			}
 		}
@@ -248,7 +267,8 @@ func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 			t.Errorf("%s: %d files after, %d before", w.Key, len(after), len(before))
 		}
 	}
-	if checked["scenario"] == 0 || checked["character"] == 0 || checked["persona"] == 0 || checked["lore"] == 0 {
+	if checked["scenario"] == 0 || checked["character"] == 0 || checked["persona"] == 0 || checked["lore"] == 0 ||
+		checked["objective"] == 0 || checked["trigger"] == 0 {
 		t.Errorf("a kind of part was not checked: %v", checked)
 	}
 }

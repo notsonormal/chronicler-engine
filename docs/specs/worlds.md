@@ -405,11 +405,11 @@ Then the editor shows with that part, or the nearest screen that exists
 #### Scenario 43: Every field of every shipped part is read and changed
 
 ```gherkin
-Given the page of each starting scenario, Character, World Persona and Lore entry of the shipped Worlds
+Given the page of each starting scenario, Character, World Persona, Lore entry, Objective, Event and Nudge of the shipped Worlds
 When every field is posted as the page shows it
 Then the World and its cards are equal to what they were
 When each field is changed
-Then the page shows the changed value
+Then the page shows the changed value, except that an Event that ends an Objective stays an Event
 ```
 
 #### Scenario 44: A Narrator Mode that the engine does not know shows as it is
