@@ -260,7 +260,7 @@ function reportAnswer(element, xhr) {
     return;
   }
   clearUnreachable();
-  // dashboard-saves.js says at the field, or in its own notice, that a queued save failed.
+  // dashboard-unsaved.js says at the field, or in its own notice, that a queued save failed.
   if (outcome === "done" || element?.id === "save-queue") return;
   if (xhr && xhr.status === REFUSED_STATUS && xhr.getResponseHeader("X-Chronicler-Card-Conflict") === "1") return;
   const text = plainResponseText(xhr.responseText);

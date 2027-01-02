@@ -143,7 +143,7 @@
         <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
       </button>
     </div>
-    <!-- The saves of the Worlds tab that failed and that no field shows. dashboard-saves.js draws it. -->
+    <!-- The saves of the Worlds tab that failed and that no field shows. dashboard-unsaved.js draws it. -->
     <div id="save-notice" role="alert" hidden></div>
     <div id="browser-storage-notice" class="notice browser-storage-notice" role="alert" hidden>
       <div class="notice-report" data-browser-storage-report></div>
@@ -397,7 +397,7 @@
       <div class="llm-messages-panel" data-part="llm-messages"></div>
     </div>
     </main>
-    <!-- The edits of the Worlds tab are sent from here (dashboard-saves.js). -->
+    <!-- The edits of the Worlds tab are sent from here (dashboard-save-queue.js). -->
     <div id="save-queue" hidden></div>
     <dialog id="edit-dialog" aria-labelledby="edit-dialog-title">
       <div id="edit-dialog-body"></div>
@@ -411,6 +411,8 @@
     <script src="/assets/dashboard-browser-storage.js"></script>
     <script src="/assets/dashboard-screen.js"></script>
     <script src="/assets/dashboard-saves.js"></script>
+    <script src="/assets/dashboard-unsaved.js"></script>
+    <script src="/assets/dashboard-save-queue.js"></script>
     <script src="/assets/dashboard-action-area.js"></script>
     <script src="/assets/dashboard-demo.js"></script>
     <script src="/assets/dashboard-story-log.js"></script>
