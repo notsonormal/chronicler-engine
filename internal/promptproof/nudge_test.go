@@ -89,7 +89,7 @@ func TestNudgeBlocksMatchGolden(t *testing.T) {
 	})
 }
 
-func TestRewriteOfNarrationAndEventNarrationShowDueNudge(t *testing.T) {
+func TestRewriteOfNarrationShowsDueNudgeWhileEventAndEventRewriteOmitIt(t *testing.T) {
 	t.Parallel()
 
 	a := newNudgesProofApp(t)
@@ -116,7 +116,7 @@ func TestRewriteOfNarrationAndEventNarrationShowDueNudge(t *testing.T) {
 	everyNarration := 1
 	if err := b.store.UpdateWorld(t.Context(), "proof_nudges", storetest.OnWorld(func(w *world.World) error {
 		w.Triggers = append(w.Triggers,
-			world.Trigger{Key: "knock", Repeat: true, Narration: &world.TriggerNarration{Name: "Knock", Direction: "A knock sounds."}},
+			world.Trigger{Key: "knock", Repeat: false, Narration: &world.TriggerNarration{Name: "Knock", Direction: "A knock sounds."}},
 			world.Trigger{Key: "every_narration_nudge", Repeat: true, Every: &everyNarration, Nudge: "Mention the rain at the door."},
 		)
 		return nil
@@ -126,21 +126,86 @@ func TestRewriteOfNarrationAndEventNarrationShowDueNudge(t *testing.T) {
 	b.model.Queue("narration",
 		mock.Reply{Text: "The wind shakes the shutters."},
 		mock.Reply{Text: "A knock sounds at the door."},
+		mock.Reply{Text: "A heavy knock rattles the latch."},
+		mock.Reply{Text: "Leon turns toward the door while rain beats the glass."},
 	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
 		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
 		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
 	)
 	b.run("I listen to the storm.")
+	eventID := b.lastID(story.MessageEventNarration)
+	b.accept(b.engine.Rewrite(t.Context(), b.ref(), eventID, "Make the knock louder."))
+	b.run("I step toward the door.")
+
 	narrations = nil
 	for _, req := range b.model.Requests() {
 		if mock.KindOf(req) == "narration" {
 			narrations = append(narrations, req.Messages[len(req.Messages)-1].Text)
 		}
 	}
-	if len(narrations) != 2 {
-		t.Fatalf("got %d narration requests, want 2", len(narrations))
+	if len(narrations) != 4 {
+		t.Fatalf("got %d narration requests, want 4", len(narrations))
 	}
-	if !strings.Contains(narrations[1], "<Nudge>") || !strings.Contains(narrations[1], "Mention the rain at the door.") {
-		t.Errorf("event Narration has no due nudge:\n%s", narrations[1])
+	if strings.Contains(narrations[1], "<Nudge>") {
+		t.Errorf("event Narration unexpectedly held <Nudge>:\n%s", narrations[1])
+	}
+	if strings.Contains(narrations[2], "<Nudge>") {
+		t.Errorf("Rewrite of event Narration unexpectedly held <Nudge>:\n%s", narrations[2])
+	}
+	if !strings.Contains(narrations[3], "<Nudge>") || !strings.Contains(narrations[3], "Mention the rain at the door.") {
+		t.Errorf("Narration after event Narration has no due nudge:\n%s", narrations[3])
+	}
+}
+
+func TestOneShotNudgeDueAtEventShowsOnceInNextNarration(t *testing.T) {
+	t.Parallel()
+
+	a := newNudgesProofApp(t)
+	afterOne := 1
+	if err := a.store.UpdateWorld(t.Context(), "proof_nudges", storetest.OnWorld(func(w *world.World) error {
+		w.Triggers = []world.Trigger{
+			{Key: "knock", Repeat: false, Narration: &world.TriggerNarration{Name: "Knock", Direction: "A knock sounds."}},
+			{Key: "one_shot_sill", Repeat: false, After: &afterOne, Nudge: "Notice the lantern on the sill."},
+		}
+		return nil
+	})); err != nil {
+		t.Fatal(err)
+	}
+	a.model.Queue("narration",
+		mock.Reply{Text: "Rain taps the shutters."},
+		mock.Reply{Text: "A knock sounds at the door."},
+		mock.Reply{Text: "Leon lifts the lantern from the sill."},
+		mock.Reply{Text: "Leon opens the door a crack."},
+	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
+		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
+		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
+		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
+	)
+	a.run("I listen to the rain.")
+	a.run("I look toward the window.")
+	a.run("I check the latch.")
+
+	var narrations []string
+	for _, req := range a.model.Requests() {
+		if mock.KindOf(req) == "narration" {
+			narrations = append(narrations, req.Messages[len(req.Messages)-1].Text)
+		}
+	}
+	if len(narrations) != 4 {
+		t.Fatalf("got %d narration requests, want 4", len(narrations))
+	}
+	if strings.Contains(narrations[0], "<Nudge>") {
+		t.Errorf("Narration 1 held <Nudge> before after=1:\n%s", narrations[0])
+	}
+	if strings.Contains(narrations[1], "<Nudge>") {
+		t.Errorf("event Narration held <Nudge>:\n%s", narrations[1])
+	}
+	if !strings.Contains(narrations[2], "<Nudge>") || !strings.Contains(narrations[2], "Notice the lantern on the sill.") {
+		t.Errorf("Narration 2 after event did not hold one-shot <Nudge>:\n%s", narrations[2])
+	}
+	if strings.Contains(narrations[3], "<Nudge>") {
+		t.Errorf("Narration 3 re-showed one-shot <Nudge>:\n%s", narrations[3])
 	}
 }

@@ -40,9 +40,10 @@ Each Narrator Mode has a Mode default for each of the five preset kinds: System,
 | Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Start premise | Author's Note | Story frame and Writing style | Card & Player changes | History |
 |---|---|---|---|---|---|---|---|---|
 | Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
-| event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| event Narration | Yes | No | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Impersonate | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Draft of an event Narration | Yes | No | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Draft of an Input | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Options | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, with the cut capped at the Messages that Memory entries cover |
 | Quantifier | No | No | No | When Message 1 is in `Recent` or is `Latest` | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |

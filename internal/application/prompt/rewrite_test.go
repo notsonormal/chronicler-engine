@@ -125,6 +125,32 @@ func TestInputDraftNamesPersonaFiltersRequestAndSuppressesObjective(t *testing.T
 	}
 }
 
+func TestEventDraftKeepsObjectiveAndOmitsNudge(t *testing.T) {
+	t.Parallel()
+	n := testDraftNarration(story.DraftOfEvent, []story.ChatLine{story.RequestLine("Make the bell louder")})
+	n.Nudges = []string{"Offer tea."}
+	built, err := assemble(n, prompt.Budget{MaxContext: 8192, MaxHistory: 4096, MaxOutput: 512})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, m := range built.Messages {
+		all.WriteString(m.Text)
+		all.WriteByte('\n')
+	}
+	text := all.String()
+	wantHead := rewriteOpen + "a Narration" + rewriteTask
+	if !strings.Contains(text, wantHead) {
+		t.Fatalf("event draft missing Narration rewrite instruction:\n%s", text)
+	}
+	if !strings.Contains(text, "<Objective>") || !strings.Contains(text, "<CharacterCards>") {
+		t.Fatalf("event draft must keep Objective and Character cards:\n%s", text)
+	}
+	if strings.Contains(text, "<Nudge>") {
+		t.Fatalf("event draft must omit Nudge block:\n%s", text)
+	}
+}
+
 func TestRewriteChatSoFarOmitsLastRequestDrafts(t *testing.T) {
 	t.Parallel()
 	chat := story.RewriteChat{

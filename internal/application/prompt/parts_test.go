@@ -164,6 +164,17 @@ func TestJoiningPartsReproducesMessagesOfEveryCallKind(t *testing.T) {
 			},
 		},
 		{
+			name:   "draft_of_event_narration",
+			budget: roomy,
+			setup: func(n *prompt.Narration) {
+				n.Rewrite = &prompt.Rewrite{
+					Of:          story.DraftOfEvent,
+					CurrentText: "A bell tolls.",
+					Chat:        []story.ChatLine{{Text: "Make it louder."}},
+				}
+			},
+		},
+		{
 			name:   "draft_of_input",
 			budget: roomy,
 			setup: func(n *prompt.Narration) {
@@ -244,6 +255,12 @@ func TestJoiningPartsReproducesMessagesOfEveryCallKind(t *testing.T) {
 			}
 			assertPartsJoinAndSum(t, tc.name, built)
 			switch tc.name {
+			case "event_narration", "draft_of_event_narration":
+				for _, p := range built.Parts {
+					if p.Kind == prompt.PartNudge {
+						t.Fatalf("%s unexpectedly included PartNudge: %+v", tc.name, p)
+					}
+				}
 			case "options_preset_system":
 				if built.Parts[0].Kind != prompt.PartPresetRole || built.Parts[0].Item != "opt_full" ||
 					!strings.Contains(built.Parts[0].Text, "Offer 3 choices for Amy.") {
