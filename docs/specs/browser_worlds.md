@@ -345,3 +345,11 @@ Given typed texts in a World, with saves that are refused, held, unanswered, or 
 When the client types, leaves fields, changes tabs and screens, takes back and makes again, and parts are deleted
 Then each typed text is in the World, or in its field, or in the notice, unless an Undo or a delete took it away
 ```
+
+#### Scenario 36: No screen of the editor makes the page taller than the window
+
+```gherkin
+Given a phone and The PK Girl
+When the client visits each screen of the editor
+Then the page does not scroll: only the screen inside it does
+```

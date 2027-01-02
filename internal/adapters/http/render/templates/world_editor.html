@@ -206,18 +206,24 @@
 {{define "worlds-thumb"}}{{if .Src}}<span class="world-thumb world-thumb-s"><img src="{{.Src}}" alt="" loading="lazy" /></span>{{else}}<span class="world-thumb world-thumb-s world-thumb-none" aria-hidden="true">{{.Initials}}</span>{{end}}{{end}}
 {{define "world-action"}}{{if .Href}}<a class="{{.Class}}" id="{{.ID}}" href="{{.Href}}">{{.Label}}</a>{{else if .Dialog}}<button type="button" class="{{.Class}}" id="{{.ID}}" hx-get="{{.Dialog}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">{{.Label}}</button>{{else}}<button type="button" class="{{.Class}}" id="{{.ID}}" hx-post="{{.Post}}"{{if .Move}} hx-vals='{"direction":"{{.Move}}"}'{{end}}{{if .Confirm}} hx-confirm="{{.Confirm}}"{{end}} hx-swap="none"{{if .Off}} disabled{{end}}>{{.Label}}</button>{{end}}{{end}}
 {{define "world-frame-head"}}<header class="frame-head">
+<div class="frame-top">
 <a class="frame-worlds" href="{{.ListHref}}">Worlds</a>
 <p class="frame-title" title="{{.Name}}">{{.Name}}</p>
 <nav class="frame-screens" aria-label="Screens">{{range .Screens}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+<div class="frame-steps frame-rest">
+<a class="btn-cyan frame-check{{if .Stops}} has-stops{{end}}" id="world-check" href="{{.CheckHref}}"{{if .Checking}} aria-current="page"{{end}}>{{.CheckLabel}}</a>
+<button type="button" class="btn-cyan" id="world-versions" hx-get="{{.VersionsURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Versions</button>
+<a class="btn-cyan" id="world-done" href="{{.PageHref}}">Done</a>
+</div>
+</div>
+<div class="frame-bar">
 <p class="frame-note" id="world-note-{{.Key}}" role="status" data-keep="data-note"></p>
 <span class="saved-flag frame-saved" id="world-saved" data-keep="data-saved"></span>
 {{if .HasParts}}<button type="button" class="btn-cyan frame-list-button" id="world-list-button" aria-expanded="false" aria-controls="world-parts" data-keep="aria-expanded" data-world-parts>List of parts</button>{{end}}
 <div class="frame-steps">
-<a class="btn-cyan frame-check{{if .Stops}} has-stops{{end}}" id="world-check" href="{{.CheckHref}}"{{if .Checking}} aria-current="page"{{end}}>{{.CheckLabel}}</a>
 <button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
 <button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
-<button type="button" class="btn-cyan" id="world-versions" hx-get="{{.VersionsURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Versions</button>
-<a class="btn-cyan" id="world-done" href="{{.PageHref}}">Done</a>
+</div>
 </div>
 </header>{{end}}
 {{define "world-nav-item"}}<li><a class="frame-item" id="{{.ID}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{with .Thumb}}{{template "worlds-thumb" .}}{{end}}<span class="frame-item-name">{{.Name}}</span>{{if .Tag}}<span class="frame-tag">{{.Tag}}</span>{{end}}{{if .Lacks}}<span class="frame-tag frame-lacks">{{.Lacks}}</span>{{end}}{{if .Flagged}}<span class="frame-flag" title="Never fires"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span class="visually-hidden">never fires</span></span>{{end}}</a>{{if .Children}}<ul>{{range .Children}}{{template "world-nav-item" .}}{{end}}</ul>{{end}}</li>{{end}}
@@ -267,7 +273,7 @@
 {{if .Hint}}<p class="form-field-hint" id="{{.Input}}-hint">{{.Hint}}</p>{{end}}
 {{if .Rows}}<textarea id="{{.Input}}" name="{{.Name}}" rows="{{.Rows}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}}>
 {{.Value}}</textarea>
-{{else if .Number}}<span class="frame-number"><input type="number" min="0" step="1" inputmode="numeric" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} /> {{.Suffix}}</span>
+{{else if .Number}}<span class="frame-number"><input type="number" min="{{.Min}}" step="1" inputmode="numeric" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} /> {{.Suffix}}</span>
 {{else}}<input type="text" id="{{.Input}}" name="{{.Name}}" value="{{.Value}}"{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{if .Hint}} aria-describedby="{{.Input}}-hint"{{end}} />
 {{end}}{{template "world-slot" .}}
 </form>{{end}}

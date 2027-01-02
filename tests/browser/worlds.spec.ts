@@ -976,6 +976,21 @@ test("what is not a whole number is not saved", needsLayout, async ({ page, laun
   await field.fill("");
   await field.pressSequentially("1e");
   await field.press("Tab");
-  await expect(page.getByText("This is not a whole number, so it was not saved.")).toBeVisible();
+  await expect(page.getByText("Use a whole number, 0 or higher. Not saved.")).toBeVisible();
   expect(posts).toBe(0);
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 36
+test("no screen of the editor makes the page taller than the window", needsLayout, async ({ page, launch }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDashboard(page, await launch());
+  await openWorldEditor(page, "the_pk_girl");
+  for (const screen of ["edit", "map", "lines", "try", "check", ""]) {
+    const address = "world/the_pk_girl" + (screen ? "/" + screen : "");
+    await page.evaluate((to) => (window.location.hash = to), address);
+    await expect(page.locator(`[data-world-address="${address}"]`)).toBeVisible();
+    await waitForScreen(page);
+    const over = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(over, screen || "page").toBeLessThanOrEqual(0);
+  }
 });

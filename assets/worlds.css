@@ -884,6 +884,15 @@ a.btn-cyan {
     border-bottom: 1px solid var(--color-border);
 }
 
+.frame-top,
+.frame-bar {
+    display: contents;
+}
+
+.frame-rest {
+    order: 1;
+}
+
 .frame-worlds {
     display: inline-flex;
     align-items: center;
@@ -1268,16 +1277,43 @@ a.btn-cyan {
 
 @media (max-width: 860px) {
     .world-frame {
-        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+        display: block;
     }
 
+    /* The head scrolls away, but its bar stays in view. */
     .frame-head {
+        display: contents;
+    }
+
+    .frame-top,
+    .frame-bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 10px;
         padding: 6px 12px;
+    }
+
+    .frame-bar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--color-bg-secondary);
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    /* A field that takes the focus scrolls to below the bar. */
+    #worlds-tab {
+        scroll-padding-top: 88px;
     }
 
     .frame-note {
         order: 1;
         flex-basis: 100%;
+    }
+
+    .frame-saved:not([data-saved]) {
+        display: none;
     }
 
     .frame-note:not([data-note]) {
@@ -1286,6 +1322,10 @@ a.btn-cyan {
 
     .frame-steps {
         margin-left: auto;
+    }
+
+    .frame-rest {
+        order: 0;
     }
 
     .frame-list-button {
@@ -1785,4 +1825,9 @@ a.btn-cyan {
 .try-body > .inline-error-slot {
     grid-column: 1 / -1;
     padding-inline: 16px;
+}
+
+/* A hidden label is placed against the box that holds it, so that it cannot make the page taller. */
+.world-screen :has(> .visually-hidden) {
+    position: relative;
 }
