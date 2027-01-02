@@ -125,9 +125,9 @@ test("the notice of a refused delete ends when the delete works", async ({ page,
   const remove = page.locator('.map-drawer [id^="world-room-delete"]');
   await acceptDialogs(page, { once: true });
   await remove.click();
-  await expect(page.locator("#notice")).toContainText("This Room is in use.");
+  await expect(page.locator("#save-notice")).toContainText("This Room is in use.");
   await acceptDialogs(page, { once: true });
   await remove.click();
   await expect(boxes(page)).toHaveCount(count);
-  await expect(page.locator("#notice")).toBeHidden();
+  await expect(page.locator("#save-notice")).toBeHidden();
 });
