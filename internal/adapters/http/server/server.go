@@ -26,6 +26,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
 type DemoMeta struct {
@@ -56,9 +57,7 @@ type Deps struct {
 	Assets             fs.FS
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
-	BrowserStorageMode bool
-	DemoMode           bool
-	DemoMeta           *DemoMeta
+	Policy             settings.RuntimePolicy
 	Log                *slog.Logger
 }
 
@@ -221,6 +220,19 @@ func (s *server) methodNotAllowed(words httpkit.Words) http.HandlerFunc {
 	}
 }
 
+func demoMeta(p settings.DemoPolicy) *DemoMeta {
+	if !p.Enabled {
+		return nil
+	}
+	return &DemoMeta{
+		Enabled:          true,
+		ProviderLabel:    p.ProviderLabel,
+		TermsURL:         p.TermsURL,
+		PrivacyURL:       p.PrivacyURL,
+		LockedConnection: string(p.LockedConnection.ID),
+	}
+}
+
 func (s *server) changes(w http.ResponseWriter, _ *http.Request) {
 	srv, rev := s.Ledger.Changes()
 	w.Header().Set("Content-Type", "application/json")
@@ -229,7 +241,7 @@ func (s *server) changes(w http.ResponseWriter, _ *http.Request) {
 		Revision       uint64    `json:"revision"`
 		BrowserStorage bool      `json:"browser_storage,omitempty"`
 		Demo           *DemoMeta `json:"demo,omitempty"`
-	}{srv, uint64(rev), s.BrowserStorageMode, s.DemoMeta})
+	}{srv, uint64(rev), s.Policy.BrowserStorageMode, demoMeta(s.Policy.Demo)})
 }
 
 func (s *server) isBusy(w http.ResponseWriter, r *http.Request, game ident.GameID) {
@@ -467,7 +479,7 @@ func (s *server) renderPart(ctx context.Context, reader *views.Reader, name stri
 	if build, ok := s.parts[name]; ok {
 		return build(ctx, reader, game, opts)
 	}
-	return partResult{}, nil
+	return partResult{}, fmt.Errorf("unknown screen part %q", name)
 }
 
 func partsNamed(values []string) (names []string, problem string) {

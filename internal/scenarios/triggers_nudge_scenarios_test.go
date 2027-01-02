@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"reflect"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
@@ -394,4 +396,118 @@ func TestPlayerSpeakingCallsHoldNoDirectionAndNoNudge(t *testing.T) {
 	b.Done()
 	bNarrs := reqsOfKind(b, "narration")
 	checkNone("typed input draft", bNarrs[len(bNarrs)-1])
+}
+
+// [docs/specs/triggers.md] SCENARIO: 21
+func TestEventNarrationRetryRetriggerManualAndDraftOmitNudge(t *testing.T) {
+	t.Parallel()
+	const nudgeText = "Notice the lantern on the gate."
+
+	t.Run("automatic event, retry, retrigger, and draft omit nudge while one-shot shows once next", func(t *testing.T) {
+		t.Parallel()
+		afterOne := 1
+		triggers := []world.Trigger{
+			{Key: "bell", Narration: &world.TriggerNarration{Name: "Bell", Direction: "A bell tolls."}},
+			{Key: "lantern_nudge", After: &afterOne, Nudge: nudgeText},
+		}
+		a := appWithTriggerWorld(t, triggers, true)
+		a.Model.Queue("narration",
+			mock.Reply{Text: "First narration."},
+			mock.Reply{Text: "A bell tolls above the gate."},
+			mock.Reply{Text: "Retried bell narration."},
+			mock.Reply{Text: "Drafted bell narration."},
+			mock.Reply{Text: "Retriggered bell narration."},
+			mock.Reply{Text: "Second narration."},
+			mock.Reply{Text: "Third narration."},
+		).Queue("quantifier",
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("", ""),
+		)
+
+		a.Run("I listen at the gate.")
+		ev := a.Last()
+		if ev.Kind != story.MessageEventNarration {
+			t.Fatalf("last = %+v, want event Narration", ev)
+		}
+		retryLast(t, a)
+		if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(a.Last().ID)}, "request": {"Louder"}}); rec.Code != http.StatusOK {
+			t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
+		}
+		a.Done()
+		if rec := a.Post("/history/delete", url.Values{"message": {fmt.Sprint(a.Last().ID)}}); rec.Code != http.StatusOK {
+			t.Fatalf("POST /history/delete = %d %s", rec.Code, rec.Body)
+		}
+		if rec := a.Post("/retrigger", url.Values{"message": {fmt.Sprint(a.Last().ID)}}); rec.Code != http.StatusOK {
+			t.Fatalf("POST /retrigger = %d %s", rec.Code, rec.Body)
+		}
+		a.Done()
+		a.Run("I look at the gate.")
+		a.Run("I step inside.")
+
+		narrs := reqsOfKind(a, "narration")
+		if len(narrs) != 7 {
+			t.Fatalf("narration calls = %d, want 7", len(narrs))
+		}
+		for _, idx := range []int{1, 2, 3, 4} {
+			u := reqUserPrompt(narrs[idx])
+			if !strings.Contains(u, "<Objective>") {
+				t.Fatalf("narration[%d] missing <Objective>:\n%s", idx, u)
+			}
+			if strings.Contains(u, "<Nudge>") {
+				t.Fatalf("narration[%d] unexpectedly held <Nudge>:\n%s", idx, u)
+			}
+		}
+		if u := reqUserPrompt(narrs[5]); !strings.Contains(u, "<Nudge>") || !strings.Contains(u, nudgeText) {
+			t.Fatalf("narration[5] after event missing due nudge:\n%s", u)
+		}
+		if u := reqUserPrompt(narrs[6]); strings.Contains(u, "<Nudge>") {
+			t.Fatalf("narration[6] re-showed one-shot nudge:\n%s", u)
+		}
+	})
+
+	t.Run("manual event omits nudge and following narration and its draft hold it", func(t *testing.T) {
+		t.Parallel()
+		triggers := []world.Trigger{
+			{Key: "alarm", RoomID: "gate", Narration: &world.TriggerNarration{Name: "Alarm", Direction: "An alarm sounds."}},
+			{Key: "lantern_nudge", Repeat: true, Nudge: nudgeText},
+		}
+		b := appWithTriggerWorld(t, triggers, true)
+		setGamePace(t, b, story.NudgesNormal, story.EventsManual)
+		b.Model.Queue("narration",
+			mock.Reply{Text: "An alarm sounds."},
+			mock.Reply{Text: "Next narration."},
+			mock.Reply{Text: "Draft of next narration."},
+		).Queue("quantifier",
+			harness.QuantifierResult("", ""),
+			harness.QuantifierResult("", ""),
+		)
+
+		if rec := b.Post("/events/trigger", url.Values{"message": {fmt.Sprint(b.Last().ID)}, "trigger": {"alarm"}}); rec.Code != http.StatusOK {
+			t.Fatalf("POST /events/trigger = %d %s", rec.Code, rec.Body)
+		}
+		b.Done()
+		b.Run("I look around.")
+		if rec := b.Post("/rewrite", url.Values{"message": {fmt.Sprint(b.Last().ID)}, "request": {"Shorter"}}); rec.Code != http.StatusOK {
+			t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
+		}
+		b.Done()
+
+		narrs := reqsOfKind(b, "narration")
+		if len(narrs) != 3 {
+			t.Fatalf("narration calls = %d, want 3", len(narrs))
+		}
+		if u := reqUserPrompt(narrs[0]); strings.Contains(u, "<Nudge>") {
+			t.Fatalf("manual event prompt held <Nudge>:\n%s", u)
+		}
+		if u := reqUserPrompt(narrs[1]); !strings.Contains(u, "<Nudge>") || !strings.Contains(u, nudgeText) {
+			t.Fatalf("narration after manual event missing due nudge:\n%s", u)
+		}
+		if u := reqUserPrompt(narrs[2]); !strings.Contains(u, "<Nudge>") || !strings.Contains(u, nudgeText) {
+			t.Fatalf("draft of normal narration missing due nudge:\n%s", u)
+		}
+	})
 }

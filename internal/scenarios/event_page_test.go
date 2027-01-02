@@ -7,7 +7,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// [docs/specs/triggers.md] SCENARIO: 21
+// [docs/specs/triggers.md] SCENARIO: 22
 func TestEventPageSavesEachConditionAndSaysWhenItComes(t *testing.T) {
 	t.Parallel()
 	a := appWithTriggerWorld(t, []world.Trigger{

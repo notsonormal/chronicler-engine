@@ -465,8 +465,21 @@ func isNotDemoMode(expr ast.Expr) bool {
 	if !ok || unary.Op != token.NOT {
 		return false
 	}
-	sel, ok := unary.X.(*ast.SelectorExpr)
-	return ok && isIdent(sel.X, "s") && sel.Sel.Name == "DemoMode"
+	return isSelectorChain(unary.X, "s", "Policy", "Demo", "Enabled")
+}
+
+func isSelectorChain(expr ast.Expr, names ...string) bool {
+	if len(names) == 0 {
+		return false
+	}
+	for i := len(names) - 1; i >= 1; i-- {
+		sel, ok := expr.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != names[i] {
+			return false
+		}
+		expr = sel.X
+	}
+	return isIdent(expr, names[0])
 }
 
 func extractHelperRoute(expr ast.Expr, helpers map[string]bool) (string, error) {

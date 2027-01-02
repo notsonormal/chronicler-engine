@@ -203,8 +203,6 @@ func requestText(req ports.ModelRequest) string {
 
 func TestWriteAheadCardOverlayAndNextActionVisibility(t *testing.T) {
 	t.Parallel()
-	// History space fits opening (~99) + first Input (~8) + longNarration (~244) = ~351 tokens,
-	// while adding the 300-token stand-in (~651) exceeds maxHistory (450).
 	r := newMemRig(t, 4096, 450)
 	longNarration := strings.Repeat("stone ", 160)
 	memJSON := `{"entries":[{"from":1,"to":99,"time":"Day 1, dawn","place":"Hall","took_part":["Leon","Aria"],"others":[],"what_happened":"Aria swore fealty to Leon."}],"card_changes":[{"card":"Aria","field":"scenario","replaces":"Guards the keep.","text":"Sworn to protect Leon.","message":1},{"card":"Leon","field":"relationship","with":"Aria","replaces":"","text":"Trusts Aria completely.","message":1}]}`
@@ -389,8 +387,6 @@ func TestKeyedLoreAnchoringAcrossIDGapAndUnpromptedEntries(t *testing.T) {
 
 func TestSplitCutChainsCardChangesIntoSecondWriterCall(t *testing.T) {
 	t.Parallel()
-	// Opening (~99) + hugeA (~2500) + hugeB (~2500) + hugeC (~2500) + hugeD (~2500) exceeds maxHistory (7000),
-	// dropping [opening, hugeA] (~2599 <= 4000) and [hugeB] (~2500 <= 4000) in two writer calls.
 	r := newMemRig(t, 32768, 7000)
 	hugeA := strings.Repeat("word ", 2000)
 	hugeB := strings.Repeat("tale ", 2000)
@@ -612,7 +608,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		t.Fatalf("WriteAhead plan = %+v, want Due with messages", plan)
 	}
 
-	// With maxContext=1800, InputLimit=1288 and reserve=225, so a 313-token AuthorsNote flips both calls from Due=false to Due=true.
 	rNote := newMemRig(t, 1800, 1000)
 	if err := rNote.store.Update(t.Context(), rNote.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
@@ -656,8 +651,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		t.Fatalf("AuthorsNote snapshot WriteAhead: want live Due=false snap Due=true, got live=%+v snap=%+v", liveNoteWA, snapNoteWA)
 	}
 
-	// With 240 repetitions of "{{narrative_perspective}} {{narrative_tense}} ":
-	// "third past" = 2640 chars (660 tokens), "second present" = 3600 chars (900 tokens) — a 240-token gap.
 	r2 := newMemRig(t, 2400, 1000)
 	if err := r2.store.Update(t.Context(), r2.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
@@ -932,6 +925,43 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 	}
 	if after := writeAhead(); !after.Due || len(after.Messages) == 0 {
 		t.Fatalf("WriteAhead with a due nudge: %+v", after)
+	}
+
+	evCut, err := sm.Cut(t.Context(), jobspec.Call{
+		Game: gid, JobID: 3, Kind: jobspec.CallEvent, Fired: &jobspec.Fired{TriggerKey: "bell", Text: "A bell rings."}, Settings: r.settingsSnapshot(),
+	}, nil)
+	if err != nil {
+		t.Fatalf("Cut(CallEvent): %v", err)
+	}
+	if evCut.Due {
+		t.Fatalf("Cut(CallEvent) counted the due nudge: %+v", evCut)
+	}
+	if err := r.store.Update(t.Context(), gid, func(tx ports.GameTx) error {
+		ids, err := tx.SaveText(story.NewMessage{
+			Kind:      story.MessageEventNarration,
+			Timestamp: storetest.Now,
+			Swipe: story.NewSwipe{
+				Text:        "A bell rings.",
+				EventRecord: &story.EventRecord{TriggerKey: "bell", Name: "Bell", Direction: "A bell rings."},
+				State:       story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}},
+			},
+		})
+		if err != nil {
+			return err
+		}
+		_, err = tx.AddChatRequest(ids[0], "Shorter.")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	draftCut, err := sm.Cut(t.Context(), jobspec.Call{
+		Game: gid, JobID: 4, Kind: jobspec.CallDraft, Settings: r.settingsSnapshot(),
+	}, nil)
+	if err != nil {
+		t.Fatalf("Cut(CallDraft on event): %v", err)
+	}
+	if draftCut.Due {
+		t.Fatalf("Cut(CallDraft on event) counted the due nudge: %+v", draftCut)
 	}
 }
 

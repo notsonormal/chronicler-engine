@@ -84,7 +84,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	if err != nil {
 		return SettingsPanel{}, err
 	}
-	warnings := appsettings.MissingAPIKeys(cfg, r.env, r.demo)
+	warnings := appsettings.MissingAPIKeys(cfg, r.env, r.demoKey())
 	lacksKey := make(map[ident.ConnectionID]bool, len(warnings))
 	for _, w := range warnings {
 		lacksKey[w.ConnectionID] = true
@@ -136,7 +136,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	ordered := cfg.OrderedConnections()
 	connRows := make([]ConnectionRow, 0, len(ordered))
 	for _, c := range ordered {
-		locked := r.demo.Policy.IsLockedConnection(c.ID)
+		locked := r.policy.Demo.IsLockedConnection(c.ID)
 		var deleteTitle string
 		if locked {
 			deleteTitle = "The demo connection cannot be deleted"
@@ -172,9 +172,9 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		Degraded:                 slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
 		Connections:              connRows,
 		TextCheckOptions:         checkOpts,
-		StopStoringPrompts:       r.forceStopStoringPrompts || cfg.StopStoringPrompts,
-		StopStoringPromptsForced: r.forceStopStoringPrompts,
-		BrowserStorageMode:       r.browserStorageMode,
+		StopStoringPrompts:       r.policy.ForceStopStoringPrompts || cfg.StopStoringPrompts,
+		StopStoringPromptsForced: r.policy.ForceStopStoringPrompts,
+		BrowserStorageMode:       r.policy.BrowserStorageMode,
 		DemoMode:                 demoInfo.Enabled,
 		DemoProviderLabel:        demoInfo.ProviderLabel,
 		DemoTermsURL:             demoInfo.TermsURL,
@@ -187,12 +187,12 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 
 func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (ConnectionForm, error) {
 	if id == nil {
-		form := buildConnectionForm(nil, r.demo.Policy.Enabled)
-		form.BrowserStorageMode = r.browserStorageMode
-		form.DemoMode = r.demo.Policy.Enabled
+		form := buildConnectionForm(nil, r.policy.Demo.Enabled)
+		form.BrowserStorageMode = r.policy.BrowserStorageMode
+		form.DemoMode = r.policy.Demo.Enabled
 		return form, nil
 	}
-	if r.demo.Policy.IsLockedConnection(*id) {
+	if r.policy.Demo.IsLockedConnection(*id) {
 		return ConnectionForm{}, fmt.Errorf("%w: The demo connection cannot be edited", errtext.ErrInvalidInput)
 	}
 	cfg, err := r.store.Settings(ctx)
@@ -203,9 +203,9 @@ func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (Co
 	if !ok {
 		return ConnectionForm{}, fmt.Errorf("%w: Connection not found", errtext.ErrNotFound)
 	}
-	form := buildConnectionForm(&conn, r.demo.Policy.Enabled)
-	form.BrowserStorageMode = r.browserStorageMode
-	form.DemoMode = r.demo.Policy.Enabled
+	form := buildConnectionForm(&conn, r.policy.Demo.Enabled)
+	form.BrowserStorageMode = r.policy.BrowserStorageMode
+	form.DemoMode = r.policy.Demo.Enabled
 	return form, nil
 }
 

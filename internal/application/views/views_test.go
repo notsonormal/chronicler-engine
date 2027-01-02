@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
-	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -616,19 +615,19 @@ func TestDemoBudgetExhaustedChecksAllFiveRoleSlots(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newFixture(t)
-	demo := calls.DemoKey{
-		Policy: settings.DemoPolicy{
-			Enabled: true,
-			LockedConnection: settings.Connection{
-				ID: "demo", Name: "Demo", Provider: settings.ProviderOpenRouter, Model: "m",
-			},
-			ProviderLabel: "OpenRouter",
-			TermsURL:      "https://openrouter.ai/terms",
-			PrivacyURL:    "https://openrouter.ai/privacy",
+	demoPolicy := settings.DemoPolicy{
+		Enabled: true,
+		LockedConnection: settings.Connection{
+			ID: "demo", Name: "Demo", Provider: settings.ProviderOpenRouter, Model: "m",
 		},
-		APIKey: func() string { return "demo-key" },
+		ProviderLabel: "OpenRouter",
+		TermsURL:      "https://openrouter.ai/terms",
+		PrivacyURL:    "https://openrouter.ai/privacy",
 	}
-	reader := views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine, views.ReaderConfig{Demo: demo})
+	reader := views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine, views.ReaderConfig{
+		Policy:     settings.RuntimePolicy{Demo: demoPolicy},
+		DemoAPIKey: func() string { return "demo-key" },
+	})
 
 	if _, err := f.store.RecordCall(ctx, story.LLMMessage{
 		Role: failure.Narrator, Kind: story.CallNarration, Provider: "OpenRouter", Model: "m", Error: failure.LineDemoLimitReached,
@@ -639,7 +638,7 @@ func TestDemoBudgetExhaustedChecksAllFiveRoleSlots(t *testing.T) {
 	setSlots := func(slots settings.ConnectionSlots) {
 		storetest.WantOK(t, "save settings", f.store.SaveSettings(ctx, settings.Settings{
 			Connections: []settings.Connection{
-				demo.Policy.LockedConnection,
+				demoPolicy.LockedConnection,
 				{ID: "visitor", Name: "Visitor", Provider: settings.ProviderOpenRouter, Model: "m", APIKey: "vk"},
 			},
 			Slots: slots,

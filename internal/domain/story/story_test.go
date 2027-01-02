@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -251,6 +252,30 @@ func TestGameSettingsValidateChecksValuesInOrder(t *testing.T) {
 		err := tc.gs.Validate()
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: Validate() = %v, want %q", tc.name, err, tc.want)
+		}
+	}
+}
+
+func TestDraftOfKindAndPresetType(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		kind       story.MessageKind
+		wantOf     story.DraftOf
+		wantPreset preset.Type
+	}{
+		{story.MessageTypedInput, story.DraftOfInput, preset.Impersonate},
+		{story.MessageImpersonateInput, story.DraftOfInput, preset.Impersonate},
+		{story.MessageOpeningNarration, story.DraftOfNarration, preset.System},
+		{story.MessageNarration, story.DraftOfNarration, preset.System},
+		{story.MessageEventNarration, story.DraftOfEvent, preset.System},
+	}
+	for _, tc := range cases {
+		got := story.DraftOfKind(tc.kind)
+		if got != tc.wantOf {
+			t.Errorf("DraftOfKind(%q) = %q, want %q", tc.kind, got, tc.wantOf)
+		}
+		if gotPreset := got.PresetType(); gotPreset != tc.wantPreset {
+			t.Errorf("DraftOfKind(%q).PresetType() = %q, want %q", tc.kind, gotPreset, tc.wantPreset)
 		}
 	}
 }
