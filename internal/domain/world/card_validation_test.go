@@ -3,6 +3,7 @@ package world_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,6 +59,13 @@ func TestPrepareCardSheetValidatesNameAndUniqueness(t *testing.T) {
 	_, err = world.PrepareCardSheet("", world.CardSheet{Name: "ARIA VALE"}, existing, "Persona", world.CardScopePhrase(""))
 	if !errors.As(err, &prep) || !strings.Contains(prep.Message, "among Free Personas") {
 		t.Fatalf("free persona scope err = %v", err)
+	}
+}
+
+func TestCleanItemsKeepsEachItemOnOneLine(t *testing.T) {
+	got := world.CleanItems([]string{"brass\r\nkey", " a\nmap ", "\n", "coin"})
+	if want := []string{"brass key", "a map", "coin"}; !slices.Equal(got, want) {
+		t.Fatalf("CleanItems = %#v, want %#v", got, want)
 	}
 }
 

@@ -467,6 +467,7 @@ func PrepareImportedCard(
 	seenNames[lowerName] = true
 	cp := sheet.Clone()
 	cp.Name = name
+	cp.Inventory = world.CleanItems(cp.Inventory)
 	if err := RewriteCardImages(&cp, resolveRef); err != nil {
 		return world.CardSheet{}, err
 	}

@@ -109,11 +109,19 @@ func PrepareCardSheet(exceptKey string, sheet CardSheet, samePlace []NamedCard, 
 	return sheet, nil
 }
 
+// CleanInventory reads an Inventory as it is typed, one item on each line.
 func CleanInventory(raw string) []string {
-	lines := strings.Split(raw, "\n")
-	out := make([]string, 0, len(lines))
-	for _, line := range lines {
-		if trimmed := strings.TrimSpace(line); trimmed != "" {
+	return CleanItems(strings.Split(raw, "\n"))
+}
+
+var lineBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
+
+// CleanItems drops the empty items of an Inventory. An item is one line, because the editor shows
+// an Inventory as one item on each line.
+func CleanItems(items []string) []string {
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if trimmed := strings.TrimSpace(lineBreaks.Replace(item)); trimmed != "" {
 			out = append(out, trimmed)
 		}
 	}
