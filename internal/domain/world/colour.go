@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	// darkNarrationBg matches --color-log-narration (#1f1f1f) in assets/styles.css.
+	// Matches --color-log-narration (#1f1f1f) in assets/styles.css.
 	darkNarrationR = 0x1f
 	darkNarrationG = 0x1f
 	darkNarrationB = 0x1f
@@ -20,8 +20,6 @@ const (
 
 var darkNarrationLuminance = relativeLuminance(darkNarrationR, darkNarrationG, darkNarrationB)
 
-// ParseCardColour trims raw, allows empty, and requires a 6-digit hex colour (#rrggbb),
-// normalizing letters to lowercase.
 func ParseCardColour(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -40,8 +38,6 @@ func ParseCardColour(raw string) (string, error) {
 	return strings.ToLower(trimmed), nil
 }
 
-// ReadableDarkColour validates hex like ParseCardColour and returns the normalized
-// lowercase #rrggbb value when its WCAG 2.1 contrast ratio against #1f1f1f is at least 4.5:1.
 func ReadableDarkColour(hex string) (string, bool) {
 	norm, err := ParseCardColour(hex)
 	if err != nil || norm == "" {
@@ -61,8 +57,6 @@ func ReadableDarkColour(hex string) (string, bool) {
 	return norm, true
 }
 
-// HasReadableDarkContrast reports whether hex is a valid 6-digit hex colour whose
-// WCAG 2.1 contrast ratio against the dark narration background (#1f1f1f) is at least 4.5:1.
 func HasReadableDarkContrast(hex string) bool {
 	_, ok := ReadableDarkColour(hex)
 	return ok

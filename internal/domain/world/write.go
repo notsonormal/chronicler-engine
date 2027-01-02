@@ -10,13 +10,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// Write is what an edit of a World asks a store to write. The rules of the edit are already applied:
-// a store only looks up whether the records that the Write names are there.
+// Edit rules are already applied; the store only checks that the named records exist.
 type Write struct {
-	After   Contents
-	History History
-	Change  ContentsChange
-	// HistoryChanged says that History differs from the one that the edit started from.
+	After          Contents
+	History        History
+	Change         ContentsChange
 	HistoryChanged bool
 	// Images are the new images of the edit that the World or a card names.
 	Images []Image
@@ -31,9 +29,7 @@ type Write struct {
 // Empty says that there is nothing to write but, perhaps, an image that is not stored.
 func (w Write) Empty() bool { return w.Change.Empty() && !w.HistoryChanged }
 
-// EditWrite runs edit on a copy of before and takes what it changed into the history, as made at at.
-// A key that a deletion reserved is not free, and a reference that the edit adds needs its image.
-// An error of edit comes back unchanged.
+// Runs edit on a copy of before and returns any error from edit unwrapped.
 func EditWrite(before Contents, history History, at time.Time, edit func(*Contents) error) (Write, error) {
 	after := before.Clone()
 	if err := edit(&after); err != nil {
@@ -55,9 +51,7 @@ func EditWrite(before Contents, history History, at time.Time, edit func(*Conten
 	return w, nil
 }
 
-// RevertWrite runs revert on copies of before and of its history, to bring an earlier state back.
-// Unlike an edit it can take a reserved key, which brings a deleted shipped card back, and it needs
-// no image: the history held the images of its states, and one that was missing then stays missing.
+// Unlike EditWrite, leaves Free* and NeedImages empty so deleted shipped cards and prior states with missing images can be restored.
 func RevertWrite(before Contents, history History, at time.Time, revert func(*Contents, *History, time.Time) error) (Write, error) {
 	after, next := before.Clone(), history.Clone()
 	if err := revert(&after, &next, at); err != nil {
@@ -95,7 +89,6 @@ func newWrite(before, after Contents, had, history History) (Write, error) {
 	return w, err
 }
 
-// namedImages gives each of images that refs names, once.
 func namedImages(images []Image, refs []string) ([]Image, error) {
 	var out []Image
 	for _, img := range images {
@@ -110,16 +103,13 @@ func namedImages(images []Image, refs []string) ([]Image, error) {
 	return out, nil
 }
 
-// PersonaWrite is what the write of a free Persona asks a store to write.
 type PersonaWrite struct {
-	Persona Persona
-	// Images and NeedImages are as in Write.
+	Persona    Persona
 	Images     []Image
 	NeedImages []string
 }
 
-// NewPersonaWrite writes the free Persona p over had, the one with that key now, or nil when there
-// is none. A reference that had already held is no reason to refuse.
+// had is the current stored Persona with p.Key, or nil; existing missing image references in had are not re-checked.
 func NewPersonaWrite(had *Persona, p Persona, images []Image) (PersonaWrite, error) {
 	if p.Key == "" {
 		return PersonaWrite{}, errtext.Wrap(errtext.ErrInvalidInput, "persona key is empty")

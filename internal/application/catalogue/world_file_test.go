@@ -87,11 +87,9 @@ func TestWorldExportFailsOnMissingOrEscapingStaticImage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Non-nil staticImages checks the files, so a missing one errors instead of emitting a dangling data/images/... reference.
 	if _, err := newWorldsService(store, map[string][]byte{}).Export(ctx, "broken_static"); !errors.Is(err, errtext.ErrNotFound) {
 		t.Fatalf("Export with missing static image = %v, want ErrNotFound", err)
 	}
-	// Nil staticImages skips static-image existence checks in unit tests.
 	if _, err := newWorldsService(store, nil).Export(ctx, "broken_static"); err != nil {
 		t.Fatalf("Export with nil staticImages = %v, want nil", err)
 	}

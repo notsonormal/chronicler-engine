@@ -49,7 +49,6 @@ func metaBytes(m WorldMeta) int64 {
 	return n
 }
 
-// Bytes says about how much memory the World takes, without its Characters.
 func (w World) Bytes() int64 {
 	n := metaBytes(w.WorldMeta)
 	for _, tr := range w.Triggers {
@@ -75,7 +74,6 @@ func (w World) Bytes() int64 {
 	return n
 }
 
-// Bytes says about how much memory the card takes.
 func (s CardSheet) Bytes() int64 {
 	n := int64(len(s.Name)+len(s.Description)+len(s.Personality)+len(s.Scenario)+
 		len(s.ExampleDialogue)+len(s.Secrets)+len(s.ProfileImage)+len(s.HeadshotImage)+len(s.Colour)) +

@@ -9,9 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// CharacterEdit holds the fields to change of a Character, with her loading mode and key words,
-// which the Lorebook holds. A nil or empty field changes nothing, and so does a value that she
-// already has. An edit of a list names one thing that comes or goes.
+// Nil pointers, empty list-edit strings, and unchanged values are no-ops; Mode and Keys update the Lorebook.
 type CharacterEdit struct {
 	Name            *string
 	Description     *string
@@ -35,7 +33,6 @@ type CharacterEdit struct {
 	RemoveRelationship *Relationship
 }
 
-// AddCharacter puts a new Character into the World and gives her id.
 func (c *Contents) AddCharacter(name, tag string) (ident.CharacterID, error) {
 	name, key, err := newNamed(name, "Character", tag)
 	if err != nil {
@@ -53,7 +50,6 @@ func (c *Contents) AddCharacter(name, tag string) (ident.CharacterID, error) {
 	return id, nil
 }
 
-// EditCharacter changes the fields that edit names.
 func (c *Contents) EditCharacter(id ident.CharacterID, edit CharacterEdit) (AlsoChanged, error) {
 	stored, ok := c.Characters[id]
 	if !ok {
@@ -97,8 +93,7 @@ func (c *Contents) EditCharacter(id ident.CharacterID, edit CharacterEdit) (Also
 	return AlsoChanged{}, nil
 }
 
-// DeleteCharacter takes a Character out of the World, its starting scenarios, its Lorebook and what
-// its Triggers load. A condition or a Relationship that names her stays.
+// Trigger conditions and other cards' Relationships that name the deleted Character stay intact.
 func (c *Contents) DeleteCharacter(id ident.CharacterID) (AlsoChanged, error) {
 	if _, ok := c.Characters[id]; !ok {
 		return AlsoChanged{}, partMissing("Character", string(id))
@@ -129,8 +124,7 @@ func (c Contents) namedCharacters() []NamedCard {
 	return out
 }
 
-// editRelationships checks only the relationship that the edit sets, so that a broken one that she
-// already has is no reason to refuse.
+// Validates only the incoming relationship so an existing broken one does not block edits.
 func (c Contents) editRelationships(id ident.CharacterID, sheet *CardSheet, edit CharacterEdit) error {
 	samePartner := func(with Relationship) func(Relationship) bool {
 		return func(r Relationship) bool { return r.With == with.With && r.WithPersona == with.WithPersona }
@@ -159,8 +153,7 @@ func (c Contents) editRelationships(id ident.CharacterID, sheet *CardSheet, edit
 	return nil
 }
 
-// editLoading changes the rule of the Lorebook for her. A Character without one is always on and
-// has the key words of her name, so a rule that says only that is dropped.
+// Drops a LoadAlwaysOn rule with no keys because that is the default when no rule is stored.
 func (c *Contents) editLoading(id ident.CharacterID, edit CharacterEdit) error {
 	modes := c.World.Lorebook.CharacterModes
 	at := slices.IndexFunc(modes, func(r CharacterLoadRule) bool { return r.CharacterID == id })

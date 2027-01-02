@@ -103,9 +103,7 @@ func (c *catalogStore) checkBundle(ctx context.Context, q queryer, bundle settin
 	return bundle.Check(mode, c.presetLookup(ctx, q))
 }
 
-// ensurePresetNameAvailable scans shipped presets (loaded from the data files, not the presets
-// table) and stored presets of p.Type rather than using a UNIQUE index, which cannot see the
-// shipped entries.
+// Scans shipped and stored presets because a SQL UNIQUE index cannot see shipped data-file entries.
 func (c *catalogStore) ensurePresetNameAvailable(ctx context.Context, q queryer, p preset.Preset) error {
 	siblings := make([]preset.Preset, 0, len(c.presets))
 	for _, sp := range c.presets {

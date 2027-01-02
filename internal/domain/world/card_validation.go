@@ -15,7 +15,6 @@ type CardPrepareErrorKind int
 
 const (
 	CardPrepareInvalid CardPrepareErrorKind = iota + 1
-	// CardPrepareAlreadyExists indicates a case-insensitive trimmed name collision in the same scope.
 	CardPrepareAlreadyExists
 )
 

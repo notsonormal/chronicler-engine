@@ -26,7 +26,7 @@ type CreateInput struct {
 	Instructions string
 	WritingStyle string
 	OutputFormat string
-	// AllowedModes selects permitted Narrator Modes; nil defaults to both modes.
+	// Nil defaults to both Narrator Modes; a non-nil empty slice is refused.
 	AllowedModes   []world.NarratorMode
 	OptionCount    *int
 	ResponseLength string // empty leaves it unset
@@ -39,13 +39,13 @@ type UpdateInput struct {
 	Instructions string
 	WritingStyle string
 	OutputFormat string
-	// AllowedModes replaces permitted Narrator Modes when non-nil; nil preserves stored modes.
+	// Nil preserves stored modes; a non-nil empty slice is refused.
 	AllowedModes []world.NarratorMode
-	// OptionCount replaces stored OptionCount when non-nil; nil preserves it.
+	// Nil preserves the stored OptionCount.
 	OptionCount *int
-	// ResponseLength replaces stored ResponseLength when non-empty; empty preserves it.
+	// Empty preserves the stored ResponseLength.
 	ResponseLength string
-	// SpeakerMarkup replaces stored SpeakerMarkup when non-nil; nil preserves it.
+	// Nil preserves the stored SpeakerMarkup.
 	SpeakerMarkup *bool
 }
 

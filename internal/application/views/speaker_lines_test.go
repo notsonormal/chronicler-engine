@@ -91,7 +91,6 @@ func TestSpeakerLinesSharedBetweenStoryLogAndStoryHistory(t *testing.T) {
 	if len(logView.Entries) != 3 || len(histView.Entries) != 3 {
 		t.Fatalf("entries log=%d hist=%d, want 3 each", len(logView.Entries), len(histView.Entries))
 	}
-	// Opening follows worldPreset (sys_off), Input stays false.
 	if len(logView.Entries[0].SpeakerParts) != 0 || len(histView.Entries[0].SpeakerParts) != 0 {
 		t.Fatalf("opening should not parse when world preset disables speaker markup")
 	}
@@ -135,7 +134,6 @@ func TestSpeakerLinesSharedBetweenStoryLogAndStoryHistory(t *testing.T) {
 		seenColours[p.Colour] = true
 	}
 
-	// Missing preset IDs degrade gracefully without error.
 	if err := memstore.SetLegacyGamePresets(f.store, f.game, world.ModeNovel, settings.ModePresetBundle{
 		System:         ident.PresetID("missing_preset"),
 		Quantifier:     "quantifier_default",
@@ -171,7 +169,6 @@ func TestSpeakerLinesUseCardColourWhenReadableAndFallBackToPalette(t *testing.T)
 		s.DefaultSettings.ModeDefaults[world.ModeNovel] = bundle
 		s.Worlds[0].SystemPreset = "sys_on"
 
-		// Characters: Ann readable uppercase, Bob low-contrast dark, Cora empty.
 		s.Characters[0].Colour = " #AABBCC "
 		s.Characters[1].Colour = "#222244"
 		s.Characters = append(s.Characters, world.Character{

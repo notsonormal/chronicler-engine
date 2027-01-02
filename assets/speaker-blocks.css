@@ -38,7 +38,7 @@
     height: 0;
 }
 
-/* Override .log-entry .text img and .story-history-msg-text img rules cleanly. */
+/* Beats specificity of .log-entry .text img and .story-history-msg-text img. */
 .speaker-line .avatar-slot .avatar.round {
     width: 36px;
     height: 36px;

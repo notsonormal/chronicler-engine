@@ -180,7 +180,6 @@ func TestSpeakerLinesRenderLayoutAndColorsInStoryLogAndHistory(t *testing.T) {
 			t.Errorf("line %d color mismatch log=%s hist=%s", i, logColors[i][1], histColors[i][1])
 		}
 	}
-	// First Aria run (opening) and last Aria line share the exact same color.
 	if logColors[0][1] != logColors[len(logColors)-1][1] {
 		t.Errorf("Aria color drifted from %s to %s", logColors[0][1], logColors[len(logColors)-1][1])
 	}
@@ -191,7 +190,6 @@ func TestSpeakerLinesFollowWorldPresetForOpeningGamePresetForNarrationsAndIgnore
 	t.Parallel()
 	ctx := context.Background()
 
-	// World preset OFF, Game preset ON.
 	a := harness.New(t, speakerMarkupSeed(false, true))
 	roomID := a.Rows()[0].State.CurrentRoomID
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
@@ -248,7 +246,6 @@ func TestSpeakerLinesFollowWorldPresetForOpeningGamePresetForNarrationsAndIgnore
 		t.Errorf("event narration should render speaker lines:\n%s", logEntries[4])
 	}
 
-	// Switch Game preset mid-Game to OFF: stored Narrations immediately render plain.
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		g, err := tx.Game()
 		if err != nil {
@@ -265,7 +262,6 @@ func TestSpeakerLinesFollowWorldPresetForOpeningGamePresetForNarrationsAndIgnore
 		}
 	}
 
-	// World preset ON while Game preset OFF: opening uses speaker lines, regular Narration stays plain.
 	b := harness.New(t, speakerMarkupSeed(true, false))
 	if err := b.Store.Update(ctx, b.Game, func(tx ports.GameTx) error {
 		g, err := tx.Game()
@@ -304,7 +300,6 @@ func TestSpeakerLinesPreserveRawTextAcrossEditRewriteImpersonateExportAndPrompt(
 		t.Fatalf("story log missing raw text attr:\n%s", logHTML)
 	}
 
-	// Rewrite sees the unchanged stored text.
 	a.Model.Queue("narration", mock.Reply{Text: "Aria: \"Rewritten words.\""})
 	postExpectEmpty200(t, a, "/rewrite", url.Values{
 		"message": {fmt.Sprint(narr.ID)},
@@ -321,14 +316,12 @@ func TestSpeakerLinesPreserveRawTextAcrossEditRewriteImpersonateExportAndPrompt(
 		t.Fatalf("rewrite prompt did not receive raw stored text %q", rawNarration)
 	}
 
-	// Edit saves raw text directly.
 	editedRaw := "Aria: *She smiles.* \"Edited words.\" `New thought.`"
 	postExpectEmpty200(t, a, fmt.Sprintf("/history/%d", narr.ID), url.Values{"text": {editedRaw}})
 	if got := a.Last().Text; got != editedRaw {
 		t.Fatalf("edited text = %q, want %q", got, editedRaw)
 	}
 
-	// Narrator prompt context receives raw stored text.
 	nextPrompt, err := a.StoryView.NextNarratorPrompt(ctx, a.Game, "reply")
 	if err != nil {
 		t.Fatal(err)
@@ -342,7 +335,6 @@ func TestSpeakerLinesPreserveRawTextAcrossEditRewriteImpersonateExportAndPrompt(
 		t.Fatalf("narrator prompt history missing raw text %q:\n%s", editedRaw, promptTexts.String())
 	}
 
-	// Impersonate sees raw stored text in history.
 	beforeReqs := len(a.Model.Requests())
 	a.Model.Queue("narration", mock.Reply{Text: "I nod and step closer."})
 	a.Run("/impersonate")
@@ -356,7 +348,6 @@ func TestSpeakerLinesPreserveRawTextAcrossEditRewriteImpersonateExportAndPrompt(
 		t.Fatalf("impersonate prompt did not receive raw stored text %q", editedRaw)
 	}
 
-	// Export preserves raw stored text.
 	expRec := a.Get(fmt.Sprintf("/games/%d/export", a.Game))
 	if expRec.Code != 200 {
 		t.Fatalf("GET export = %d %s", expRec.Code, expRec.Body)
@@ -465,7 +456,6 @@ func TestSpeakerLinesUseReadableCardColourAndFallBackToPalette(t *testing.T) {
 			t.Errorf("%s must not use low-contrast dark colour #222244:\n%s", label, body)
 		}
 		matches := speakerStyleRe.FindAllStringSubmatch(body, -1)
-		// Opening (Aria) + 4 lines in Narration = 5 speaker-line blocks.
 		if len(matches) != 5 {
 			t.Fatalf("%s speaker-line count = %d, want 5\n%s", label, len(matches), body)
 		}

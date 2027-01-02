@@ -283,7 +283,6 @@ func (c *catalogStore) updateWorld(
 	})
 }
 
-// checkWrite looks up the records that the Write names.
 func checkWrite(ctx context.Context, q queryer, w world.Write) error {
 	key := w.After.World.Key
 	for _, id := range w.FreeCharacters {

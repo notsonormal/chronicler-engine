@@ -24,11 +24,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-// shippedDataDir is the data folder from the folder of a store's tests.
+// Relative to the calling store test's directory, not storesuite.
 const shippedDataDir = "../../../../data"
 
-// randomEditsUndone makes random card edits in each shipped World, takes them all back and makes
-// them again, with the store opened again in between.
 func randomEditsUndone(t *testing.T, design storetest.Design) {
 	shipped := shippeddata.LoadShipped(t, shippedDataDir)
 	for _, w := range shipped.Worlds {
@@ -38,7 +36,6 @@ func randomEditsUndone(t *testing.T, design storetest.Design) {
 	}
 }
 
-// editedStore is one store under the random edits.
 type editedStore struct {
 	name   string
 	clock  *storetest.Clock
@@ -63,7 +60,6 @@ func (s *editedStore) contents(rt *rapid.T, key ident.WorldKey) world.Contents {
 	return contents.Clone()
 }
 
-// want fails unless the World and its cards equal state, and each image that they name is there.
 func (s *editedStore) want(rt *rapid.T, what string, key ident.WorldKey, state world.Contents) {
 	got := s.contents(rt, key)
 	if !reflect.DeepEqual(got, state) {
@@ -145,8 +141,6 @@ func undoRandomEdits(rt *rapid.T, design storetest.Design, shipped ports.Shipped
 	}
 }
 
-// randomEdit is one edit that a page can ask for. A store may refuse it: the key of a deleted
-// shipped card is reserved, and a Persona key is taken for every World.
 type randomEdit struct {
 	kind   string
 	card   int
@@ -185,7 +179,6 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 		}
 		sheet.HeadshotImage = world.UploadedImagePrefix + img.Hash
 	}
-	// A change or a delete takes one of the cards that are there, a new card one of two new keys.
 	pick := func(keys []string) string {
 		if len(keys) == 0 {
 			return "none"

@@ -276,7 +276,6 @@ func (c *catalogStore) putWorldPersona(ctx context.Context, q queryer, p world.P
 	return putPersona(ctx, q, p)
 }
 
-// removePersona refuses a Persona that a Game uses.
 func (c *catalogStore) removePersona(ctx context.Context, q queryer, key ident.PersonaKey) error {
 	if used, err := exists(ctx, q, "SELECT 1 FROM games WHERE persona_key=?", key); err != nil {
 		return err

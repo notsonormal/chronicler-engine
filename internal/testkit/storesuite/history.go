@@ -40,7 +40,6 @@ func historyGroup() group { //nolint:dupl // a list of scenarios, as the other g
 	}
 }
 
-// editing is the core that a page calls, over the store of env.
 type editing struct {
 	t          *testing.T
 	env        *storetest.Env
@@ -59,7 +58,6 @@ func (e *editing) deleteCharacter(ctx context.Context, key ident.WorldKey, id id
 	return err
 }
 
-// contents reads the World "alpha" with its cards.
 func (e *editing) contents() world.Contents {
 	e.t.Helper()
 	const key = "alpha"
@@ -86,7 +84,6 @@ func (e *editing) versions(key ident.WorldKey) []int {
 	return numbers
 }
 
-// version reads a version of the World "alpha".
 func (e *editing) version(number int) world.Contents {
 	e.t.Helper()
 	const key = "alpha"
@@ -128,7 +125,6 @@ func (e *editing) wantVersions(what string, key ident.WorldKey, want ...int) {
 	}
 }
 
-// reopen opens the store again, as a restart does.
 func (e *editing) reopen(b storetest.Backend) {
 	e.t.Helper()
 	if !b.SQLite {
@@ -162,14 +158,12 @@ func testSittings(t *testing.T, design storetest.Design) {
 		e.want("version 2", e.version(2), first)
 		e.want("version 3", e.version(3), e.contents())
 
-		// A sitting runs on while its edits are less than an hour apart, however long it takes.
 		for range 3 {
 			env.Clock.Advance(45 * time.Minute)
 			e.describe(key, "more "+env.Clock.Now().String())
 		}
 		e.wantVersions("one long sitting", key, 1, 2, 3)
 
-		// Undo is an edit: within the sitting it changes the newest version, after an hour it starts one.
 		storetest.WantOK(t, "Undo", e.undo(key))
 		e.wantVersions("Undo in the sitting", key, 1, 2, 3)
 		env.Clock.Advance(2 * time.Hour)
@@ -188,7 +182,6 @@ func testSittings(t *testing.T, design storetest.Design) {
 	})
 }
 
-// uploaded puts an image into the store and gives the reference to it.
 func (e *editing) uploaded(name string) string {
 	e.t.Helper()
 	img := storetest.MakeImage(world.ImagePNG, []byte(name))
@@ -234,7 +227,6 @@ func testRestoreShipped(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "Restore version 1", e.worlds.Restore(ctx, key, 1))
 		e.want("the restored World", e.contents(), start)
 		e.wantImage("the image that a version names", aria.HeadshotImage, nil)
-		// A restore is a new version: the World before it stays one.
 		versions := e.versions(key)
 		e.want("the version before the restore", e.version(versions[len(versions)-2]), edited)
 		e.want("the newest version", e.version(versions[len(versions)-1]), start)
@@ -323,7 +315,6 @@ func testRefusedRevert(t *testing.T, design storetest.Design) {
 		e := newEditing(t, env)
 		const key = "alpha"
 
-		// Version 2 has a new Persona and a new Room, and a Game then uses both.
 		storetest.WantOK(t, "add a Persona and a Room", env.Store.UpdateWorld(ctx, key,
 			func(c *world.Contents) error {
 				c.Personas["second"] = world.CardSheet{Name: "Second"}
@@ -355,7 +346,6 @@ func testRefusedRevert(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "DeleteGame", env.Store.DeleteGame(ctx, game))
 		storetest.WantOK(t, "the same Undo", e.undo(key))
 
-		// The same for Redo: it removes what a Game uses when Undo brought it back.
 		storetest.WantOK(t, "Redo", e.redo(key))
 		env.Clock.Advance(2 * time.Hour)
 		storetest.WantOK(t, "delete the Persona", e.personas.Delete(ctx, key, "second"))
@@ -385,7 +375,6 @@ func testHistoryHoldsImages(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "Undo", e.undo("mine"))
 		e.wantImage("the image of the card that Undo brought back", ref, nil)
 
-		// A new edit drops the Redo step, and the history still names the image in a version.
 		storetest.WantOK(t, "Redo", e.redo("mine"))
 		e.describe("mine", "Changed")
 		e.wantImage("a version names it", ref, nil)

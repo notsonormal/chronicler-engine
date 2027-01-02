@@ -19,8 +19,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-// randomCardEdits runs random card edits on both stores. Each store must take or refuse the same
-// edits, hold the cards that a plain model holds, and hold the same images.
 func randomCardEdits(t *testing.T, design storetest.Design) {
 	rapid.Check(t, func(rt *rapid.T) {
 		ctx := context.Background()
@@ -182,7 +180,6 @@ func storedCards(ctx context.Context, rt *rapid.T, store ports.Store, key ident.
 
 func sameSheet(a, b world.CardSheet) bool { return reflect.DeepEqual(a.Clone(), b.Clone()) }
 
-// assertSameOutcome fails unless both stores took the edit, or both refused it for the same reason.
 func assertSameOutcome(rt *rapid.T, label string, errS, errM error) {
 	if (errS == nil) != (errM == nil) {
 		rt.Fatalf("%s: sqlite err = %v, memory err = %v", label, errS, errM)

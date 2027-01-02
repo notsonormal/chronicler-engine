@@ -256,7 +256,6 @@ func TestPresetSequenceMatchesReferenceModelRapid(t *testing.T) {
 		typePool := []string{"system", "quantifier", "impersonate", "options", "bogus"}
 		lenPool := []string{"", "flexible", "short", "moderate", "long", "bogus"}
 
-		// Seed one Game using the initial mode default so mode-use and delete rules are exercised immediately.
 		createGame := func(t *rapid.T) {
 			mode := rapid.SampledFrom([]world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}).Draw(t, "gameMode")
 			b := model.defaults[mode]

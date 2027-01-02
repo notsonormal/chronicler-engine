@@ -64,7 +64,6 @@ func TestCharacterEditColour(t *testing.T) {
 		Personas: map[ident.PersonaKey]world.CardSheet{},
 	}
 
-	// Nil leaves colour untouched.
 	desc := "Updated"
 	if _, err := c.EditCharacter("ann", world.CharacterEdit{Description: &desc}); err != nil {
 		t.Fatalf("nil colour edit: %v", err)
@@ -73,7 +72,6 @@ func TestCharacterEditColour(t *testing.T) {
 		t.Fatalf("colour changed on nil edit: %q", c.Characters["ann"].Colour)
 	}
 
-	// Uppercase and whitespace normalize.
 	upper := "  #7FD9FF "
 	if _, err := c.EditCharacter("ann", world.CharacterEdit{Colour: &upper}); err != nil {
 		t.Fatalf("valid colour edit: %v", err)
@@ -82,7 +80,6 @@ func TestCharacterEditColour(t *testing.T) {
 		t.Fatalf("colour = %q, want #7fd9ff", c.Characters["ann"].Colour)
 	}
 
-	// Invalid colour is refused without changing stored card.
 	bad := "#zzzzzz"
 	if _, err := c.EditCharacter("ann", world.CharacterEdit{Colour: &bad}); err == nil {
 		t.Fatal("expected error for invalid colour")
@@ -91,7 +88,6 @@ func TestCharacterEditColour(t *testing.T) {
 		t.Fatalf("colour mutated on invalid edit: %q", c.Characters["ann"].Colour)
 	}
 
-	// Empty clears back to "".
 	empty := "  "
 	if _, err := c.EditCharacter("ann", world.CharacterEdit{Colour: &empty}); err != nil {
 		t.Fatalf("clear colour edit: %v", err)

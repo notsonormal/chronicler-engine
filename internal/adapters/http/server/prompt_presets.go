@@ -162,8 +162,7 @@ func (s *server) duplicatePreset(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// Returns nil when Speaker Markup fields are omitted so Update preserves stored state.
-// When the form presence marker or checkbox is sent, an unchecked box yields &false.
+// Nil preserves stored state on partial Update; speaker_markup_present forces an unchecked box to &false.
 func speakerMarkupFromForm(form url.Values) *bool {
 	if !form.Has("speaker_markup_present") && !form.Has("speaker_markup") {
 		return nil
@@ -172,9 +171,7 @@ func speakerMarkupFromForm(form url.Values) *bool {
 	return &v
 }
 
-// Returns nil when Allowed Modes fields are omitted from the request so Create can default
-// to both modes and Update can preserve stored modes. When the form presence marker or any mode
-// field is sent, clearing both returns a non-nil empty slice so validation refuses it.
+// Nil lets Create default to both modes and Update preserve them; a non-nil empty slice lets validation refuse an explicitly cleared form.
 func allowedModesFromForm(form url.Values) []world.NarratorMode {
 	if !form.Has("allowed_modes_present") && !form.Has("allowed_mode_novel") && !form.Has("allowed_mode_if") {
 		return nil

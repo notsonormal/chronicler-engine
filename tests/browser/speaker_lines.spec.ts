@@ -98,7 +98,6 @@ test(
   await expect(storyLog.locator(".log-entry.narration").first()).toBeVisible();
   await assertSpeakerRunsInContainer(page, storyLog.locator(".log-entry.narration").first());
 
-  // Edit mode still opens with the exact raw text.
   await storyLog.locator(".log-entry.narration").first().locator(".edit-btn").click();
   await expect(page.locator("#edit-textarea")).toHaveValue(OPENING_RAW);
   await storyLog.locator("[data-editing] .cancel-btn").click();
@@ -107,7 +106,6 @@ test(
   await sendAction(page, "look around");
   await expect(storyLog.locator(".log-entry.narration")).toHaveCount(2);
 
-  // Check overflow across 1280, 768, and 375 px in Story log and Story history.
   for (const vp of [
     { width: 1280, height: 800 },
     { width: 768, height: 1024 },

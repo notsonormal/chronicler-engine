@@ -1,4 +1,3 @@
-// Package datafiles reads the authored data folder (`data/`) into domain values.
 package datafiles
 
 import (
@@ -266,7 +265,6 @@ func subdirs(fsys fs.FS, dir string) ([]string, error) {
 	return names, nil
 }
 
-// A missing folder yields no files and no error.
 func jsonFiles(fsys fs.FS, dir string) ([]string, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {

@@ -22,16 +22,14 @@ type firstNameEntry struct {
 	ambiguous bool
 }
 
-// SpeakerRoster resolves speaker labels against a World's Characters and a Persona.
-// Full names always take precedence over bare first names; ambiguous first names are ignored.
+// SpeakerRoster matches full names before unique first names and ignores ambiguous first names.
 type SpeakerRoster struct {
 	speakers   []Speaker
 	fullNames  map[string]Speaker
 	firstNames map[string]firstNameEntry
 }
 
-// Speakers returns the roster's speakers in deterministic order (Characters in
-// input order, then Persona if present).
+// Ordered as Characters in input order, then Persona if present.
 func (r SpeakerRoster) Speakers() []Speaker {
 	return slices.Clone(r.speakers)
 }
@@ -135,7 +133,6 @@ type NarrationPart struct {
 	Lines       []SpeakerLine
 }
 
-// UseSpeakerMarkup keeps the single rule for when a Message renders as speaker lines.
 func UseSpeakerMarkup(msgKind MessageKind, gamePreset, worldPreset *preset.Preset) bool {
 	switch msgKind {
 	case MessageOpeningNarration:
@@ -149,7 +146,6 @@ func UseSpeakerMarkup(msgKind MessageKind, gamePreset, worldPreset *preset.Prese
 	}
 }
 
-// ParseSpeakerLines splits a Narration into narration paragraphs and merged speaker runs.
 // Malformed lines fall back to narration without dropping text.
 func ParseSpeakerLines(text string, roster SpeakerRoster) []NarrationPart {
 	normalized := strings.ReplaceAll(text, "\r\n", "\n")

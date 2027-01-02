@@ -94,7 +94,6 @@ func testOnlyChangedRecordsAreStored(t *testing.T, design storetest.Design) {
 		if !b.SQLite {
 			return
 		}
-		// What the store did not copy still follows the shipped files.
 		shipped := storetest.DefaultShipped()
 		shipped.Worlds[0].Name = "Shipped again"
 		shipped.Characters[0].Description = "Shipped again"
@@ -173,7 +172,6 @@ func testAddedImagesAreChecked(t *testing.T, design storetest.Design) {
 					sheet := c.Characters["aria"]
 					sheet.Description = "Edited"
 					c.Characters["aria"] = sheet
-					// A reference that the World has already is no new one in another place.
 					c.Characters["bram"] = world.CardSheet{Name: "Bram", HeadshotImage: gone}
 					return nil
 				}))
@@ -190,7 +188,6 @@ func testAddedImagesAreChecked(t *testing.T, design storetest.Design) {
 				}), ports.ErrUnknownImage)
 			}
 
-			// A revert brings a state back as it was, also with an image that is not there.
 			storetest.WantOK(t, "a revert that names a missing image", env.Store.RevertWorld(ctx, "alpha",
 				func(c *world.Contents, _ *world.History, _ time.Time) error {
 					c.Characters["cora"] = world.CardSheet{Name: "Cora", ProfileImage: other}
@@ -204,7 +201,6 @@ func testAddedImagesAreChecked(t *testing.T, design storetest.Design) {
 				WorldKey: "alpha", ID: "cora", CardSheet: world.CardSheet{ProfileImage: path},
 			}, img))
 			storetest.WantOK(t, "drop", storetest.DeleteCharacter(ctx, env.Store, "alpha", "cora"))
-			// The store holds its own copy of the bytes that the caller gave.
 			img.Data[0] ^= 0xff
 			held, err := env.Store.Image(ctx, img.Hash)
 			storetest.WantOK(t, "the history names the image", err)

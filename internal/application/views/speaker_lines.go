@@ -24,8 +24,6 @@ var speakerFallbackPalette = []string{
 	"#b8e986",
 }
 
-// SpeakerPart is one rendered part of a speaker-markup Message: either a
-// narration block or a run of consecutive lines for one speaker.
 type SpeakerPart struct {
 	IsNarration bool
 	Narration   string
@@ -94,8 +92,6 @@ func newSpeakerMarkupContext(
 	return ctx
 }
 
-// buildSpeakerColours assigns each speaker's card colour when readable on #1f1f1f,
-// otherwise falling back to a deterministic palette colour in roster order.
 func buildSpeakerColours(speakers []story.Speaker) map[string]string {
 	colours := make(map[string]string, len(speakers))
 	slot := 0
