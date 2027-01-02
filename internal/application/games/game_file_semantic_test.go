@@ -117,6 +117,7 @@ func TestPresetComparisonIgnoresIdentityAndDetectsParameterDifferences(t *testin
 		{"map_float64_value", func(p *preset.Preset) { p.Parameters.Custom["frequency_penalty"] = float64(0.5) }},
 		{"map_nil_vs_value", func(p *preset.Preset) { p.Parameters.Custom["seed"] = float64(1) }},
 		{"map_extra_key", func(p *preset.Preset) { p.Parameters.Custom["extra"] = true }},
+		{"speaker_markup", func(p *preset.Preset) { p.SpeakerMarkup = true }},
 	}
 	for _, tc := range diffs {
 		t.Run(tc.name, func(t *testing.T) {

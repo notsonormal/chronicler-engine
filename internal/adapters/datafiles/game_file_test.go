@@ -193,6 +193,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 		Parameters:     preset.GenerationParameters{Temperature: &tempVal, TopP: &topPVal, Custom: map[string]any{"top_k": float64(20)}},
 		OptionCount:    &optCount,
 		ResponseLength: preset.LengthModerate,
+		SpeakerMarkup:  true,
 	}
 
 	inState := story.SwipeState{

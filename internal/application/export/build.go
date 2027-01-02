@@ -312,7 +312,7 @@ func exportPreset(p preset.Preset) *Preset {
 	return &Preset{
 		ID: p.ID, Name: p.Name, Type: p.Type, Role: p.Role, Instructions: p.Instructions, WritingStyle: p.WritingStyle,
 		OutputFormat: p.OutputFormat, AllowedModes: list(p.AllowedModes), IsDefault: p.IsDefault,
-		Parameters: params, OptionCount: oc, ResponseLength: p.ResponseLength,
+		Parameters: params, OptionCount: oc, ResponseLength: p.ResponseLength, SpeakerMarkup: p.SpeakerMarkup,
 	}
 }
 

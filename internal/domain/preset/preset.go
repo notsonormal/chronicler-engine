@@ -177,6 +177,7 @@ type Preset struct {
 	Parameters     GenerationParameters `json:"parameters,omitempty"`
 	OptionCount    *int                 `json:"option_count,omitempty"`
 	ResponseLength ResponseLength       `json:"response_length,omitempty"`
+	SpeakerMarkup  bool                 `json:"speaker_markup,omitempty"`
 }
 
 // Missing AllowedModes becomes an empty slice, as when a store reads p back.
@@ -315,6 +316,9 @@ func (p Preset) Validate() error {
 	}
 	if p.ResponseLength != "" && p.Type != System {
 		return errtext.Errorf("Preset '%s' is not a System preset and cannot set a response length", p.ID)
+	}
+	if p.SpeakerMarkup && p.Type != System {
+		return errtext.Errorf("Preset '%s' is not a System preset and cannot set speaker markup", p.ID)
 	}
 	if p.OptionCount != nil {
 		if *p.OptionCount <= 0 {

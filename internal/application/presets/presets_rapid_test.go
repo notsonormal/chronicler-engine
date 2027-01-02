@@ -293,12 +293,13 @@ func TestPresetSequenceMatchesReferenceModelRapid(t *testing.T) {
 					Instructions:   rapid.SampledFrom([]string{"A.", "B."}).Draw(t, "inst"),
 					AllowedModes:   drawModes(t, true),
 					ResponseLength: rapid.SampledFrom(lenPool).Draw(t, "len"),
+					SpeakerMarkup:  rapid.Bool().Draw(t, "speakerMarkup"),
 				}
 				got, err := svc.Create(ctx, in)
 				kind, kindErr := preset.ParseType(in.Type)
 				_, lenErr := preset.ParseResponseLength(in.ResponseLength)
 				switch {
-				case kindErr != nil || lenErr != nil || strings.TrimSpace(in.Name) == "" || (in.ResponseLength != "" && kind != preset.System):
+				case kindErr != nil || lenErr != nil || strings.TrimSpace(in.Name) == "" || (in.ResponseLength != "" && kind != preset.System) || (in.SpeakerMarkup && kind != preset.System):
 					if !errors.Is(err, errtext.ErrInvalidInput) {
 						t.Fatalf("invalid Create(%+v) = %v, want ErrInvalidInput", in, err)
 					}
@@ -316,11 +317,21 @@ func TestPresetSequenceMatchesReferenceModelRapid(t *testing.T) {
 			},
 			"update": func(t *rapid.T) {
 				id := drawPresetID(t, model)
+				var speakerMarkup *bool
+				switch rapid.IntRange(0, 2).Draw(t, "speakerMarkupOpt") {
+				case 1:
+					v := true
+					speakerMarkup = &v
+				case 2:
+					v := false
+					speakerMarkup = &v
+				}
 				in := presets.UpdateInput{
 					Name:           rapid.SampledFrom(namePool).Draw(t, "name"),
 					Instructions:   rapid.SampledFrom([]string{"U1.", "U2."}).Draw(t, "inst"),
 					AllowedModes:   drawModes(t, true),
 					ResponseLength: rapid.SampledFrom(lenPool).Draw(t, "len"),
+					SpeakerMarkup:  speakerMarkup,
 				}
 				got, err := svc.Update(ctx, id, in)
 				_, lenErr := preset.ParseResponseLength(in.ResponseLength)
@@ -350,9 +361,9 @@ func TestPresetSequenceMatchesReferenceModelRapid(t *testing.T) {
 					if !errors.Is(err, errtext.ErrReadOnly) {
 						t.Fatalf("built-in Update(%q) = %v", id, err)
 					}
-				case in.ResponseLength != "" && cur.Type != preset.System:
+				case (in.ResponseLength != "" && cur.Type != preset.System) || (in.SpeakerMarkup != nil && *in.SpeakerMarkup && cur.Type != preset.System):
 					if !errors.Is(err, errtext.ErrInvalidInput) {
-						t.Fatalf("non-system len Update(%q) = %v", id, err)
+						t.Fatalf("non-system field Update(%q) = %v", id, err)
 					}
 				case dropsActiveMode():
 					if !errors.Is(err, errtext.ErrInUse) {

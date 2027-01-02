@@ -130,13 +130,14 @@ func TestNameAvailableAndValidate(t *testing.T) {
 		p       preset.Preset
 		wantErr string
 	}{
-		{"valid system", preset.Preset{ID: "s", Type: preset.System, AllowedModes: both, ResponseLength: preset.LengthShort}, ""},
+		{"valid system", preset.Preset{ID: "s", Type: preset.System, AllowedModes: both, ResponseLength: preset.LengthShort, SpeakerMarkup: true}, ""},
 		{"valid options", preset.Preset{ID: "o", Type: preset.Options, AllowedModes: both, OptionCount: &two}, ""},
 		{"bad type", preset.Preset{ID: "x", Type: "bogus", AllowedModes: both}, "Invalid preset type"},
 		{"empty modes", preset.Preset{ID: "x", Type: preset.System}, "allowed mode"},
 		{"bad mode", preset.Preset{ID: "x", Type: preset.System, AllowedModes: []world.NarratorMode{"bad"}}, "unknown narrator mode"},
 		{"bad length", preset.Preset{ID: "x", Type: preset.System, AllowedModes: both, ResponseLength: "tiny"}, "Invalid response length"},
 		{"non-system length", preset.Preset{ID: "q", Type: preset.Quantifier, AllowedModes: both, ResponseLength: preset.LengthShort}, "not a System preset"},
+		{"non-system speaker markup", preset.Preset{ID: "q", Type: preset.Quantifier, AllowedModes: both, SpeakerMarkup: true}, "not a System preset"},
 		{"zero options", preset.Preset{ID: "o", Type: preset.Options, AllowedModes: both, OptionCount: &zero}, "cannot offer 0 Options"},
 		{"non-options count", preset.Preset{ID: "s", Type: preset.System, AllowedModes: both, OptionCount: &two}, "not an Options preset"},
 	}
@@ -155,7 +156,7 @@ func TestAPresetCloneSharesNothing(t *testing.T) {
 	t.Parallel()
 	count, temperature, stop := 3, 0.5, []any{"x"}
 	p := preset.Preset{
-		AllowedModes: []world.NarratorMode{world.ModeNovel}, OptionCount: &count,
+		AllowedModes: []world.NarratorMode{world.ModeNovel}, OptionCount: &count, SpeakerMarkup: true,
 		Parameters: preset.GenerationParameters{Temperature: &temperature, Custom: map[string]any{"stop": stop}},
 	}
 	clone := p.Clone()

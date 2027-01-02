@@ -586,3 +586,26 @@ When the client POST /prompt-presets/{id} for "Named" with the Interactive Ficti
 Then the response is a 400 whose first line starts with `The preset "Named" was not saved:` and says the preset is in use for novel mode
 And "Named" is still stored with its original instructions and allowed Modes
 ```
+
+### System preset speaker markup
+
+#### Scenario 47: System preset dialogs, create, duplicate, and update handle speaker markup while non-System presets reject it
+
+```gherkin
+Given a fresh app state with editable and built-in presets of each type
+When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, impersonate and options
+Then only the System add form includes a speaker_markup checkbox (unchecked by default) and speaker_markup_present
+When the client POST /prompt-presets with name="Speaker Sys", preset_type="system", and speaker_markup="true"
+Then the response is 200 with an empty body
+And the edit and view forms for "Speaker Sys" show Speaker Markup enabled
+When the client POST /prompt-presets/{id}/duplicate for "Speaker Sys"
+Then the copy's edit form still has speaker_markup checked
+When the client POST /prompt-presets/{copy_id} with name="Speaker Sys Kept" and no speaker_markup or speaker_markup_present field
+Then the copy's edit form still has speaker_markup checked
+When the client POST /prompt-presets/{copy_id} with name="Speaker Sys Off" and speaker_markup_present="true" without speaker_markup
+Then the copy's edit form has speaker_markup unchecked
+And the Quantifier edit and view forms omit speaker_markup
+When the client POST /prompt-presets with preset_type="quantifier" and speaker_markup="true"
+Or POST /prompt-presets/{quantifier_id} with speaker_markup="true"
+Then each response is 400 and no Quantifier preset enables speaker markup
+```

@@ -255,6 +255,7 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	html, err = r.PromptPresetAddForm(views.PromptPresetAddForm{
 		PresetType: "system", Title: "System Prompt", HasWritingStyle: true, HasResponseLength: true,
 		ResponseLengthOptions:   []views.ChoiceOption{{Value: "flexible", Label: "Flexible", Selected: true}},
+		HasSpeakerMarkup:        true,
 		NovelLabel:              "Novel",
 		InteractiveFictionLabel: "Interactive Fiction",
 	})
@@ -265,7 +266,8 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 		ID: "s2", Name: "Custom", PresetType: "system", Role: "R", Instructions: "I", WritingStyle: "W", OutputFormat: "O",
 		HasResponseLength:     true,
 		ResponseLengthOptions: []views.ChoiceOption{{Value: "short", Label: "Short (under 150 words)", Selected: true}},
-		NovelChecked:          true, InteractiveFictionChecked: false, NovelLabel: "Novel", InteractiveFictionLabel: "Interactive Fiction",
+		HasSpeakerMarkup:      true, SpeakerMarkup: true,
+		NovelChecked: true, InteractiveFictionChecked: false, NovelLabel: "Novel", InteractiveFictionLabel: "Interactive Fiction",
 	})
 	add("prompt-preset-edit-form populated", html, err)
 	html, err = r.PromptPresetEditForm(views.PromptPresetEditForm{})
@@ -273,6 +275,7 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	html, err = r.PromptPresetViewForm(views.PromptPresetViewForm{
 		Name: "Default", Role: "R", Instructions: "I", WritingStyle: "W", OutputFormat: "O",
 		HasResponseLength: true, ResponseLengthLabel: "Flexible",
+		HasSpeakerMarkup: true, SpeakerMarkup: true,
 	})
 	add("prompt-preset-view-form populated", html, err)
 	html, err = r.PromptPresetViewForm(views.PromptPresetViewForm{})

@@ -30,6 +30,7 @@ type CreateInput struct {
 	AllowedModes   []world.NarratorMode
 	OptionCount    *int
 	ResponseLength string // empty leaves it unset
+	SpeakerMarkup  bool
 }
 
 type UpdateInput struct {
@@ -44,6 +45,8 @@ type UpdateInput struct {
 	OptionCount *int
 	// ResponseLength replaces stored ResponseLength when non-empty; empty preserves it.
 	ResponseLength string
+	// SpeakerMarkup replaces stored SpeakerMarkup when non-nil; nil preserves it.
+	SpeakerMarkup *bool
 }
 
 type Service struct {
@@ -143,6 +146,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (preset.Preset, er
 		IsDefault:      false,
 		OptionCount:    cloneIntPtr(in.OptionCount),
 		ResponseLength: respLen,
+		SpeakerMarkup:  in.SpeakerMarkup,
 	}
 	if err := p.Validate(); err != nil {
 		return preset.Preset{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
@@ -187,6 +191,9 @@ func (s *Service) Update(ctx context.Context, id ident.PresetID, in UpdateInput)
 	if in.ResponseLength != "" {
 		cur.ResponseLength = respLen
 	}
+	if in.SpeakerMarkup != nil {
+		cur.SpeakerMarkup = *in.SpeakerMarkup
+	}
 	if err := cur.Validate(); err != nil {
 		return preset.Preset{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
 	}
@@ -222,6 +229,7 @@ func (s *Service) Duplicate(ctx context.Context, id ident.PresetID) (preset.Pres
 			Parameters:     src.Parameters.Clone(),
 			OptionCount:    cloneIntPtr(src.OptionCount),
 			ResponseLength: src.ResponseLength,
+			SpeakerMarkup:  src.SpeakerMarkup,
 		}
 		err = s.store.SavePreset(ctx, copyPreset)
 		if errors.Is(err, errtext.ErrDuplicateName) {

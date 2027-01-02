@@ -375,7 +375,8 @@
           }
         },
         "option_count": 7433,
-        "response_length": "Presets[0].ResponseLength"
+        "response_length": "Presets[0].ResponseLength",
+        "speaker_markup": true
       },
       "quantifier": {
         "id": "Game.Settings.Presets.Quantifier",
@@ -397,7 +398,8 @@
           }
         },
         "option_count": 1208,
-        "response_length": "Presets[1].ResponseLength"
+        "response_length": "Presets[1].ResponseLength",
+        "speaker_markup": true
       },
       "objective_check": {
         "id": "Game.Settings.Presets.ObjectiveCheck",
@@ -419,7 +421,8 @@
           }
         },
         "option_count": 1013,
-        "response_length": "Presets[4].ResponseLength"
+        "response_length": "Presets[4].ResponseLength",
+        "speaker_markup": true
       },
       "impersonate": {
         "id": "Game.Settings.Presets.Impersonate",
@@ -441,7 +444,8 @@
           }
         },
         "option_count": 5687,
-        "response_length": "Presets[2].ResponseLength"
+        "response_length": "Presets[2].ResponseLength",
+        "speaker_markup": true
       },
       "options": {
         "id": "Game.Settings.Presets.Options",
@@ -463,7 +467,8 @@
           }
         },
         "option_count": 2382,
-        "response_length": "Presets[3].ResponseLength"
+        "response_length": "Presets[3].ResponseLength",
+        "speaker_markup": true
       }
     }
   }

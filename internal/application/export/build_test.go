@@ -227,3 +227,22 @@ func TestObjectivePlaceExportsOnlyWhenNonEmptyAndKeepsSchemaVersion(t *testing.T
 		t.Fatalf("place or shows missing from export JSON: %s", raw)
 	}
 }
+
+func TestSpeakerMarkupExportsOnlyWhenTrue(t *testing.T) {
+	t.Parallel()
+	offRec := aGame()
+	_, offRaw := build(t, offRec)
+	if bytes.Contains(offRaw, []byte("speaker_markup")) {
+		t.Fatalf("false speaker_markup must be omitted: %s", offRaw)
+	}
+
+	onRec := aGame()
+	onRec.Presets[0].SpeakerMarkup = true
+	exp, onRaw := build(t, onRec)
+	if !exp.Settings.Presets.System.SpeakerMarkup {
+		t.Fatalf("exported System preset SpeakerMarkup = false, want true")
+	}
+	if !bytes.Contains(onRaw, []byte(`"speaker_markup":true`)) {
+		t.Fatalf("speaker_markup missing from export JSON: %s", onRaw)
+	}
+}

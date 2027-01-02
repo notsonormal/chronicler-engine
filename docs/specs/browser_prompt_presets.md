@@ -16,11 +16,11 @@ When the client clicks the copy's Edit button
 Then the edit dialog opens with the edit form and the mode checkboxes
 When the client clears all mode checkboxes and submits Save
 Then the edit dialog stays open and shows "Choose at least one mode"
-When the client ticks both mode checkboxes, sets Response Length to "short", and submits Save
+When the client ticks both mode checkboxes, sets Response Length to "short", ticks Speaker Markup, and submits Save
 Then the dialog closes and the panel loads the saved card
 When the page is reloaded
 Then the re-opened panel's copy card offers both "Make Novel default" and "Make Interactive Fiction default"
-And reopening Edit on the copy shows "short" selected in Response Length
+And reopening Edit on the copy shows "short" selected in Response Length and Speaker Markup checked
 ```
 
 #### Scenario 2: The panel marks the presets the active Game uses, and reloads when Game settings or the active Game changes

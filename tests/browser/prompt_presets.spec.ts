@@ -53,6 +53,7 @@ test("duplicating, editing and saving a preset through its buttons", needsRealCl
   await editForm.locator('input[name="allowed_mode_novel"]').check();
   await editForm.locator('input[name="allowed_mode_if"]').check();
   await editForm.locator('select[name="response_length"]').selectOption("short");
+  await editForm.locator('input[name="speaker_markup"]').check();
   await editForm.locator('button:has-text("Save")').click();
 
   await expect(page.locator("#edit-dialog")).toBeHidden();
@@ -70,6 +71,7 @@ test("duplicating, editing and saving a preset through its buttons", needsRealCl
   await copyCard.locator('button:has-text("Edit")').click();
   await expect(editForm).toBeVisible();
   await expect(editForm.locator('select[name="response_length"]')).toHaveValue("short");
+  await expect(editForm.locator('input[name="speaker_markup"]')).toBeChecked();
 });
 
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 2

@@ -69,6 +69,7 @@ func (s *server) createPreset(w http.ResponseWriter, r *http.Request) {
 		s.writePresetError(w, r.Method, savePresetWords, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), false)
 		return
 	}
+	sm := speakerMarkupFromForm(form)
 	in := presets.CreateInput{
 		Name:           form.Get("name"),
 		Type:           rawType,
@@ -78,6 +79,7 @@ func (s *server) createPreset(w http.ResponseWriter, r *http.Request) {
 		OutputFormat:   form.Get("output_format"),
 		AllowedModes:   allowedModesFromForm(form),
 		ResponseLength: rawLen,
+		SpeakerMarkup:  sm != nil && *sm,
 	}
 	if _, err := s.Presets.Create(r.Context(), in); err != nil {
 		s.writePresetError(w, r.Method, savePresetWords, in.Name, err, false)
@@ -100,6 +102,7 @@ func (s *server) updatePreset(w http.ResponseWriter, r *http.Request) {
 		OutputFormat:   form.Get("output_format"),
 		AllowedModes:   allowedModesFromForm(form),
 		ResponseLength: form.Get("response_length"),
+		SpeakerMarkup:  speakerMarkupFromForm(form),
 	}
 	if _, err := s.Presets.Update(r.Context(), id, in); err != nil {
 		s.writePresetError(w, r.Method, savePresetWords, in.Name, err, false)
@@ -157,6 +160,16 @@ func (s *server) duplicatePreset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// Returns nil when Speaker Markup fields are omitted so Update preserves stored state.
+// When the form presence marker or checkbox is sent, an unchecked box yields &false.
+func speakerMarkupFromForm(form url.Values) *bool {
+	if !form.Has("speaker_markup_present") && !form.Has("speaker_markup") {
+		return nil
+	}
+	v := formBool(form.Get("speaker_markup"))
+	return &v
 }
 
 // Returns nil when Allowed Modes fields are omitted from the request so Create can default

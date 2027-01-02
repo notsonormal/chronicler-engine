@@ -50,6 +50,8 @@ type PromptPresetAddForm struct {
 	HasWritingStyle         bool
 	HasResponseLength       bool
 	ResponseLengthOptions   []ChoiceOption
+	HasSpeakerMarkup        bool
+	SpeakerMarkup           bool
 	NovelLabel              string
 	InteractiveFictionLabel string
 }
@@ -65,6 +67,8 @@ type PromptPresetEditForm struct {
 	HasResponseLength         bool
 	ResponseLengthOptions     []ChoiceOption
 	ResponseLengthNote        string
+	HasSpeakerMarkup          bool
+	SpeakerMarkup             bool
 	NovelChecked              bool
 	InteractiveFictionChecked bool
 	NovelLabel                string
@@ -79,6 +83,8 @@ type PromptPresetViewForm struct {
 	OutputFormat        string
 	HasResponseLength   bool
 	ResponseLengthLabel string
+	HasSpeakerMarkup    bool
+	SpeakerMarkup       bool
 }
 
 type presetSectionSpec struct {
@@ -185,6 +191,7 @@ func BuildPromptPresetAddForm(kind preset.Type) PromptPresetAddForm {
 		HasWritingStyle:         kind != preset.Quantifier,
 		HasResponseLength:       kind == preset.System,
 		ResponseLengthOptions:   responseLengthOptions(preset.LengthFlexible),
+		HasSpeakerMarkup:        kind == preset.System,
 		NovelLabel:              story.NarratorModeLabel(world.ModeNovel),
 		InteractiveFictionLabel: story.NarratorModeLabel(world.ModeInteractiveFiction),
 	}
@@ -208,6 +215,8 @@ func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 		HasResponseLength:         system,
 		ResponseLengthOptions:     options,
 		ResponseLengthNote:        note,
+		HasSpeakerMarkup:          system,
+		SpeakerMarkup:             p.SpeakerMarkup,
 		NovelChecked:              p.Allows(world.ModeNovel),
 		InteractiveFictionChecked: p.Allows(world.ModeInteractiveFiction),
 		NovelLabel:                story.NarratorModeLabel(world.ModeNovel),
@@ -232,6 +241,8 @@ func BuildPromptPresetViewForm(p preset.Preset) PromptPresetViewForm {
 		OutputFormat:        p.OutputFormat,
 		HasResponseLength:   p.Type == preset.System,
 		ResponseLengthLabel: lengthLabel,
+		HasSpeakerMarkup:    p.Type == preset.System,
+		SpeakerMarkup:       p.SpeakerMarkup,
 	}
 }
 

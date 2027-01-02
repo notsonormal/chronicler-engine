@@ -190,6 +190,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		IsDefault:      false,
 		Parameters:     preset.GenerationParameters{Temperature: &tempVal, TopP: &topPVal, Custom: map[string]any{"top_k": float64(20)}},
 		ResponseLength: preset.LengthModerate,
+		SpeakerMarkup:  true,
 	}
 	inOptionsPreset := preset.Preset{
 		ID:           "preset_custom_opt",
@@ -278,6 +279,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		"BrowserStorageState.Presets[].IsDefault":                      true,
 		"BrowserStorageState.Presets[].OptionCount":                    true,
 		"BrowserStorageState.Presets[].ResponseLength":                 true,
+		"BrowserStorageState.Presets[].SpeakerMarkup":                  true,
 		"BrowserStorageState.Characters[].Relationships[].WithPersona": true,
 		"BrowserStorageState.Personas[].Relationships[].WithPersona":   true,
 	})

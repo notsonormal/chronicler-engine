@@ -353,4 +353,5 @@ type Preset struct {
 	Parameters     *GenerationParameters `json:"parameters,omitempty"`
 	OptionCount    *int                  `json:"option_count,omitempty"`
 	ResponseLength preset.ResponseLength `json:"response_length,omitempty"`
+	SpeakerMarkup  bool                  `json:"speaker_markup,omitempty"`
 }

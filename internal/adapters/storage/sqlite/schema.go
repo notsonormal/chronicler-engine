@@ -11,6 +11,7 @@ import (
 func Migrations() []ports.Migration {
 	return []ports.Migration{
 		{Version: 24, Name: "schema", SQL: schemaSQL},
+		{Version: 25, Name: "preset_speaker_markup", SQL: `ALTER TABLE presets ADD COLUMN speaker_markup INTEGER NOT NULL DEFAULT 0 CHECK (speaker_markup IN (0,1));`},
 	}
 }
 

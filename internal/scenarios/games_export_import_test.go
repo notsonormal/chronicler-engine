@@ -86,12 +86,13 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 	}
 
 	if err := a.Store.SavePreset(ctx, preset.Preset{
-		ID:           "custom_sys_export",
-		Name:         "Custom Export System",
-		Type:         preset.System,
-		Role:         "Custom narrator role for {{user}}.",
-		Instructions: "Follow {{story_frame}} carefully.",
-		AllowedModes: []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
+		ID:            "custom_sys_export",
+		Name:          "Custom Export System",
+		Type:          preset.System,
+		Role:          "Custom narrator role for {{user}}.",
+		Instructions:  "Follow {{story_frame}} carefully.",
+		AllowedModes:  []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
+		SpeakerMarkup: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -440,6 +441,13 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	}
 	if dstGF.Game.DisplayName != srcGF.Game.DisplayName || !reflect.DeepEqual(dstGF.Game.Settings, srcGF.Game.Settings) {
 		t.Fatalf("game settings mismatch: got %+v, want %+v", dstGF.Game.Settings, srcGF.Game.Settings)
+	}
+	importedSys, err := dst.Presets.Get(ctx, dstGF.Game.Settings.Presets.System)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !importedSys.SpeakerMarkup {
+		t.Fatalf("imported System preset lost SpeakerMarkup: %+v", importedSys)
 	}
 	srcLog, err := src.Reader.StoryLog(ctx, srcGID, 0)
 	if err != nil {

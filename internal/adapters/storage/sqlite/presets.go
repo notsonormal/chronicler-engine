@@ -17,7 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const presetCols = "id,name,kind,role,instructions,writing_style,output_format,allowed_modes,option_count,response_length,parameters"
+const presetCols = "id,name,kind,role,instructions,writing_style,output_format,allowed_modes,option_count,response_length,speaker_markup,parameters"
 
 func scanPreset(sc rowScanner) (preset.Preset, error) {
 	var p preset.Preset
@@ -25,7 +25,7 @@ func scanPreset(sc rowScanner) (preset.Preset, error) {
 	var paramsRaw string
 	var oc sql.NullInt64
 	if err := sc.Scan(&p.ID, &p.Name, &p.Type, &p.Role, &p.Instructions, &p.WritingStyle, &p.OutputFormat,
-		&modesRaw, &oc, &p.ResponseLength, &paramsRaw); err != nil {
+		&modesRaw, &oc, &p.ResponseLength, &p.SpeakerMarkup, &paramsRaw); err != nil {
 		return p, err
 	}
 	var modes []string
@@ -193,8 +193,8 @@ func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
 		if err := c.ensurePresetNameAvailable(ctx, q, p); err != nil {
 			return err
 		}
-		_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO presets("+presetCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-			p.ID, p.Name, p.Type, p.Role, p.Instructions, p.WritingStyle, p.OutputFormat, modes, oc, p.ResponseLength, paramsRaw)
+		_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO presets("+presetCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+			p.ID, p.Name, p.Type, p.Role, p.Instructions, p.WritingStyle, p.OutputFormat, modes, oc, p.ResponseLength, boolInt(p.SpeakerMarkup), paramsRaw)
 		return err
 	})
 }
@@ -232,8 +232,8 @@ func (c *catalogStore) insertImportedPreset(ctx context.Context, q queryer, p pr
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(ctx, "INSERT INTO presets("+presetCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-		p.ID, p.Name, p.Type, p.Role, p.Instructions, p.WritingStyle, p.OutputFormat, modes, oc, p.ResponseLength, paramsRaw)
+	_, err = q.ExecContext(ctx, "INSERT INTO presets("+presetCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+		p.ID, p.Name, p.Type, p.Role, p.Instructions, p.WritingStyle, p.OutputFormat, modes, oc, p.ResponseLength, boolInt(p.SpeakerMarkup), paramsRaw)
 	return err
 }
 

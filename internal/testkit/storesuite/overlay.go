@@ -401,7 +401,7 @@ func testPresets(t *testing.T, design storetest.Design) {
 		topP := 0.9
 		custom := preset.Preset{
 			ID: "custom-sys", Name: "Custom", Type: preset.System,
-			AllowedModes: []world.NarratorMode{world.ModeNovel}, ResponseLength: preset.LengthShort,
+			AllowedModes: []world.NarratorMode{world.ModeNovel}, ResponseLength: preset.LengthShort, SpeakerMarkup: true,
 			Parameters: preset.GenerationParameters{
 				Temperature: &temp,
 				TopP:        &topP,
@@ -411,8 +411,8 @@ func testPresets(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "SavePreset custom", env.Store.SavePreset(ctx, custom))
 		gotCustom, err := env.Store.Preset(ctx, "custom-sys")
 		storetest.WantOK(t, "Preset custom-sys", err)
-		if !reflect.DeepEqual(gotCustom.Parameters, custom.Parameters) {
-			t.Fatalf("Preset parameters round-trip = %+v, want %+v", gotCustom.Parameters, custom.Parameters)
+		if !reflect.DeepEqual(gotCustom.Parameters, custom.Parameters) || !gotCustom.SpeakerMarkup {
+			t.Fatalf("Preset round-trip = %+v, want %+v", gotCustom, custom)
 		}
 		storetest.WantErr(t, "custom params engine key", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "bad-param", Name: "BadParam", Type: preset.System,
@@ -500,6 +500,9 @@ func testPresets(t *testing.T, design storetest.Design) {
 		two := 2
 		storetest.WantErr(t, "non-system ResponseLength", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "q-len", Name: "QLen", Type: preset.Quantifier, AllowedModes: []world.NarratorMode{world.ModeNovel}, ResponseLength: preset.LengthShort,
+		}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "non-system SpeakerMarkup", env.Store.SavePreset(ctx, preset.Preset{
+			ID: "q-sm", Name: "QSM", Type: preset.Quantifier, AllowedModes: []world.NarratorMode{world.ModeNovel}, SpeakerMarkup: true,
 		}), errtext.ErrInvalidInput)
 		storetest.WantErr(t, "zero OptionCount", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "o-zero", Name: "OZero", Type: preset.Options, AllowedModes: []world.NarratorMode{world.ModeNovel}, OptionCount: &zero,

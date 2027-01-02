@@ -47,6 +47,9 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	if _, err := svc.Create(ctx, presets.CreateInput{Name: "Quant Len", Type: "quantifier", ResponseLength: "short"}); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("non-system length err = %v", err)
 	}
+	if _, err := svc.Create(ctx, presets.CreateInput{Name: "Quant Markup", Type: "quantifier", SpeakerMarkup: true}); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("non-system speaker_markup err = %v", err)
+	}
 	if _, err := svc.Create(ctx, presets.CreateInput{Name: "   ", Type: "system"}); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("blank name err = %v", err)
 	}
@@ -59,12 +62,12 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 
 	two := 2
 	created, err := svc.Create(ctx, presets.CreateInput{
-		Name: "Alpha", Type: "system", Instructions: "Narrate.", ResponseLength: "short",
+		Name: "Alpha", Type: "system", Instructions: "Narrate.", ResponseLength: "short", SpeakerMarkup: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(created.AllowedModes) != 2 || created.ResponseLength != preset.LengthShort || created.IsDefault {
+	if len(created.AllowedModes) != 2 || created.ResponseLength != preset.LengthShort || !created.SpeakerMarkup || created.IsDefault {
 		t.Fatalf("created = %+v", created)
 	}
 	if commits.Load() != 1 {
@@ -81,12 +84,17 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	if _, err := svc.Update(ctx, qSame.ID, presets.UpdateInput{Name: "Alpha", ResponseLength: "short"}); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("non-system response_length update err = %v", err)
 	}
+	truth := true
+	falsity := false
+	if _, err := svc.Update(ctx, qSame.ID, presets.UpdateInput{Name: "Alpha", SpeakerMarkup: &truth}); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("non-system speaker_markup update err = %v", err)
+	}
 
 	updated, err := svc.Update(ctx, created.ID, presets.UpdateInput{Name: "Alpha", Instructions: "Updated."})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.ResponseLength != preset.LengthShort || len(updated.AllowedModes) != 2 || updated.Type != preset.System {
+	if updated.ResponseLength != preset.LengthShort || !updated.SpeakerMarkup || len(updated.AllowedModes) != 2 || updated.Type != preset.System {
 		t.Fatalf("updated lost preserved fields: %+v", updated)
 	}
 	if _, err := svc.Update(ctx, created.ID, presets.UpdateInput{Name: "Alpha", AllowedModes: []world.NarratorMode{}}); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "Choose at least one mode") {
@@ -130,8 +138,12 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	if c1.Name != "Alpha (Copy)" || c2.Name != "Alpha (Copy 2)" || c3.Name != "Alpha (Copy 3)" {
 		t.Fatalf("copy names = %q, %q, %q", c1.Name, c2.Name, c3.Name)
 	}
-	if c1.ResponseLength != preset.LengthShort {
-		t.Fatalf("copy lost response_length: %+v", c1)
+	if c1.ResponseLength != preset.LengthShort || !c1.SpeakerMarkup {
+		t.Fatalf("copy lost response_length or speaker_markup: %+v", c1)
+	}
+	turnedOff, err := svc.Update(ctx, c1.ID, presets.UpdateInput{Name: c1.Name, SpeakerMarkup: &falsity})
+	if err != nil || turnedOff.SpeakerMarkup {
+		t.Fatalf("Update SpeakerMarkup=false = (%+v, %v)", turnedOff, err)
 	}
 
 	builtInCopy, err := svc.Duplicate(ctx, "sys-default")

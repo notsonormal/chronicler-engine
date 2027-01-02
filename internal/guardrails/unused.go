@@ -56,6 +56,9 @@ var KeptUnused = map[string]string{
 	"internal/application/catalogue.Worlds.Restore":           NoPageYet,
 	"internal/application/catalogue.Worlds.Version":           NoPageYet,
 	"internal/application/catalogue.Worlds.Versions":          NoPageYet,
+	"internal/domain/story.NewSpeakerRoster":                  NoPageYet,
+	"internal/domain/story.ParseSpeakerLines":                 NoPageYet,
+	"internal/domain/story.UseSpeakerMarkup":                  NoPageYet,
 }
 
 func UnusedCode(root string) (map[string]string, error) {

@@ -798,3 +798,84 @@ func TestPromptPresetsSavingAWorldNamedPresetWithoutTheWorldsModeIsRefused(t *te
 		t.Fatalf("refused save changed preset: %+v", stored)
 	}
 }
+
+// [docs/specs/prompt_presets.md] SCENARIO: 47
+func TestPromptPresetsSpeakerMarkupLifecycle(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	ctx := context.Background()
+
+	for _, kind := range preset.AllTypes {
+		body := getHTML(t, a, "/fragment/prompt-presets/new?type="+kind.WireName())
+		hasBox := strings.Contains(body, `name="speaker_markup"`)
+		hasMarker := strings.Contains(body, `name="speaker_markup_present"`)
+		if kind == preset.System {
+			if !hasBox || !hasMarker || strings.Contains(body, `name="speaker_markup" value="true" checked`) {
+				t.Errorf("system add form speaker_markup mismatch: %s", body)
+			}
+		} else if hasBox || hasMarker {
+			t.Errorf("%s add form must omit speaker_markup: %s", kind, body)
+		}
+	}
+
+	postExpectEmpty200(t, a, "/prompt-presets", url.Values{
+		"name":           {"Speaker Sys"},
+		"preset_type":    {"system"},
+		"speaker_markup": {"true"},
+	})
+	src := findPresetByName(t, a, preset.System, "Speaker Sys")
+	if edit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", src.ID)); !strings.Contains(edit, `name="speaker_markup" value="true" checked`) {
+		t.Fatalf("created edit form missing checked speaker_markup: %s", edit)
+	}
+	if view := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/view", src.ID)); !strings.Contains(view, "Speaker Markup") || !strings.Contains(view, `value="Enabled"`) {
+		t.Fatalf("created view form missing Speaker Markup Enabled: %s", view)
+	}
+	if defView := getHTML(t, a, "/fragment/prompt-presets/system_default/view"); !strings.Contains(defView, "Speaker Markup") || !strings.Contains(defView, `value="Disabled"`) {
+		t.Fatalf("built-in system view form missing Speaker Markup Disabled: %s", defView)
+	}
+
+	postExpectEmpty200(t, a, fmt.Sprintf("/prompt-presets/%s/duplicate", src.ID), nil)
+	cp := findPresetByName(t, a, preset.System, "Speaker Sys (Copy)")
+	if edit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", cp.ID)); !strings.Contains(edit, `name="speaker_markup" value="true" checked`) {
+		t.Fatalf("copy edit form lost checked speaker_markup: %s", edit)
+	}
+
+	postExpectEmpty200(t, a, "/prompt-presets/"+string(cp.ID), url.Values{
+		"name":        {"Speaker Sys Kept"},
+		"preset_type": {"system"},
+	})
+	if edit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", cp.ID)); !strings.Contains(edit, `name="speaker_markup" value="true" checked`) {
+		t.Fatalf("omitting speaker_markup_present dropped checked speaker_markup: %s", edit)
+	}
+
+	postExpectEmpty200(t, a, "/prompt-presets/"+string(cp.ID), url.Values{
+		"name":                   {"Speaker Sys Off"},
+		"preset_type":            {"system"},
+		"speaker_markup_present": {"true"},
+	})
+	if edit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", cp.ID)); strings.Contains(edit, `name="speaker_markup" value="true" checked`) {
+		t.Fatalf("unchecked speaker_markup_present did not clear speaker_markup: %s", edit)
+	}
+
+	quant := createCustomPreset(t, a, presets.CreateInput{Name: "Quant Plain SM", Type: "quantifier"})
+	if quantEdit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", quant.ID)); strings.Contains(quantEdit, `name="speaker_markup"`) {
+		t.Fatalf("quantifier edit form must omit speaker_markup: %s", quantEdit)
+	}
+	if quantView := getHTML(t, a, "/fragment/prompt-presets/quantifier_default/view"); strings.Contains(quantView, "Speaker Markup") {
+		t.Fatalf("quantifier view form must omit Speaker Markup: %s", quantView)
+	}
+
+	postExpect400(t, a, "/prompt-presets", url.Values{
+		"name": {"Bad Quant SM"}, "preset_type": {"quantifier"}, "speaker_markup": {"true"},
+	})
+	postExpect400(t, a, "/prompt-presets/"+string(quant.ID), url.Values{
+		"name": {"Quant Plain SM"}, "speaker_markup": {"true"},
+	})
+	gotQuant, err := a.Presets.Get(ctx, quant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotQuant.SpeakerMarkup {
+		t.Fatalf("quantifier preset mutated SpeakerMarkup on 400: %+v", gotQuant)
+	}
+}
