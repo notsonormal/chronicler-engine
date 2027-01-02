@@ -91,3 +91,26 @@ func TestTheDialogOfANewObjectiveSelectsOnlyThePlaceThatWasAskedFor(t *testing.T
 		t.Errorf("without Objectives, selected %v", got)
 	}
 }
+
+func TestTheEndingSwitchOfAnEventSaysHowTheObjectiveEndsNow(t *testing.T) {
+	t.Parallel()
+	w := world.World{
+		Objectives: []world.Objective{{Key: "run", Name: "The run", DoneWhen: "They are out."}},
+		Triggers:   []world.Trigger{{Key: "gate", Objective: "run", Name: "Gate"}},
+	}
+	for _, step := range []struct {
+		ends bool
+		want string
+	}{
+		{true, "“The run” now ends when this Event happens, and no longer when the AI judges it."},
+		{false, "“The run” now ends when the AI judges it, and no longer when this Event happens."},
+	} {
+		changes, err := w.SetEnds("gate", step.ends)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := worldeditor.EditedNote(w, changes); !strings.HasPrefix(got, step.want) {
+			t.Errorf("note = %q, want %q", got, step.want)
+		}
+	}
+}

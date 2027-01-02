@@ -262,6 +262,7 @@ test("an Event that the person ticks to end its Objective is still ticked after 
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/events/helicopter_leaves"));
   await ends.check();
   expect((await saved).ok()).toBe(true);
+  await expect(page.locator(".frame-note")).toHaveAttribute("data-note", /now ends when this Event happens/);
   await page.reload();
   await expect(ends).toBeChecked();
 });

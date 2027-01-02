@@ -59,7 +59,7 @@ func eventBlocks(f *fieldSet, page worldeditor.PartPage, href func(world.PartKin
 	}
 	f.blocks = append(f.blocks, block{Check: &checkBlock{blockForm: f.form("repeat"), Name: "repeat", Label: "Repeat", On: repeats}})
 	if e.Kind == world.TriggerNudge && repeats {
-		f.number("every", "Every", "", "Narrations", e.Every)
+		f.number("every", "Every", "", "Narrations", e.Every).Min = 1
 	}
 	f.blocks = append(f.blocks, block{Heading: "Brings in"})
 	f.parts("add_lore", "remove_lore", "Lore entries", "", "+ Lore entry", e.Lore, e.OtherLore, href(world.PartLoreEntry))
@@ -84,6 +84,7 @@ func (f *fieldSet) ending(e *worldeditor.EventFields) {
 	case e.CanEnd:
 		f.blocks = append(f.blocks, block{Check: &checkBlock{
 			blockForm: f.form("ends"), Name: "ends", Label: "Ends the Objective “" + e.EndsName + "”", On: e.Ends,
+			Hint: "Tick it when this scene ends the Objective. The AI then no longer judges the end condition.",
 		}})
 	default:
 		f.sentence("To make it the ending of an Objective, choose its current Objective first.")
@@ -122,12 +123,13 @@ func (f *fieldSet) sentence(text string) {
 }
 
 // number is a field for a count, which is empty for 0.
-func (f *fieldSet) number(name, label, hint, suffix string, value int) {
+func (f *fieldSet) number(name, label, hint, suffix string, value int) *fieldBlock {
 	field := &fieldBlock{blockForm: f.form(name), Name: name, Input: f.input(name), Label: label, Hint: hint, Number: true, Suffix: suffix}
 	if value != 0 {
 		field.Value = strconv.Itoa(value)
 	}
 	f.blocks = append(f.blocks, block{Field: field})
+	return field
 }
 
 // place is the Room or the Region of the condition. Without one, a button offers the choice, and

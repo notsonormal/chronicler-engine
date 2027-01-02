@@ -19,7 +19,30 @@ func EditedNote(w world.World, changes world.AlsoChanged) string {
 	if changes.SystemPreset {
 		gone += " System preset is now Mode default, because the chosen preset does not allow this Narrator Mode."
 	}
-	return strings.TrimSpace(switchedNote(changes.Switched) + exitsNote(w, changes) + gone + NeedsNote(w, changes) + StartsNote(w, changes))
+	return strings.TrimSpace(switchedNote(changes.Switched) + endingNote(w, changes.Ending) + exitsNote(w, changes) + gone + NeedsNote(w, changes) + StartsNote(w, changes))
+}
+
+// endingNote says how an Objective ends now, because the switch stands on the page of the Event.
+func endingNote(w world.World, ending *world.EndingChange) string {
+	if ending == nil {
+		return ""
+	}
+	o, _ := w.Objective(ending.Objective)
+	note := " “" + o.DisplayName() + "” now ends when "
+	switch {
+	case ending.After == "" && o.DoneWhen == "":
+		return " “" + o.DisplayName() + "” now has no ending."
+	case ending.After == "":
+		return note + "the AI judges it, and no longer when this Event happens."
+	}
+	note += "this Event happens"
+	if i := slices.IndexFunc(w.Triggers, func(t world.Trigger) bool { return t.Key == ending.Before }); i >= 0 {
+		return note + ", and no longer when “" + w.Triggers[i].DisplayName() + "” happens."
+	}
+	if o.DoneWhen != "" {
+		note += ", and no longer when the AI judges it"
+	}
+	return note + "."
 }
 
 func exitsNote(w world.World, changes world.AlsoChanged) string {

@@ -57,5 +57,6 @@ And the page refreshes the ready-event buttons for the new state
 ```gherkin
 Given the editor of a World shows the page of an Event of an Objective that does not end it
 When the client ticks "Ends the Objective" and reloads the page
-Then the box is still ticked
+Then the page says how the Objective ends now
+And the box is still ticked
 ```

@@ -8,6 +8,12 @@ import (
 )
 
 // AlsoChanged is what an edit of one part of a World changed besides what it names.
+type EndingChange struct {
+	Objective ident.ObjectiveKey
+	// Before and After are the Events that end it, and empty while the AI judges its end condition.
+	Before, After ident.TriggerKey
+}
+
 type AlsoChanged struct {
 	// Needs are the Objectives that now wait for something else.
 	Needs []ident.ObjectiveKey
@@ -15,6 +21,8 @@ type AlsoChanged struct {
 	Objectives []ident.ObjectiveKey
 	// Scenarios are the starting scenarios that changed, each once.
 	Scenarios []ident.ScenarioID
+	// Ending is an Objective that the switch of an Event gave another ending.
+	Ending *EndingChange
 	// Starts are those of Scenarios that now start with other Objectives.
 	Starts []ident.ScenarioID
 	// DefaultScenario says that the World no longer has a chosen default starting scenario.
