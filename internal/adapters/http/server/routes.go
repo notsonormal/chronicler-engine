@@ -5,6 +5,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
 type RouteScope string
@@ -41,7 +42,10 @@ func (r RouteInfo) alternateMethod() (string, bool) {
 }
 
 func Routes(demoMode bool) []RouteInfo {
-	table := (&server{Deps: Deps{DemoMode: demoMode}, assets: newAssetServer(nil, nil, nil)}).routeTable()
+	table := (&server{
+		Deps:   Deps{Policy: settings.RuntimePolicy{Demo: settings.DemoPolicy{Enabled: demoMode}}},
+		assets: newAssetServer(nil, nil, nil),
+	}).routeTable()
 	routes := make([]RouteInfo, 0, len(table))
 	for _, entry := range table {
 		routes = append(routes, entry.RouteInfo)
@@ -243,7 +247,7 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("GET", "/changes", "reads the engine-wide server id and revision counter", s.changes),
 		globalFunc("GET", "/screen", "reads the named Game (via game query or X-Chronicler-Game) or the Initial Game when none is named", s.screen),
 	)
-	if !s.DemoMode {
+	if !s.Policy.Demo.Enabled {
 		routes = append(routes,
 			gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
 			gameRoute("GET", "/debug/state", debugStateWords, s.debugState),

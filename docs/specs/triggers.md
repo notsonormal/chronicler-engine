@@ -303,3 +303,28 @@ When the client POST /action
 And the Game is no longer busy
 Then the story log holds an event Narration from that Trigger
 ```
+
+#### Scenario 21: An event Narration and its Retry, Retrigger, manual Event, and Draft hold no Nudge, and a due Nudge waits for the next Narration
+
+```gherkin
+Given a Game in a World with an automatic Event and a Nudge without `every` that becomes due after Narration 1
+When the client POST /action for Narration 1, firing the Event
+And the Game is no longer busy
+Then the automatic event Narration prompt holds <Objective> and no <Nudge>
+When the client sends POST /swipe/new to Retry that event Narration, POST /rewrite to ask for a Draft of it, and then deletes it and sends POST /retrigger
+And the Game is no longer busy after each
+Then each of those prompts holds <Objective> and no <Nudge>
+When the client POST /action for Narration 2 and again for Narration 3
+And the Game is no longer busy after each
+Then the Narration 2 prompt holds the due <Nudge> and the Narration 3 prompt holds no <Nudge>
+Given a Game with Events set to "manual", a ready Event, and a due Nudge
+When the client sends POST /events/trigger for that Event
+And the Game is no longer busy
+Then the manual event Narration prompt holds no <Nudge>
+When the client POST /action for the next Narration
+And the Game is no longer busy
+Then that Narration prompt holds the due <Nudge>
+When the client asks for a Draft of that Narration
+And the Game is no longer busy
+Then that Draft prompt holds the due <Nudge>
+```

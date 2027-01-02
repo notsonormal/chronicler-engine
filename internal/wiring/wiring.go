@@ -1,4 +1,4 @@
-// Imports no SQLite so production bootstrap and in-memory test rigs share one wiring path.
+// Keep SQLite out of package wiring so production bootstrap and in-memory test rigs share one wiring path.
 package wiring
 
 import (
@@ -54,24 +54,46 @@ type Deps struct {
 }
 
 type App struct {
-	Handler     *server.Server
-	Ledger      *revision.Ledger
-	Games       *games.Service
-	Settings    *appsettings.Service
-	ConnTest    *appsettings.TestService
-	Presets     *presets.Service
-	Worlds      *catalogue.Worlds
-	Characters  *catalogue.Characters
-	Personas    *catalogue.Personas
-	Triggers    *catalogue.Triggers
-	Objectives  *catalogue.Objectives
-	Images      *catalogue.Images
-	ActionCheck *apptextcheck.Service
-	Engine      *jobs.Engine
-	Steps       *jobsteps.Steps
-	StoryView   *storyview.Reader
-	Reader      *views.Reader
-	Renderer    *render.Renderer
+	Handler    *server.Server
+	Ledger     *revision.Ledger
+	Games      *games.Service
+	Settings   *appsettings.Service
+	Presets    *presets.Service
+	Worlds     *catalogue.Worlds
+	Characters *catalogue.Characters
+	Personas   *catalogue.Personas
+	Engine     *jobs.Engine
+	StoryView  *storyview.Reader
+	Reader     *views.Reader
+}
+
+type resolvedPolicy struct {
+	policy      settings.RuntimePolicy
+	env         calls.Env
+	textChecker ports.TextChecker
+	demoKey     calls.DemoKey
+}
+
+func resolvePolicy(deps Deps, env calls.Env) resolvedPolicy {
+	policy := settings.ResolveRuntimePolicy(deps.BrowserStorageMode, deps.StorePrompts, deps.Demo)
+	textChecker := deps.TextChecker
+	var demoKey calls.DemoKey
+	if policy.Demo.Enabled {
+		// Visitor Connections in demo mode must never inherit server environment variables.
+		env = func(string) string { return "" }
+		textChecker = nil
+		demoAPIKey := deps.DemoAPIKey
+		demoKey = calls.DemoKey{
+			Policy: policy.Demo,
+			APIKey: func() string { return demoAPIKey },
+		}
+	}
+	return resolvedPolicy{
+		policy:      policy,
+		env:         env,
+		textChecker: textChecker,
+		demoKey:     demoKey,
+	}
 }
 
 // Callers own store.Close and Engine.Close.
@@ -102,22 +124,10 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	if obs == nil {
 		obs = observe.Nop{}
 	}
-	forceStopStoringPrompts := deps.StorePrompts != nil && !*deps.StorePrompts
-	var demoKey calls.DemoKey
-	if deps.Demo.Enabled {
-		// Visitor Connections in demo mode must never inherit server environment variables.
-		env = func(string) string { return "" }
-		forceStopStoringPrompts = true
-		deps.TextChecker = nil
-		demoAPIKey := deps.DemoAPIKey
-		demoKey = calls.DemoKey{
-			Policy: deps.Demo,
-			APIKey: func() string { return demoAPIKey },
-		}
-	}
-	steps := jobsteps.New(store, deps.Models, clock, env, log).
-		WithForceStopStoringPrompts(forceStopStoringPrompts).
-		WithDemo(demoKey)
+	resolved := resolvePolicy(deps, env)
+	steps := jobsteps.New(store, deps.Models, clock, resolved.env, log).
+		WithForceStopStoringPrompts(resolved.policy.ForceStopStoringPrompts).
+		WithDemo(resolved.demoKey)
 	jobModel := steps.Model()
 	if deps.WrapJobModel != nil {
 		jobModel = deps.WrapJobModel(jobModel)
@@ -143,12 +153,12 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	if deps.GameLifeObserver != nil {
 		engine.SetGameLifeObserver(deps.GameLifeObserver)
 	}
-	settingsService := appsettings.New(store, env).
-		WithForceStopStoringPrompts(forceStopStoringPrompts).
-		WithBrowserStorageMode(deps.BrowserStorageMode).
-		WithDemo(demoKey)
-	connTestService := appsettings.NewTestService(settingsService, deps.Models, env).
-		WithDemo(demoKey)
+	settingsService := appsettings.New(store, resolved.env).
+		WithForceStopStoringPrompts(resolved.policy.ForceStopStoringPrompts).
+		WithBrowserStorageMode(resolved.policy.BrowserStorageMode).
+		WithDemo(resolved.demoKey)
+	connTestService := appsettings.NewTestService(settingsService, deps.Models, resolved.env).
+		WithDemo(resolved.demoKey)
 	presetService := presets.New(store)
 	worldCatalogue := catalogue.NewWorlds(store).WithWorldFiles(
 		datafiles.WorldFileCodec{},
@@ -159,15 +169,14 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	triggerCatalogue := catalogue.NewTriggers(worldCatalogue)
 	objectiveCatalogue := catalogue.NewObjectives(worldCatalogue)
 	imageCatalogue := catalogue.NewImages(store)
-	actionCheckService := apptextcheck.New(store, deps.TextChecker, log).
-		WithBrowserStorageMode(deps.BrowserStorageMode)
+	actionCheckService := apptextcheck.New(store, resolved.textChecker, log).
+		WithBrowserStorageMode(resolved.policy.BrowserStorageMode)
 	storyView := storyview.New(store)
 	reader := views.NewReader(store, worldCatalogue, engine, views.ReaderConfig{
-		StoryView:               storyView,
-		Env:                     env,
-		Demo:                    demoKey,
-		ForceStopStoringPrompts: forceStopStoringPrompts,
-		BrowserStorageMode:      deps.BrowserStorageMode,
+		StoryView:  storyView,
+		Env:        resolved.env,
+		Policy:     resolved.policy,
+		DemoAPIKey: resolved.demoKey.APIKey,
 	})
 	renderer := deps.Renderer
 	if renderer == nil {
@@ -176,16 +185,6 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		if err != nil {
 			engine.Close()
 			return nil, err
-		}
-	}
-	var demoMeta *server.DemoMeta
-	if deps.Demo.Enabled {
-		demoMeta = &server.DemoMeta{
-			Enabled:          true,
-			ProviderLabel:    deps.Demo.ProviderLabel,
-			TermsURL:         deps.Demo.TermsURL,
-			PrivacyURL:       deps.Demo.PrivacyURL,
-			LockedConnection: string(deps.Demo.LockedConnection.ID),
 		}
 	}
 	handler := server.New(server.Deps{
@@ -207,29 +206,20 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Assets:             deps.Assets,
 		DataDirs:           deps.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
-		BrowserStorageMode: deps.BrowserStorageMode,
-		DemoMode:           deps.Demo.Enabled,
-		DemoMeta:           demoMeta,
+		Policy:             resolved.policy,
 		Log:                log,
 	})
 	return &App{
-		Handler:     handler,
-		Ledger:      ledger,
-		Games:       gameService,
-		Settings:    settingsService,
-		ConnTest:    connTestService,
-		Presets:     presetService,
-		Worlds:      worldCatalogue,
-		Characters:  characterCatalogue,
-		Personas:    personaCatalogue,
-		Triggers:    triggerCatalogue,
-		Objectives:  objectiveCatalogue,
-		Images:      imageCatalogue,
-		ActionCheck: actionCheckService,
-		Engine:      engine,
-		Steps:       steps,
-		StoryView:   storyView,
-		Reader:      reader,
-		Renderer:    renderer,
+		Handler:    handler,
+		Ledger:     ledger,
+		Games:      gameService,
+		Settings:   settingsService,
+		Presets:    presetService,
+		Worlds:     worldCatalogue,
+		Characters: characterCatalogue,
+		Personas:   personaCatalogue,
+		Engine:     engine,
+		StoryView:  storyView,
+		Reader:     reader,
 	}, nil
 }
