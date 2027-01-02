@@ -2234,6 +2234,20 @@ button.image-container.character-portrait:hover img {
     min-width: 0;
 }
 
+/* An error reads as one: not as a hint of the field. */
+.inline-error-slot:not(.connection-test-slot) .error-disclosure {
+    color: var(--color-accent-red);
+}
+
+.inline-error-slot:not(.connection-test-slot) .error-disclosure::before {
+    content: "⚠";
+    flex-shrink: 0;
+}
+
+:is(input, textarea, select)[aria-invalid="true"] {
+    border-color: var(--color-accent-red);
+}
+
 #command-form .inline-error-slot,
 #command-form .inline-error-slot .error-disclosure-message {
     font-size: var(--font-size-small);

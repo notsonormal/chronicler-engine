@@ -69,6 +69,7 @@ type fieldBlock struct {
 	Rows                            int
 	Placeholder                     string
 	Number                          bool
+	Min                             int
 	Suffix                          string
 }
 

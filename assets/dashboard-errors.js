@@ -17,6 +17,19 @@ function errorDisclosureNode(message, details) {
   return node;
 }
 
+// The field that an error is about: the one that the slot names, or the only one of its form.
+// Without either, the slot alone tells the error.
+function markInvalid(slot, invalid) {
+  const form = slot.closest("form");
+  if (!form) return;
+  const fields = form.querySelectorAll(slot.dataset.errorFor
+    ? '[name="' + slot.dataset.errorFor + '"]'
+    : "textarea, select, input:not([type=hidden], [type=checkbox], [type=radio], [type=submit], [type=button], [type=file])");
+  if (fields.length !== 1) return;
+  if (invalid) fields[0].setAttribute("aria-invalid", "true");
+  else fields[0].removeAttribute("aria-invalid");
+}
+
 function renderInlineError(slot, message, rawText) {
   if (!slot) return;
   const id = slot.dataset.errorSlot || "inline-error";
@@ -27,12 +40,14 @@ function renderInlineError(slot, message, rawText) {
   if (!rawText) node.classList.add("error-disclosure-plain");
   slot.replaceChildren(node);
   slot.hidden = false;
+  markInvalid(slot, true);
 }
 
 function clearInlineError(slot) {
   if (!slot) return;
   slot.innerHTML = "";
   slot.hidden = true;
+  markInvalid(slot, false);
 }
 
 function formSlotOf(elt) {

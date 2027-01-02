@@ -145,6 +145,8 @@ function showAtField(unsaved) {
   if (slot.querySelector(".error-disclosure-text")?.textContent !== unsaved.message) {
     renderInlineError(slot, unsaved.message, unsaved.detail);
   }
+  // A screen load can have kept the slot and drawn its field again.
+  markInvalid(slot, true);
   return form.checkVisibility();
 }
 

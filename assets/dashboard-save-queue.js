@@ -81,8 +81,9 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
   clearInlineError(anySlotOf(element));
   const unsaved = recordOf(element);
   // The browser reads what is not a number as no text, which would take the value away.
-  if (Array.from(element.querySelectorAll("input[type=number]")).some((field) => !field.checkValidity())) {
-    noteFailed(unsaved, "This is not a whole number, so it was not saved.", "", false);
+  const wrong = Array.from(element.querySelectorAll("input[type=number]")).find((field) => !field.checkValidity());
+  if (wrong) {
+    noteFailed(unsaved, "Use a whole number, " + wrong.min + " or higher. Not saved.", "", false);
     return;
   }
   const typed = noteQueued(unsaved, element);
