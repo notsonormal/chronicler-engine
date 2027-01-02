@@ -14,18 +14,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const cardCols = "name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image"
+const cardCols = "name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image,colour"
 
 type cardRow struct {
-	world, id, name, desc, pers, scen, sec, ex, inv, rels, prof, head string
+	world, id, name, desc, pers, scen, sec, ex, inv, rels, prof, head, colour string
 }
 
 func (r *cardRow) dests() []any {
-	return []any{&r.world, &r.id, &r.name, &r.desc, &r.pers, &r.scen, &r.sec, &r.ex, &r.inv, &r.rels, &r.prof, &r.head}
+	return []any{&r.world, &r.id, &r.name, &r.desc, &r.pers, &r.scen, &r.sec, &r.ex, &r.inv, &r.rels, &r.prof, &r.head, &r.colour}
 }
 
 func (r cardRow) args() []any {
-	return []any{r.world, r.id, r.name, r.desc, r.pers, r.scen, r.sec, r.ex, r.inv, r.rels, r.prof, r.head}
+	return []any{r.world, r.id, r.name, r.desc, r.pers, r.scen, r.sec, r.ex, r.inv, r.rels, r.prof, r.head, r.colour}
 }
 
 func newCardRow(world, id string, cs world.CardSheet) (cardRow, error) {
@@ -40,14 +40,14 @@ func newCardRow(world, id string, cs world.CardSheet) (cardRow, error) {
 	return cardRow{
 		world: world, id: id, name: cs.Name, desc: cs.Description, pers: cs.Personality,
 		scen: cs.Scenario, sec: cs.Secrets, ex: cs.ExampleDialogue, inv: inv, rels: rels,
-		prof: cs.ProfileImage, head: cs.HeadshotImage,
+		prof: cs.ProfileImage, head: cs.HeadshotImage, colour: cs.Colour,
 	}, nil
 }
 
 func (r cardRow) sheet() (world.CardSheet, error) {
 	cs := world.CardSheet{
 		Name: r.name, Description: r.desc, Personality: r.pers, Scenario: r.scen,
-		Secrets: r.sec, ExampleDialogue: r.ex, ProfileImage: r.prof, HeadshotImage: r.head,
+		Secrets: r.sec, ExampleDialogue: r.ex, ProfileImage: r.prof, HeadshotImage: r.head, Colour: r.colour,
 	}
 	var inv []string
 	if err := decodeJSON(r.inv, &inv); err != nil {
@@ -188,7 +188,7 @@ func putCharacter(ctx context.Context, q queryer, ch world.Character) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO characters(world_key,id,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+	_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO characters(world_key,id,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
 		row.args()...)
 	return err
 }
@@ -257,7 +257,7 @@ func putPersona(ctx context.Context, q queryer, p world.Persona) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO personas(world_key,persona_key,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+	_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO personas(world_key,persona_key,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
 		row.args()...)
 	return err
 }

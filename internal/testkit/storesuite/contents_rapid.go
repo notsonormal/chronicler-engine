@@ -57,7 +57,10 @@ func randomCardEdits(t *testing.T, design storetest.Design) {
 			persona := rapid.Bool().Draw(rt, label("persona"))
 			remove := rapid.Bool().Draw(rt, label("remove"))
 			id := rapid.SampledFrom([]string{"aria", "bram", "hero-alpha", "u1", "u2"}).Draw(rt, label("card"))
-			sheet := world.CardSheet{Name: rapid.SampledFrom([]string{"A", "B"}).Draw(rt, label("name"))}
+			sheet := world.CardSheet{
+				Name:   rapid.SampledFrom([]string{"A", "B"}).Draw(rt, label("name")),
+				Colour: rapid.SampledFrom([]string{"", "#ff9ecb", "#7fd9ff", "#112233"}).Draw(rt, label("colour")),
+			}
 			img := rapid.IntRange(-1, len(images)-1).Draw(rt, label("image"))
 			if img >= 0 {
 				sheet.HeadshotImage = world.UploadedImagePrefix + images[img].Hash

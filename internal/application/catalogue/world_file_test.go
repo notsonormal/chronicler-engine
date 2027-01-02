@@ -209,6 +209,7 @@ func TestWorldExportImportCoversEveryDomainField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_b", Static: "Rival"}},
 			ProfileImage:    catalogue.PathFor(charProf.Hash),
 			HeadshotImage:   catalogue.PathFor(charHead.Hash),
+			Colour:          "#ff9ecb",
 		},
 	}
 	inPersona := world.Persona{
@@ -225,6 +226,7 @@ func TestWorldExportImportCoversEveryDomainField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_a", Static: "Ally"}},
 			ProfileImage:    catalogue.PathFor(persProf.Hash),
 			HeadshotImage:   catalogue.PathFor(persHead.Hash),
+			Colour:          "#7fd9ff",
 		},
 	}
 	nudgeTrigger := world.Trigger{

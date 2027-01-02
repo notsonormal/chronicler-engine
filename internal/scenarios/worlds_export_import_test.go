@@ -118,6 +118,7 @@ func seedRichExportableWorld(a *harness.App, key ident.WorldKey) {
 	for k, v := range map[string]string{
 		"id":          "hero_ally",
 		"name":        "Hero Ally",
+		"colour":      " #FF9ECB ",
 		"description": "Uploaded portrait character.",
 	} {
 		if err := mw.WriteField(k, v); err != nil {
@@ -257,7 +258,7 @@ func TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically(t *testing.
 	w.Objectives = []world.Objective{{Key: "o1", Direction: "Wind the clock.", DoneWhen: "The clock chimed."}}
 
 	src := appWithSingleWorld(t, w, func(s *ports.Shipped) {
-		s.Personas = []world.Persona{{Key: "wp_src", WorldKey: "export_src", CardSheet: world.CardSheet{Name: "Detective"}}}
+		s.Personas = []world.Persona{{Key: "wp_src", WorldKey: "export_src", CardSheet: world.CardSheet{Name: "Detective", Colour: "#7fd9ff"}}}
 	})
 	seedRichExportableWorld(src, "export_src")
 	expRec := src.Get("/worlds/export_src/export")
@@ -286,18 +287,21 @@ func TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically(t *testing.
 	if len(gotW.Triggers) != 1 || len(gotW.Lorebook.Entries) != 1 || len(gotW.Objectives) != 1 {
 		t.Fatalf("imported world sections missing: %+v", gotW)
 	}
-	if len(got.Characters) != 1 || got.Characters[0].ID != "hero_ally" {
+	if len(got.Characters) != 1 || got.Characters[0].ID != "hero_ally" || got.Characters[0].Colour != "#ff9ecb" {
 		t.Fatalf("imported chars = %+v", got.Characters)
 	}
 	charEdit := getHTML(t, dst, "/fragment/worlds/export_src/characters/hero_ally/edit")
 	if !strings.Contains(charEdit, `name="headshot_image" value="`+world.UploadedImagePrefix) {
 		t.Fatalf("imported character edit missing uploaded headshot /images/<hash>:\n%s", charEdit)
 	}
-	if len(got.Personas) != 1 || got.Personas[0].Key != "wp_src" || got.Personas[0].WorldKey != "export_src" {
+	if !strings.Contains(charEdit, `name="colour" value="#ff9ecb"`) {
+		t.Fatalf("imported character edit missing colour #ff9ecb:\n%s", charEdit)
+	}
+	if len(got.Personas) != 1 || got.Personas[0].Key != "wp_src" || got.Personas[0].WorldKey != "export_src" || got.Personas[0].Colour != "#7fd9ff" {
 		t.Fatalf("imported personas = %+v", got.Personas)
 	}
 	persEdit := getHTML(t, dst, "/fragment/worlds/export_src/personas/wp_src/edit")
-	contains(t, persEdit, `value="Detective"`, "World: Edited Shipped World")
+	contains(t, persEdit, `value="Detective"`, `name="colour" value="#7fd9ff"`, "World: Edited Shipped World")
 }
 
 // [docs/specs/worlds.md] SCENARIO: 32

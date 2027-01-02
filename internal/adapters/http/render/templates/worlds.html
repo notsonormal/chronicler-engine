@@ -161,6 +161,7 @@
 <section class="world-block"><h4>Scenario</h4>{{if .Scenario}}<p>{{.Scenario}}</p>{{else}}<p class="muted">Empty.</p>{{end}}</section>
 <section class="world-block"><h4>Example dialogue</h4>{{if .ExampleDialogue}}<p>{{.ExampleDialogue}}</p>{{else}}<p class="muted">Empty.</p>{{end}}</section>
 <section class="world-block"><h4>Secrets <span class="muted">— hidden from the other Characters at the start</span></h4>{{if .Secrets}}<p>{{.Secrets}}</p>{{else}}<p class="muted">Empty.</p>{{end}}</section>
+<section class="world-block"><h4>Speech colour</h4>{{if .Colour}}<p class="world-colour-preview"><span class="world-colour-swatch" style="background: {{.Colour}}" aria-hidden="true"></span><code>{{.Colour}}</code>{{if .ColourLowContrast}} <span class="muted">(too dark for narration — uses palette)</span>{{end}}</p>{{else}}<p class="muted">Palette (default).</p>{{end}}</section>
 {{if .ShowRelationships}}<section class="world-block">
 <h4>Relationships</h4>
 {{if not .Relationships}}<p class="muted">None.</p>

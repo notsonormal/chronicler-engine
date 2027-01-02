@@ -167,7 +167,7 @@ func exportWorld(w world.World, per world.Persona, chars []world.Character) Worl
 		Persona: Persona{
 			Key: per.Key, WorldKey: per.WorldKey, Name: per.Name, Description: per.Description, Personality: per.Personality,
 			Scenario: per.Scenario, Secrets: per.Secrets, ExampleDialogue: per.ExampleDialogue, Inventory: list(per.Inventory),
-			Relationships: exportRels(per.Relationships), ProfileImage: per.ProfileImage, HeadshotImage: per.HeadshotImage,
+			Relationships: exportRels(per.Relationships), ProfileImage: per.ProfileImage, HeadshotImage: per.HeadshotImage, Colour: per.Colour,
 		},
 		Characters: make([]Character, 0, len(chars)),
 	}
@@ -185,7 +185,7 @@ func exportWorld(w world.World, per world.Persona, chars []world.Character) Worl
 		out.Characters = append(out.Characters, Character{
 			ID: c.ID, Name: c.Name, Description: c.Description, Personality: c.Personality, Scenario: c.Scenario,
 			Secrets: c.Secrets, ExampleDialogue: c.ExampleDialogue, Inventory: list(c.Inventory),
-			Relationships: exportRels(c.Relationships), ProfileImage: c.ProfileImage, HeadshotImage: c.HeadshotImage,
+			Relationships: exportRels(c.Relationships), ProfileImage: c.ProfileImage, HeadshotImage: c.HeadshotImage, Colour: c.Colour,
 		})
 	}
 	return out

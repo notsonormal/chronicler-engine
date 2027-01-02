@@ -13,6 +13,7 @@ type Speaker struct {
 	Key       string
 	Name      string
 	Image     string
+	Colour    string
 	IsPersona bool
 }
 
@@ -45,6 +46,7 @@ func NewSpeakerRoster(chars []world.Character, persona *world.Persona) SpeakerRo
 			Key:       characterSpeakerKey(ch),
 			Name:      strings.TrimSpace(ch.Name),
 			Image:     ch.PreferredImage(),
+			Colour:    ch.Colour,
 			IsPersona: false,
 		})
 	}
@@ -53,6 +55,7 @@ func NewSpeakerRoster(chars []world.Character, persona *world.Persona) SpeakerRo
 			Key:       "persona",
 			Name:      strings.TrimSpace(persona.Name),
 			Image:     persona.PreferredImage(),
+			Colour:    persona.Colour,
 			IsPersona: true,
 		})
 	}

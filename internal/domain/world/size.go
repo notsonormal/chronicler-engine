@@ -78,7 +78,7 @@ func (w World) Bytes() int64 {
 // Bytes says about how much memory the card takes.
 func (s CardSheet) Bytes() int64 {
 	n := int64(len(s.Name)+len(s.Description)+len(s.Personality)+len(s.Scenario)+
-		len(s.ExampleDialogue)+len(s.Secrets)+len(s.ProfileImage)+len(s.HeadshotImage)) +
+		len(s.ExampleDialogue)+len(s.Secrets)+len(s.ProfileImage)+len(s.HeadshotImage)+len(s.Colour)) +
 		cardBytes + stringsBytes(s.Inventory) + int64(len(s.Relationships))*relationshipBytes
 	for _, rel := range s.Relationships {
 		n += int64(len(rel.With) + len(rel.Static))

@@ -396,3 +396,78 @@ func TestSpeakerLinesPreserveRawTextAcrossEditRewriteImpersonateExportAndPrompt(
 		t.Fatalf("exported game.json missing raw text %q", editedRaw)
 	}
 }
+
+// [docs/specs/speaker_lines.md] SCENARIO: 4
+func TestSpeakerLinesUseReadableCardColourAndFallBackToPalette(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		s.Presets = append(s.Presets, preset.Preset{
+			ID:             "sys_speaker_on",
+			Name:           "Speaker On",
+			Type:           preset.System,
+			Role:           "Narrator.",
+			AllowedModes:   []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
+			ResponseLength: preset.LengthModerate,
+			SpeakerMarkup:  true,
+		})
+		bundle := s.DefaultSettings.ModeDefaults[world.ModeNovel]
+		bundle.System = "sys_speaker_on"
+		s.DefaultSettings.ModeDefaults[world.ModeNovel] = bundle
+		w := &s.Worlds[0]
+		w.SystemPreset = "sys_speaker_on"
+		w.Scenarios[0].Text = "Aria: \"Opening line.\""
+		w.Characters = []world.Character{
+			{
+				ID:        "aria",
+				WorldKey:  w.Key,
+				CardSheet: world.CardSheet{Name: "Aria", Colour: "#aabbcc"},
+			},
+			{
+				ID:        "bram",
+				WorldKey:  w.Key,
+				CardSheet: world.CardSheet{Name: "Bram", Colour: "#222244"},
+			},
+			{
+				ID:        "cora",
+				WorldKey:  w.Key,
+				CardSheet: world.CardSheet{Name: "Cora"},
+			},
+		}
+		for i := range s.Personas {
+			if s.Personas[i].WorldKey == w.Key || s.Personas[i].Key == "amy" {
+				s.Personas[i].Name = "Julian"
+				s.Personas[i].Colour = "#ffd17a"
+			}
+		}
+	}))
+
+	a.Model.Queue("narration", mock.Reply{
+		Text: "Aria: \"Card colour.\"\nBram: \"Dark fallback.\"\nCora: \"Empty fallback.\"\nJulian: \"Persona card colour.\"",
+	})
+	a.Run("speak")
+
+	for label, body := range map[string]string{
+		"story-log":     a.Screen("story-log"),
+		"story-history": a.Screen("story-history&history_page=1"),
+	} {
+		if !strings.Contains(body, `--speaker-color: #aabbcc`) {
+			t.Errorf("%s missing Aria readable card colour #aabbcc:\n%s", label, body)
+		}
+		if !strings.Contains(body, `--speaker-color: #ffd17a`) {
+			t.Errorf("%s missing Julian persona card colour #ffd17a:\n%s", label, body)
+		}
+		if strings.Contains(body, `#222244`) {
+			t.Errorf("%s must not use low-contrast dark colour #222244:\n%s", label, body)
+		}
+		matches := speakerStyleRe.FindAllStringSubmatch(body, -1)
+		// Opening (Aria) + 4 lines in Narration = 5 speaker-line blocks.
+		if len(matches) != 5 {
+			t.Fatalf("%s speaker-line count = %d, want 5\n%s", label, len(matches), body)
+		}
+		bramColor := matches[2][1]
+		coraColor := matches[3][1]
+		if !world.HasReadableDarkContrast(bramColor) || !world.HasReadableDarkContrast(coraColor) || bramColor == coraColor {
+			t.Errorf("%s fallback colours bram=%q cora=%q invalid or colliding", label, bramColor, coraColor)
+		}
+	}
+}

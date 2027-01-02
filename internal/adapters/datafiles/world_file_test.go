@@ -133,6 +133,7 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_b", Static: "Rival"}},
 			ProfileImage:    "data/images/field_world/char_p.png",
 			HeadshotImage:   "data/images/field_world/char_h.png",
+			Colour:          "#ff9ecb",
 		},
 	}
 	inPersona := world.Persona{
@@ -149,6 +150,7 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_a", Static: "Ally"}},
 			ProfileImage:    "data/images/field_world/pers_p.png",
 			HeadshotImage:   "data/images/field_world/pers_h.png",
+			Colour:          "#7fd9ff",
 		},
 	}
 

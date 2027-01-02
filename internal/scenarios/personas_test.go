@@ -73,6 +73,7 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 	rec := postMultipart(t, a, "/worlds/redmist_estate/personas", map[string]string{
 		"key":              "clara_redmist",
 		"name":             "  Clara Redmist  ",
+		"colour":           " #7FD9FF ",
 		"description":      "Heir to Redmist.",
 		"personality":      "Sharp and guarded.",
 		"scenario":         "Returns after seven years.",
@@ -90,6 +91,7 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 	clara := worldPersonaForm(t, a, "redmist_estate", "clara_redmist")
 	if !strings.Contains(clara.Sub, "World: Redmist Estate") ||
 		clara.Fields["name"] != "Clara Redmist" ||
+		clara.Fields["colour"] != "#7fd9ff" ||
 		clara.Fields["description"] != "Heir to Redmist." ||
 		clara.Fields["personality"] != "Sharp and guarded." ||
 		clara.Fields["scenario"] != "Returns after seven years." ||
@@ -114,6 +116,7 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 	kai := freePersonaForm(t, a, "nomad_kai")
 	if !strings.Contains(kai.Sub, "Free Persona (no World)") ||
 		kai.Fields["name"] != "Nomad Kai" ||
+		kai.Fields["colour"] != "" ||
 		kai.Fields["description"] != "" ||
 		kai.Fields["personality"] != "" ||
 		kai.Fields["scenario"] != "" ||
@@ -165,6 +168,9 @@ func TestCreatingPersonaRefusesBlankNameBadDuplicateAndDeletedSeedKeysAndSamePla
 			assertRejected("bad key "+badKey, path, map[string]string{"key": badKey, "name": "Valid Name"})
 		}
 		assertRejected("deleted seed key", path, map[string]string{"key": "removed_persona", "name": "Other Name"})
+		for _, badColour := range []string{"red", "#fff", "#12345g"} {
+			assertRejected("bad colour "+badColour, path, map[string]string{"key": "bad_colour_pers", "name": "Unique Colour Name", "colour": badColour})
+		}
 	}
 	assertRejected("dup world vs free key", "/worlds/test/personas", map[string]string{"key": "test_player", "name": "Unique World Name"})
 	assertRejected("dup free vs world key", "/personas", map[string]string{"key": "test_resident", "name": "Unique Free Name"})

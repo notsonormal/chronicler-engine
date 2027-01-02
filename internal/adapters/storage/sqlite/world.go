@@ -481,12 +481,12 @@ func (c *catalogStore) insertWorldImport(ctx context.Context, q queryer, imp por
 		return err
 	}
 	for _, row := range charRows {
-		if _, err := q.ExecContext(ctx, "INSERT INTO characters(world_key,id,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
+		if _, err := q.ExecContext(ctx, "INSERT INTO characters(world_key,id,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
 			return err
 		}
 	}
 	for _, row := range persRows {
-		if _, err := q.ExecContext(ctx, "INSERT INTO personas(world_key,persona_key,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
+		if _, err := q.ExecContext(ctx, "INSERT INTO personas(world_key,persona_key,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
 			return err
 		}
 	}

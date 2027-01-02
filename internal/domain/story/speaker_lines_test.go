@@ -457,3 +457,22 @@ func TestParseSpeakerLinesGoldenStructures(t *testing.T) {
 		}
 	})
 }
+
+func TestNewSpeakerRosterCarriesColour(t *testing.T) {
+	t.Parallel()
+	roster := story.NewSpeakerRoster(
+		[]world.Character{
+			{ID: "aria", CardSheet: world.CardSheet{Name: "Aria", Colour: "#ff9ecb"}},
+			{ID: "bram", CardSheet: world.CardSheet{Name: "Bram"}},
+		},
+		&world.Persona{Key: "hero", CardSheet: world.CardSheet{Name: "Rowan", Colour: "#7fd9ff"}},
+	)
+	speakers := roster.Speakers()
+	if len(speakers) != 3 {
+		t.Fatalf("speakers = %d, want 3", len(speakers))
+	}
+	if speakers[0].Colour != "#ff9ecb" || speakers[1].Colour != "" || speakers[2].Colour != "#7fd9ff" {
+		t.Fatalf("speaker colours = [%q %q %q], want [#ff9ecb \"\" #7fd9ff]",
+			speakers[0].Colour, speakers[1].Colour, speakers[2].Colour)
+	}
+}

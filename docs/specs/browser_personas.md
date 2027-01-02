@@ -54,3 +54,15 @@ And the folded Free Personas node opens, so the copy is visible in the tree
 And the preview pane is scrolled to its top
 And the copy's editor opens with its copied fields and the screen converges without another reload
 ```
+
+#### Scenario 5: Persona speech colour can be set with the picker, cleared with None, and stays free of overflow at 1280 and 375 px
+
+```gherkin
+Given the Worlds tab is open and the Persona editor is open on a Persona with no speech colour
+When the user checks the editor at 1280 px and 375 px widths
+Then neither the page nor the editor dialog overflows horizontally
+When the user chooses "#8ee6a8" in the colour picker and submits Save
+Then the hex input updates to "#8ee6a8", None becomes enabled, and the Persona preview shows "#8ee6a8"
+When the user reopens Edit, clicks None, and submits Save
+Then the hex input clears to "", None becomes disabled, and the Persona preview returns to the palette default
+```

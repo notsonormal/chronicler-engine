@@ -112,6 +112,7 @@ type Persona struct {
 	Relationships   []Relationship   `json:"relationships,omitempty"`
 	ProfileImage    string           `json:"profile_image,omitempty"`
 	HeadshotImage   string           `json:"headshot_image,omitempty"`
+	Colour          string           `json:"colour,omitempty"`
 }
 
 type Character struct {
@@ -126,6 +127,7 @@ type Character struct {
 	Relationships   []Relationship    `json:"relationships,omitempty"`
 	ProfileImage    string            `json:"profile_image,omitempty"`
 	HeadshotImage   string            `json:"headshot_image,omitempty"`
+	Colour          string            `json:"colour,omitempty"`
 }
 
 type Relationship struct {

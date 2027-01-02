@@ -33,6 +33,7 @@ func (c cardSubmission) sheetAndInventory() (world.CardSheet, []string) {
 		Secrets:         c.fields["secrets"],
 		ProfileImage:    c.fields["profile_image"],
 		HeadshotImage:   c.fields["headshot_image"],
+		Colour:          c.fields["colour"],
 	}, world.CleanInventory(c.fields["inventory"])
 }
 

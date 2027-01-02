@@ -58,13 +58,16 @@ func testEditSeesCards(t *testing.T, design storetest.Design) {
 			if c.World.Key != "alpha" || c.World.Characters != nil || c.Characters["aria"].Name != "Aria" {
 				t.Errorf("the edit sees %+v", c)
 			}
-			c.Characters["cora"] = world.CardSheet{Name: "Cora"}
-			c.Personas["second"] = world.CardSheet{Name: "Second"}
+			c.Characters["cora"] = world.CardSheet{Name: "Cora", Colour: "#ff9ecb"}
+			c.Personas["second"] = world.CardSheet{Name: "Second", Colour: "#7fd9ff"}
 			delete(c.Characters, "bram")
 			return nil
 		}))
 		got := readContents(ctx, t, env.Store)
-		if !slices.Equal(slices.Sorted(maps.Keys(got.Characters)), []ident.CharacterID{"aria", "cora"}) || got.Personas["second"].Name != "Second" {
+		if !slices.Equal(slices.Sorted(maps.Keys(got.Characters)), []ident.CharacterID{"aria", "cora"}) ||
+			got.Characters["cora"].Colour != "#ff9ecb" ||
+			got.Personas["second"].Name != "Second" ||
+			got.Personas["second"].Colour != "#7fd9ff" {
 			t.Fatalf("stored cards = %+v", got)
 		}
 		p, err := env.Store.Persona(ctx, "second")

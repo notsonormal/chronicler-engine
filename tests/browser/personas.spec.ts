@@ -311,3 +311,65 @@ test("copying a Persona selects the copy and opens its editor", needsLayout, asy
   await expect(dialog.locator("#persona-name")).toHaveValue("Test Resident");
   await expect(dialog.locator("#persona-description")).toHaveValue(longDesc);
 });
+
+// [docs/specs/browser_personas.md] SCENARIO: 5
+test("Persona speech colour can be set via picker, cleared via None, and fits 1280 and 375 px viewports", needsLayout, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+  await expandRedmistAndSelectJulian(page);
+
+  await page.locator("#world-persona-edit-open-redmist_estate-julian").click();
+  const dialog = page.locator("#edit-dialog");
+  const picker = dialog.locator("#persona-colour-picker");
+  const hexInput = dialog.locator("#persona-colour");
+  const noneBtn = dialog.locator("[data-colour-none]");
+
+  await expect(hexInput).toHaveValue("");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
+  await expect(picker).toHaveClass(/is-unset/);
+
+  for (const vp of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(vp);
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(vp.width);
+    const overflow = await dialog.evaluate((el) => ({
+      doc: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      dlg: el.scrollWidth > el.clientWidth,
+    }));
+    expect(overflow.doc, `document overflow at ${vp.width}`).toBe(false);
+    expect(overflow.dlg, `dialog overflow at ${vp.width}`).toBe(false);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await picker.fill("#8ee6a8");
+  await expect(hexInput).toHaveValue("#8ee6a8");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "false");
+  await expect(picker).not.toHaveClass(/is-unset/);
+
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".world-pane")).toContainText("#8ee6a8");
+
+  await page.locator("#world-persona-edit-open-redmist_estate-julian").click();
+  await expect(hexInput).toHaveValue("#8ee6a8");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "false");
+
+  await noneBtn.click();
+  await expect(hexInput).toHaveValue("");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
+  await expect(picker).toHaveClass(/is-unset/);
+
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".world-pane")).toContainText("Palette (default).");
+
+  await page.locator("#world-persona-edit-open-redmist_estate-julian").click();
+  await expect(hexInput).toHaveValue("");
+});

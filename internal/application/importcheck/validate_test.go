@@ -129,6 +129,16 @@ func TestGameImportValidateHistoryCutsAndPlayerChanges(t *testing.T) {
 			},
 			want: "Unknown events setting",
 		},
+		{
+			name: "invalid free persona colour",
+			mutate: func(imp *ports.GameImport) {
+				imp.FreePersona = &world.Persona{
+					Key:       "p1",
+					CardSheet: world.CardSheet{Name: "Hero", Colour: "red"},
+				}
+			},
+			want: "hex",
+		},
 	}
 
 	for _, tc := range cases {
@@ -142,6 +152,38 @@ func TestGameImportValidateHistoryCutsAndPlayerChanges(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %q, want substring %q", err.Error(), tc.want)
+			}
+		})
+	}
+}
+
+func TestWorldImportRejectsInvalidCardColour(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		imp  ports.WorldImport
+	}{
+		{
+			name: "character bad colour",
+			imp: ports.WorldImport{
+				World:      world.World{WorldMeta: world.WorldMeta{Key: "w1"}},
+				Characters: []world.Character{{WorldKey: "w1", ID: "c1", CardSheet: world.CardSheet{Name: "C1", Colour: "#fff"}}},
+			},
+		},
+		{
+			name: "persona bad colour",
+			imp: ports.WorldImport{
+				World:    world.World{WorldMeta: world.WorldMeta{Key: "w1"}},
+				Personas: []world.Persona{{WorldKey: "w1", Key: "p1", CardSheet: world.CardSheet{Name: "P1", Colour: "#zzzzzz"}}},
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := importcheck.ValidateWorldImport(tc.imp)
+			if !errors.Is(err, errtext.ErrInvalidInput) {
+				t.Fatalf("err = %v, want ErrInvalidInput", err)
 			}
 		})
 	}

@@ -15,6 +15,7 @@
     "secrets": { "type": "string" },
     "profile_image": { "type": ["string", "null"] },
     "headshot_image": { "type": ["string", "null"] },
+    "colour": { "type": "string", "pattern": "^$|^#[0-9a-fA-F]{6}$" },
     "inventory": {
       "type": "array",
       "items": { "type": "string" }

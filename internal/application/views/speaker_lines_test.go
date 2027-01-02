@@ -153,3 +153,89 @@ func TestSpeakerLinesSharedBetweenStoryLogAndStoryHistory(t *testing.T) {
 		t.Fatalf("expected nil SpeakerParts when preset missing, got %+v", logAfter.Entries[2].SpeakerParts)
 	}
 }
+
+func TestSpeakerLinesUseCardColourWhenReadableAndFallBackToPalette(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	f := newHistoryFixture(t, func(s *ports.Shipped) {
+		s.Presets = append(s.Presets, preset.Preset{
+			ID:            "sys_on",
+			Name:          "Speaker On",
+			Type:          preset.System,
+			AllowedModes:  []world.NarratorMode{world.ModeNovel},
+			SpeakerMarkup: true,
+		})
+		bundle := s.DefaultSettings.ModeDefaults[world.ModeNovel]
+		bundle.System = "sys_on"
+		s.DefaultSettings.ModeDefaults[world.ModeNovel] = bundle
+		s.Worlds[0].SystemPreset = "sys_on"
+
+		// Characters: Ann readable uppercase, Bob low-contrast dark, Cora empty.
+		s.Characters[0].Colour = " #AABBCC "
+		s.Characters[1].Colour = "#222244"
+		s.Characters = append(s.Characters, world.Character{
+			ID:        "cora",
+			WorldKey:  "tower",
+			CardSheet: world.CardSheet{Name: "Cora"},
+		})
+		for i := range s.Personas {
+			if s.Personas[i].Key == "amy" {
+				s.Personas[i].Colour = "#8EE6A8"
+			}
+		}
+	})
+
+	if err := f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+		g, err := tx.Game()
+		if err != nil {
+			return err
+		}
+		g.Settings.Presets.System = "sys_on"
+		if err := tx.UpdateGameSettings(g.DisplayName, g.Settings); err != nil {
+			return err
+		}
+		_, err = tx.SaveText(story.NewMessage{
+			Kind: story.MessageNarration,
+			Swipe: story.NewSwipe{
+				Text:  "Ann: \"Readable.\"\nBob: \"Too dark.\"\nCora: \"No colour.\"\nAmy: \"Persona colour.\"",
+				State: story.SwipeState{CurrentRoomID: "roof"},
+			},
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	logView, err := f.reader.StoryLog(ctx, f.game, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	histView, err := f.reader.StoryHistory(ctx, f.game, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	logParts := logView.Entries[1].SpeakerParts
+	histParts := histView.Entries[1].SpeakerParts
+	if len(logParts) != 4 || len(histParts) != 4 {
+		t.Fatalf("parts log=%d hist=%d, want 4", len(logParts), len(histParts))
+	}
+	if logParts[0].Color != "#aabbcc" || histParts[0].Color != "#aabbcc" {
+		t.Errorf("Ann color log=%q hist=%q, want #aabbcc", logParts[0].Color, histParts[0].Color)
+	}
+	if logParts[1].Color == "" || logParts[1].Color == "#222244" || !world.HasReadableDarkContrast(logParts[1].Color) {
+		t.Errorf("Bob low-contrast colour should fall back to readable palette, got %q", logParts[1].Color)
+	}
+	if logParts[2].Color == "" || logParts[2].Color == logParts[1].Color || !world.HasReadableDarkContrast(logParts[2].Color) {
+		t.Errorf("Cora fallback colour %q should be distinct from Bob (%q) and readable", logParts[2].Color, logParts[1].Color)
+	}
+	if logParts[3].Color != "#8ee6a8" || histParts[3].Color != "#8ee6a8" {
+		t.Errorf("Amy persona color log=%q hist=%q, want #8ee6a8", logParts[3].Color, histParts[3].Color)
+	}
+	for i := range logParts {
+		if logParts[i].Color != histParts[i].Color {
+			t.Errorf("part %d colour mismatch log=%q hist=%q", i, logParts[i].Color, histParts[i].Color)
+		}
+	}
+}

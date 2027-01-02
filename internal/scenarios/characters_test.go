@@ -196,6 +196,7 @@ func TestCreatingACharacterSavesFieldsTrimsNameAndCleansInventoryAndRelationship
 	rec := postMultipart(t, a, "/worlds/redmist_estate/characters", map[string]string{
 		"id":                 "elara_vance",
 		"name":               "  Elara Vance  ",
+		"colour":             " #FF9ECB ",
 		"description":        "Keeper of lanterns.",
 		"personality":        "Measured and sharp.",
 		"scenario":           "Arrives at dusk.",
@@ -213,6 +214,7 @@ func TestCreatingACharacterSavesFieldsTrimsNameAndCleansInventoryAndRelationship
 
 	got := requireChar(t, a, "redmist_estate", "elara_vance")
 	if got.Name != "Elara Vance" ||
+		got.Colour != "#ff9ecb" ||
 		got.Description != "Keeper of lanterns." ||
 		got.Personality != "Measured and sharp." ||
 		got.Scenario != "Arrives at dusk." ||
@@ -266,6 +268,9 @@ func TestCreatingACharacterRefusesBlankNamesBadDuplicateAndDeletedSeedKeysAndDup
 	assertRejected("duplicate name", map[string]string{"id": "unique_key", "name": "  test character  "})
 	assertRejected("duplicate key", map[string]string{"id": "character_1", "name": "Other Name"})
 	assertRejected("deleted seed key", map[string]string{"id": "removed_seed", "name": "Other Name"})
+	for _, badColour := range []string{"red", "#fff", "#12345g"} {
+		assertRejected("bad colour "+badColour, map[string]string{"id": "bad_colour_char", "name": "Unique Name", "colour": badColour})
+	}
 }
 
 // [docs/specs/characters.md] SCENARIO: 3
@@ -283,6 +288,7 @@ func TestEditingACharacterSavesUpdatesKeepsKeyAndPreservesMissingRelationships(t
 	rec := postMultipart(t, a, "/worlds/redmist_estate/characters/gabriella", map[string]string{
 		"id":                 "hijack",
 		"name":               "  Gabriella Updated  ",
+		"colour":             "#7FD9FF",
 		"description":        "New description",
 		"personality":        "New personality",
 		"scenario":           "New scenario",
@@ -297,7 +303,7 @@ func TestEditingACharacterSavesUpdatesKeepsKeyAndPreservesMissingRelationships(t
 	expectBumped(t, a, before, rec)
 
 	got := requireChar(t, a, "redmist_estate", "gabriella")
-	if got.ID != "gabriella" || got.Name != "Gabriella Updated" || got.Description != "New description" ||
+	if got.ID != "gabriella" || got.Name != "Gabriella Updated" || got.Colour != "#7fd9ff" || got.Description != "New description" ||
 		strings.Join(got.Inventory, "|") != "key|fan" ||
 		len(got.Relationships) != 1 || got.Relationships[0].With != "ghost_char" || got.Relationships[0].Static != "Still remembered." {
 		t.Fatalf("unexpected updated character: %+v", got)

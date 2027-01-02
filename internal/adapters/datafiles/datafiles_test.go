@@ -839,3 +839,49 @@ func TestSettingsJsonRefusesConnectionFieldsAndNamesConnectionsJson(t *testing.T
 		}
 	}
 }
+
+func TestLoadShippedValidatesAndNormalizesCardColour(t *testing.T) {
+	t.Parallel()
+	validFS := fstest.MapFS{
+		"worlds/a/world.json": {Data: []byte(`{"id":"a","name":"A","characters_dir":"a"}`)},
+		"characters/a/c.json": {Data: []byte(`{"id":"c","name":"Char","colour":" #FF9ECB "}`)},
+		"personas/a/p.json":   {Data: []byte(`{"name":"Pers","colour":" #7FD9FF "}`)},
+	}
+	got, err := datafiles.LoadShipped(validFS)
+	if err != nil {
+		t.Fatalf("LoadShipped valid colour: %v", err)
+	}
+	if len(got.Characters) != 1 || got.Characters[0].Colour != "#ff9ecb" {
+		t.Fatalf("character colour = %+v, want #ff9ecb", got.Characters)
+	}
+	if len(got.Personas) != 1 || got.Personas[0].Colour != "#7fd9ff" {
+		t.Fatalf("persona colour = %+v, want #7fd9ff", got.Personas)
+	}
+
+	for _, tc := range []struct {
+		name string
+		fsys fstest.MapFS
+	}{
+		{
+			name: "bad character colour",
+			fsys: fstest.MapFS{
+				"worlds/a/world.json": {Data: []byte(`{"id":"a","name":"A","characters_dir":"a"}`)},
+				"characters/a/c.json": {Data: []byte(`{"id":"c","name":"Char","colour":"red"}`)},
+			},
+		},
+		{
+			name: "bad persona colour",
+			fsys: fstest.MapFS{
+				"worlds/a/world.json": {Data: []byte(`{"id":"a","name":"A"}`)},
+				"personas/a/p.json":   {Data: []byte(`{"name":"Pers","colour":"#12345g"}`)},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := datafiles.LoadShipped(tc.fsys); err == nil {
+				t.Fatalf("LoadShipped(%s) succeeded, want error", tc.name)
+			}
+		})
+	}
+}

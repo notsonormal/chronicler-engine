@@ -121,6 +121,10 @@ func NewPersonaWrite(had *Persona, p Persona, images []Image) (PersonaWrite, err
 	if !p.IsFree() {
 		return PersonaWrite{}, errtext.Wrap(errtext.ErrInvalidInput, "a World Persona is written with its World")
 	}
+	colour, err := ParseCardColour(p.Colour)
+	if err != nil {
+		return PersonaWrite{}, errtext.Wrap(errtext.ErrInvalidInput, err.Error())
+	}
 	var held []string
 	if had != nil {
 		if !had.IsFree() {
@@ -132,5 +136,7 @@ func NewPersonaWrite(had *Persona, p Persona, images []Image) (PersonaWrite, err
 	if err != nil {
 		return PersonaWrite{}, err
 	}
-	return PersonaWrite{Persona: p.Clone(), Images: named, NeedImages: MissingRefs(held, p.UploadedImageRefs())}, nil
+	cp := p.Clone()
+	cp.Colour = colour
+	return PersonaWrite{Persona: cp, Images: named, NeedImages: MissingRefs(held, p.UploadedImageRefs())}, nil
 }

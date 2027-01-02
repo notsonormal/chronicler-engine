@@ -160,6 +160,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_b", Static: "Rival"}},
 			ProfileImage:    imgRef,
 			HeadshotImage:   imgRef,
+			Colour:          "#ff9ecb",
 		},
 	}
 	inPersona := world.Persona{
@@ -176,6 +177,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_a", Static: "Ally"}},
 			ProfileImage:    imgRef,
 			HeadshotImage:   imgRef,
+			Colour:          "#7fd9ff",
 		},
 	}
 	inPreset := preset.Preset{
@@ -1101,6 +1103,9 @@ func TestBrowserStorageStateValidationRejectsMalformedInputs(t *testing.T) {
 		{"bad_char_world_key", datafiles.BrowserStorageState{
 			Characters: []world.Character{{WorldKey: "../bad", ID: "aria", CardSheet: world.CardSheet{Name: "Aria"}}},
 		}, "invalid or duplicate character"},
+		{"bad_char_colour", datafiles.BrowserStorageState{
+			Characters: []world.Character{{WorldKey: "w1", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", Colour: "red"}}},
+		}, "hex"},
 		{"duplicate_char", datafiles.BrowserStorageState{
 			Characters: []world.Character{
 				{WorldKey: "w1", ID: "aria", CardSheet: world.CardSheet{Name: "Aria"}},
@@ -1116,6 +1121,9 @@ func TestBrowserStorageStateValidationRejectsMalformedInputs(t *testing.T) {
 		{"bad_persona_world_key", datafiles.BrowserStorageState{
 			Personas: []world.Persona{{Key: "hero", WorldKey: "../bad", CardSheet: world.CardSheet{Name: "Hero"}}},
 		}, "has invalid world key"},
+		{"bad_persona_colour", datafiles.BrowserStorageState{
+			Personas: []world.Persona{{Key: "hero", CardSheet: world.CardSheet{Name: "Hero", Colour: "#fff"}}},
+		}, "hex"},
 		{"preset_empty_id", datafiles.BrowserStorageState{
 			Presets: []preset.Preset{validPreset("")},
 		}, "invalid or duplicate custom preset"},

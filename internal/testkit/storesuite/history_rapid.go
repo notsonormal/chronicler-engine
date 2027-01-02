@@ -148,11 +148,12 @@ func undoRandomEdits(rt *rapid.T, design storetest.Design, shipped ports.Shipped
 // randomEdit is one edit that a page can ask for. A store may refuse it: the key of a deleted
 // shipped card is reserved, and a Persona key is taken for every World.
 type randomEdit struct {
-	kind  string
-	card  int
-	text  string
-	image int
-	after time.Duration
+	kind   string
+	card   int
+	text   string
+	colour string
+	image  int
+	after  time.Duration
 }
 
 func drawEdit(rt *rapid.T) randomEdit {
@@ -161,10 +162,11 @@ func drawEdit(rt *rapid.T) randomEdit {
 			"new character", "change character", "delete character",
 			"new persona", "change persona", "delete persona", "describe",
 		}).Draw(rt, "kind"),
-		card:  rapid.IntRange(0, 7).Draw(rt, "card"),
-		text:  rapid.SampledFrom([]string{"one", "two"}).Draw(rt, "text"),
-		image: rapid.IntRange(0, 2).Draw(rt, "image"),
-		after: rapid.SampledFrom([]time.Duration{time.Minute, 2 * time.Hour}).Draw(rt, "after"),
+		card:   rapid.IntRange(0, 7).Draw(rt, "card"),
+		text:   rapid.SampledFrom([]string{"one", "two"}).Draw(rt, "text"),
+		colour: rapid.SampledFrom([]string{"", "#ff9ecb", "#7fd9ff"}).Draw(rt, "colour"),
+		image:  rapid.IntRange(0, 2).Draw(rt, "image"),
+		after:  rapid.SampledFrom([]time.Duration{time.Minute, 2 * time.Hour}).Draw(rt, "after"),
 	}
 }
 
@@ -175,7 +177,7 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 	}
 	worlds := catalogue.NewWorlds(s.store)
 	characters, personas := catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)
-	sheet := world.CardSheet{Name: "Card " + e.text, Description: e.text}
+	sheet := world.CardSheet{Name: "Card " + e.text, Description: e.text, Colour: e.colour}
 	if e.image > 0 {
 		img := storetest.MakeImage(world.ImagePNG, []byte(fmt.Sprintf("image-%d", e.image)))
 		if err := storetest.PutImage(ctx, s.store, img); err != nil {
@@ -204,7 +206,7 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 	case "change character":
 		id := ident.CharacterID(pick(characterIDs))
 		card := world.Character{ID: id, WorldKey: key, CardSheet: contents.Characters[id].Clone()}
-		card.Description, card.HeadshotImage = sheet.Description, sheet.HeadshotImage
+		card.Description, card.HeadshotImage, card.Colour = sheet.Description, sheet.HeadshotImage, sheet.Colour
 		_, err = characters.Update(ctx, key, id, card, catalogue.PortraitUploads{})
 	case "delete character":
 		_, err = characters.Delete(ctx, key, ident.CharacterID(pick(characterIDs)))
@@ -213,7 +215,7 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 	case "change persona":
 		k := ident.PersonaKey(pick(personaKeys))
 		card := world.Persona{Key: k, WorldKey: key, CardSheet: contents.Personas[k].Clone()}
-		card.Description, card.HeadshotImage = sheet.Description, sheet.HeadshotImage
+		card.Description, card.HeadshotImage, card.Colour = sheet.Description, sheet.HeadshotImage, sheet.Colour
 		_, err = personas.Update(ctx, key, k, card, catalogue.PortraitUploads{})
 	case "delete persona":
 		err = personas.Delete(ctx, key, ident.PersonaKey(pick(personaKeys)))

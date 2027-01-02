@@ -161,3 +161,54 @@ test(
     expect(histOverflow.stream, `history stream overflow at ${vp.width}`).toBe(false);
   }
 });
+
+// [docs/specs/browser_speaker_lines.md] SCENARIO: 2
+test(
+  "Story log and Story history apply readable card colours and fall back to the palette for low-contrast colours",
+  async ({ page, launch }) => {
+    const engine = await launch(
+      {},
+      {
+        prepareData(dir) {
+          prepareSpeakerWorld(dir);
+
+          const alecPath = join(dir, "characters/death_flag/alec.json");
+          const alec = JSON.parse(readFileSync(alecPath, "utf8"));
+          alec.colour = "#7fd9ff";
+          writeFileSync(alecPath, JSON.stringify(alec));
+
+          const elizabethPath = join(dir, "characters/death_flag/elizabeth.json");
+          const elizabeth = JSON.parse(readFileSync(elizabethPath, "utf8"));
+          elizabeth.colour = "#1a1a2e";
+          writeFileSync(elizabethPath, JSON.stringify(elizabeth));
+        },
+      },
+    );
+    await openDashboard(page, engine);
+
+    const checkEntry = async (container: Locator) => {
+      const colors = await container.evaluate((root) => {
+        const lines = Array.from(root.querySelectorAll(".speaker-line"));
+        const alecSpeech = lines[0]?.querySelector(".speech") as HTMLElement | null;
+        const elizabethSpeech = lines[2]?.querySelector(".speech") as HTMLElement | null;
+        return {
+          alec: alecSpeech ? getComputedStyle(alecSpeech).color : "",
+          elizabeth: elizabethSpeech ? getComputedStyle(elizabethSpeech).color : "",
+        };
+      });
+      expect(colors.alec).toBe("rgb(127, 217, 255)");
+      expect(colors.elizabeth).not.toBe("");
+      expect(colors.elizabeth).not.toBe("rgb(26, 26, 46)");
+    };
+
+    const logEntry = page.locator("#story-log .log-entry.narration").first();
+    await expect(logEntry).toBeVisible();
+    await checkEntry(logEntry);
+
+    await page.locator('[data-tab="story-history"]').click();
+    await expect(page.locator("#story-history-tab")).toHaveClass(/active/);
+    const histEntry = page.locator('[data-part="story-history"] .story-history-msg.is-narration').first();
+    await expect(histEntry).toBeVisible();
+    await checkEntry(histEntry);
+  },
+);

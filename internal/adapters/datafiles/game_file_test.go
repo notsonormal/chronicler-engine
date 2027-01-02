@@ -146,6 +146,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_b", Static: "Rival"}, {WithPersona: true, Static: "Trusts traveler"}},
 			ProfileImage:    "data/images/field_world/char_p.png",
 			HeadshotImage:   "data/images/field_world/char_h.png",
+			Colour:          "#ff9ecb",
 		},
 	}
 	inWorldPersona := world.Persona{
@@ -162,6 +163,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_a", Static: "Ally"}},
 			ProfileImage:    "data/images/field_world/pers_p.png",
 			HeadshotImage:   "data/images/field_world/pers_h.png",
+			Colour:          "#7fd9ff",
 		},
 	}
 	inFreePersona := world.Persona{
@@ -178,6 +180,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 			Relationships:   []world.Relationship{{With: "char_a", Static: "Friend"}},
 			ProfileImage:    "data/images/field_world/free_p.png",
 			HeadshotImage:   "data/images/field_world/free_h.png",
+			Colour:          "#8ee6a8",
 		},
 	}
 	inPreset := preset.Preset{
@@ -652,7 +655,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 			Name: "Free Hero", Description: "Desc", Personality: "Pers", Scenario: "Scen",
 			Secrets: "Sec", ExampleDialogue: "Hi", Inventory: []string{"key"},
 			Relationships: []world.Relationship{{With: "aria", Static: "Ally"}},
-			ProfileImage:  freeImgRef, HeadshotImage: freeImgRef,
+			ProfileImage:  freeImgRef, HeadshotImage: freeImgRef, Colour: "#c9a7ff",
 		},
 	}))
 

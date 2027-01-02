@@ -95,6 +95,7 @@ type CardSheet struct {
 	Relationships   []Relationship `json:"relationships,omitempty"`
 	ProfileImage    string         `json:"profile_image,omitempty"`
 	HeadshotImage   string         `json:"headshot_image,omitempty"`
+	Colour          string         `json:"colour,omitempty"`
 }
 
 func (s CardSheet) PreferredImage() string {

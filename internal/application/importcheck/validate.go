@@ -8,6 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 func ValidateWorldImport(imp ports.WorldImport) error {
@@ -22,6 +23,9 @@ func ValidateWorldImport(imp ports.WorldImport) error {
 		if seenChars[ch.ID] {
 			return fmt.Errorf("%w: duplicate character %q", errtext.ErrInvalidInput, ch.ID)
 		}
+		if _, err := world.ParseCardColour(ch.Colour); err != nil {
+			return fmt.Errorf("%w: character %q: %s", errtext.ErrInvalidInput, ch.ID, err.Error())
+		}
 		seenChars[ch.ID] = true
 	}
 	seenPers := make(map[ident.PersonaKey]bool, len(imp.Personas))
@@ -31,6 +35,9 @@ func ValidateWorldImport(imp ports.WorldImport) error {
 		}
 		if seenPers[p.Key] {
 			return fmt.Errorf("%w: duplicate persona %q", errtext.ErrInvalidInput, p.Key)
+		}
+		if _, err := world.ParseCardColour(p.Colour); err != nil {
+			return fmt.Errorf("%w: persona %q: %s", errtext.ErrInvalidInput, p.Key, err.Error())
 		}
 		seenPers[p.Key] = true
 	}
@@ -75,6 +82,9 @@ func ValidateGameImport(imp ports.GameImport) error {
 		}
 		if imp.FreePersona.Key != imp.Game.PersonaKey {
 			return fmt.Errorf("%w: free persona key %q does not match game persona key %q", errtext.ErrInvalidInput, imp.FreePersona.Key, imp.Game.PersonaKey)
+		}
+		if _, err := world.ParseCardColour(imp.FreePersona.Colour); err != nil {
+			return fmt.Errorf("%w: free persona %q: %s", errtext.ErrInvalidInput, imp.FreePersona.Key, err.Error())
 		}
 	}
 	seenPresets := make(map[ident.PresetID]bool, len(imp.Presets))

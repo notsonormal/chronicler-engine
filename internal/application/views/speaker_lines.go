@@ -90,21 +90,26 @@ func newSpeakerMarkupContext(
 		return ctx
 	}
 	ctx.roster = story.NewSpeakerRoster(chars, persona)
-	ctx.colors = buildSpeakerPaletteColors(ctx.roster.Speakers())
+	ctx.colors = buildSpeakerColors(ctx.roster.Speakers())
 	return ctx
 }
 
-// buildSpeakerPaletteColors assigns deterministic fallback colours by speaker
-// order in the roster (Characters in store order, then Persona).
-func buildSpeakerPaletteColors(speakers []story.Speaker) map[string]string {
+// buildSpeakerColors assigns each speaker's card colour when readable on #1f1f1f,
+// otherwise falling back to a deterministic palette colour in roster order.
+func buildSpeakerColors(speakers []story.Speaker) map[string]string {
 	colors := make(map[string]string, len(speakers))
 	slot := 0
 	for _, sp := range speakers {
 		if _, exists := colors[sp.Key]; exists {
 			continue
 		}
-		colors[sp.Key] = speakerFallbackPalette[slot%len(speakerFallbackPalette)]
+		fallback := speakerFallbackPalette[slot%len(speakerFallbackPalette)]
 		slot++
+		if norm, err := world.ParseCardColour(sp.Colour); err == nil && norm != "" && world.HasReadableDarkContrast(norm) {
+			colors[sp.Key] = norm
+		} else {
+			colors[sp.Key] = fallback
+		}
 	}
 	return colors
 }

@@ -216,6 +216,7 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 				Relationships:   []world.Relationship{{With: "aria", Static: "Old acquaintance"}},
 				ProfileImage:    freeImgRef,
 				HeadshotImage:   freeImgRef,
+				Colour:          "#8ee6a8",
 			},
 		}))
 

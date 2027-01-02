@@ -842,6 +842,7 @@ func testImportWorldAtomic(t *testing.T, design storetest.Design) {
 				Relationships:   []world.Relationship{{With: "c2", Static: "Partner"}, {WithPersona: true, Static: "Trusts traveler"}},
 				ProfileImage:    world.UploadedImagePrefix + img.Hash,
 				HeadshotImage:   world.UploadedImagePrefix + img.Hash,
+				Colour:          "#ff9ecb",
 			},
 		}
 		per := world.Persona{
@@ -858,6 +859,7 @@ func testImportWorldAtomic(t *testing.T, design storetest.Design) {
 				Relationships:   []world.Relationship{{With: "c1", Static: "Acquaintance"}},
 				ProfileImage:    world.UploadedImagePrefix + img.Hash,
 				HeadshotImage:   world.UploadedImagePrefix + img.Hash,
+				Colour:          "#7fd9ff",
 			},
 		}
 

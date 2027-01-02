@@ -53,7 +53,7 @@ func (p *playStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident
 			if err != nil {
 				return err
 			}
-			if _, err := q.ExecContext(ctx, "INSERT INTO personas(world_key,persona_key,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
+			if _, err := q.ExecContext(ctx, "INSERT INTO personas(world_key,persona_key,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
 				return err
 			}
 		}

@@ -148,6 +148,22 @@
     if (pickBtn) pickBtn.setAttribute("aria-expanded", "false");
   }
 
+  function setColourState(pickerRoot, value, updatePickerValue) {
+    const picker = pickerRoot.querySelector("[data-colour-input]");
+    const valueInput = pickerRoot.querySelector("[data-colour-value]");
+    const noneBtn = pickerRoot.querySelector("[data-colour-none]");
+    if (valueInput && valueInput.value !== value) valueInput.value = value;
+    const trimmed = value.trim().toLowerCase();
+    const isEmpty = trimmed === "";
+    if (picker) {
+      picker.classList.toggle("is-unset", isEmpty);
+      if (updatePickerValue && /^#[0-9a-f]{6}$/.test(trimmed)) {
+        picker.value = trimmed;
+      }
+    }
+    if (noneBtn) noneBtn.setAttribute("aria-disabled", isEmpty ? "true" : "false");
+  }
+
   document.addEventListener("click", function (evt) {
     const target = evt.target;
     if (!(target instanceof Element)) return;
@@ -226,6 +242,14 @@
       if (clearBtn.getAttribute("aria-disabled") === "true") return;
       const slot = clearBtn.closest("[data-slot]");
       if (slot) setPortraitSlot(slot, "", "");
+      return;
+    }
+
+    const noneColourBtn = target.closest("[data-colour-none]");
+    if (noneColourBtn) {
+      if (noneColourBtn.getAttribute("aria-disabled") === "true") return;
+      const pickerRoot = noneColourBtn.closest("[data-colour-picker]");
+      if (pickerRoot) setColourState(pickerRoot, "", false);
     }
   });
 
@@ -254,6 +278,16 @@
   document.addEventListener("input", function (evt) {
     const target = evt.target;
     if (!(target instanceof Element)) return;
+    if (target.matches("[data-colour-input]")) {
+      const pickerRoot = target.closest("[data-colour-picker]");
+      if (pickerRoot) setColourState(pickerRoot, target.value.toLowerCase(), false);
+      return;
+    }
+    if (target.matches("[data-colour-value]")) {
+      const pickerRoot = target.closest("[data-colour-picker]");
+      if (pickerRoot) setColourState(pickerRoot, target.value, true);
+      return;
+    }
     const relEditor = target.closest("[data-rel-editor]");
     if (relEditor) syncRelationships(relEditor);
   });
@@ -261,6 +295,11 @@
   document.addEventListener("change", function (evt) {
     const target = evt.target;
     if (!(target instanceof Element)) return;
+    if (target.matches("[data-colour-input]")) {
+      const pickerRoot = target.closest("[data-colour-picker]");
+      if (pickerRoot) setColourState(pickerRoot, target.value.toLowerCase(), false);
+      return;
+    }
     if (target.matches("[data-slot-file]")) {
       const slot = target.closest("[data-slot]");
       const file = target.files && target.files[0];

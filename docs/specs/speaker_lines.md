@@ -46,3 +46,13 @@ Then the entry keeps the exact raw stored text in data-raw-text
 When the client edits the Narration, starts a Rewrite, sends /impersonate, exports the Game file, and inspects the narrator prompt context
 Then editing, Rewrite, Impersonate, the exported Game file, and the narrator prompt history all receive and preserve the raw stored text unchanged
 ```
+
+#### Scenario 4: Characters and Personas with readable card colours use them in Story log and Story history, while empty or low-contrast colours fall back to the palette
+
+```gherkin
+Given a Game with speaker markup enabled on both the World and the Game
+And a Character with a readable card colour, a Character with a low-contrast dark card colour, a Character with an empty card colour, and a Persona with a readable card colour
+When the client requests GET /screen?parts=story-log and GET /screen?parts=story-history
+Then the Character and Persona with readable card colours render speech with their card colours in both Story log and Story history
+And the Character with a low-contrast card colour and the Character with no card colour fall back to deterministic palette colours meeting 4.5:1 contrast against #1f1f1f
+```

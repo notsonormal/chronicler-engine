@@ -103,10 +103,15 @@ func PrepareCardSheet(exceptKey string, sheet CardSheet, samePlace []NamedCard, 
 	if err != nil {
 		return CardSheet{}, &CardPrepareError{Kind: CardPrepareInvalid, Message: err.Error()}
 	}
+	colour, err := ParseCardColour(sheet.Colour)
+	if err != nil {
+		return CardSheet{}, &CardPrepareError{Kind: CardPrepareInvalid, Message: err.Error()}
+	}
 	if err := EnsureUniqueCardName(samePlace, name, exceptKey, kindLabel, scopePhrase); err != nil {
 		return CardSheet{}, &CardPrepareError{Kind: CardPrepareAlreadyExists, Message: err.Error()}
 	}
 	sheet.Name = name
+	sheet.Colour = colour
 	return sheet, nil
 }
 

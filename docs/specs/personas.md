@@ -23,12 +23,12 @@ Endpoints:
 
 ```gherkin
 Given a World "redmist_estate"
-When the client POST /worlds/redmist_estate/personas with key "clara_redmist", name "  Clara Redmist  ", description, personality, scenario, example_dialogue, secrets, headshot_image, profile_image, and inventory "\n  silver locket \n\n  brass key  \n"
+When the client POST /worlds/redmist_estate/personas with key "clara_redmist", name "  Clara Redmist  ", colour " #7FD9FF ", description, personality, scenario, example_dialogue, secrets, headshot_image, profile_image, and inventory "\n  silver locket \n\n  brass key  \n"
 Then the response is 200 with an empty body
-And the stored World Persona "clara_redmist" belongs to "redmist_estate" with trimmed name "Clara Redmist", inventory ["silver locket", "brass key"], and both image paths
+And the stored World Persona "clara_redmist" belongs to "redmist_estate" with trimmed name "Clara Redmist", normalized colour "#7fd9ff", inventory ["silver locket", "brass key"], and both image paths
 When the client POST /personas with key "nomad_kai", name "  Nomad Kai  ", and empty optional fields
 Then the response is 200 with an empty body
-And the stored Free Persona "nomad_kai" has no World, trimmed name "Nomad Kai", and empty optional fields
+And the stored Free Persona "nomad_kai" has no World, trimmed name "Nomad Kai", empty colour, and empty optional fields
 ```
 
 #### Scenario 2: Creating a Persona answers 400 for a blank name, a bad or duplicate key, a deleted seed key, or a duplicate name
@@ -37,7 +37,7 @@ And the stored Free Persona "nomad_kai" has no World, trimmed name "Nomad Kai", 
 Given Worlds "test" and "second_world", World Persona "test_resident" ("Test Resident") in "test", Free Persona "test_player" ("Test Player"), and a deleted seed Persona key "removed_persona"
 When the client POST /worlds/test/personas or POST /personas with a blank or whitespace-only name
 Then every response is 400 and nothing is created
-When the client POST /worlds/test/personas or POST /personas with invalid keys ("BadKey", "9lives", "_lead", "bad-key", 65 letters, or empty)
+When the client POST /worlds/test/personas or POST /personas with invalid keys ("BadKey", "9lives", "_lead", "bad-key", 65 letters, or empty) or invalid colour ("red", "#fff", "#12345g")
 Then every response is 400 and nothing is created
 When the client POST /worlds/test/personas with duplicate key "test_player" or POST /personas with duplicate key "test_resident" or deleted seed key "removed_persona"
 Then every response is 400 and nothing is created

@@ -42,6 +42,7 @@ type storedSheet struct {
 	Relationships   json.RawMessage `json:"relationships"`
 	ProfileImage    string          `json:"profile_image,omitempty"`
 	HeadshotImage   string          `json:"headshot_image,omitempty"`
+	Colour          string          `json:"colour,omitempty"`
 }
 
 func encodePart[T any](part *T, encode func(T) (string, error)) (json.RawMessage, error) {
@@ -77,7 +78,7 @@ func encodeSheets[K ~string](cards map[K]*world.CardSheet) (map[string]*storedSh
 		out[string(key)] = &storedSheet{
 			Name: row.name, Description: row.desc, Personality: row.pers, Scenario: row.scen, Secrets: row.sec,
 			ExampleDialogue: row.ex, Inventory: json.RawMessage(row.inv), Relationships: json.RawMessage(row.rels),
-			ProfileImage: row.prof, HeadshotImage: row.head,
+			ProfileImage: row.prof, HeadshotImage: row.head, Colour: row.colour,
 		}
 	}
 	return out, nil
@@ -96,7 +97,7 @@ func decodeSheets[K ~string](cards map[string]*storedSheet) (map[K]*world.CardSh
 		cs, err := cardRow{
 			name: s.Name, desc: s.Description, pers: s.Personality, scen: s.Scenario, sec: s.Secrets,
 			ex: s.ExampleDialogue, inv: string(s.Inventory), rels: string(s.Relationships),
-			prof: s.ProfileImage, head: s.HeadshotImage,
+			prof: s.ProfileImage, head: s.HeadshotImage, colour: s.Colour,
 		}.sheet()
 		if err != nil {
 			return nil, err

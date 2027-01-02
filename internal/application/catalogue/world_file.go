@@ -456,6 +456,10 @@ func PrepareImportedCard(
 	if err != nil {
 		return world.CardSheet{}, invalid(fmt.Sprintf("%s %q: %s", kindLabel, key, err.Error()))
 	}
+	colour, err := world.ParseCardColour(sheet.Colour)
+	if err != nil {
+		return world.CardSheet{}, invalid(fmt.Sprintf("%s %q: %s", kindLabel, key, err.Error()))
+	}
 	lowerName := strings.ToLower(name)
 	if seenNames[lowerName] {
 		return world.CardSheet{}, invalid(fmt.Sprintf("Duplicate %s name %q in World file", kindLabel, name))
@@ -463,6 +467,7 @@ func PrepareImportedCard(
 	seenNames[lowerName] = true
 	cp := sheet.Clone()
 	cp.Name = name
+	cp.Colour = colour
 	if err := RewriteCardImages(&cp, resolveRef); err != nil {
 		return world.CardSheet{}, err
 	}

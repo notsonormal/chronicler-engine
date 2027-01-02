@@ -21,6 +21,7 @@ type CharacterEdit struct {
 	ExampleDialogue *string
 	ProfileImage    *string
 	HeadshotImage   *string
+	Colour          *string
 	Mode            *LoadingMode
 
 	// AddKey starts a list that replaces the key words she has from her name.
@@ -73,6 +74,13 @@ func (c *Contents) EditCharacter(id ident.CharacterID, edit CharacterEdit) (Also
 	setText(&sheet.ExampleDialogue, edit.ExampleDialogue)
 	setText(&sheet.ProfileImage, edit.ProfileImage)
 	setText(&sheet.HeadshotImage, edit.HeadshotImage)
+	if edit.Colour != nil {
+		colour, err := ParseCardColour(*edit.Colour)
+		if err != nil {
+			return AlsoChanged{}, err
+		}
+		sheet.Colour = colour
+	}
 	if item := strings.TrimSpace(edit.AddItem); item != "" && !slices.Contains(sheet.Inventory, item) {
 		sheet.Inventory = with(sheet.Inventory, item)
 	}

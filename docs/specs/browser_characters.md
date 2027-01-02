@@ -79,3 +79,15 @@ Then the file input is empty and the hidden input holds the picked path
 When the user chooses a file again and clicks Remove
 Then the file input is empty, the hidden input and preview clear, and aria-disabled on Remove becomes "true"
 ```
+
+#### Scenario 7: Speech colour can be set with the picker, cleared with None, and stays free of overflow at 1280 and 375 px
+
+```gherkin
+Given the Worlds tab is open and the Character editor is open on a Character with no speech colour
+When the user checks the editor at 1280 px and 375 px widths
+Then neither the page nor the editor dialog overflows horizontally
+When the user chooses "#7fd9ff" in the colour picker and submits Save
+Then the hex input updates to "#7fd9ff", None becomes enabled, and the Character preview shows "#7fd9ff"
+When the user reopens Edit, clicks None, and submits Save
+Then the hex input clears to "", None becomes disabled, and the Character preview returns to the palette default
+```

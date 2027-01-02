@@ -321,3 +321,54 @@ func TestPlayerChangeValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestOverlayCardsAndCardChangesPreserveColour(t *testing.T) {
+	t.Parallel()
+	chars, persona := cardFixture()
+	chars[0].Colour = "#ff9ecb"
+	chars[1].Colour = "#7fd9ff"
+	persona.Colour = "#8ee6a8"
+	t0 := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+
+	deck := story.NewCardDeck(chars, persona, persona.Name)
+	applied, err := deck.ApplyOrPlace(story.NewCardChange{
+		Origin:          story.OriginMemoryWriter,
+		SourceMessageID: 2,
+		TargetKind:      story.CardCharacter,
+		TargetID:        "aria",
+		Field:           story.FieldSecrets,
+		ReplacedText:    "forged seal",
+		NewText:         "silver dagger",
+	})
+	if err != nil {
+		t.Fatalf("ApplyOrPlace failed: %v", err)
+	}
+	deckChars, deckPersona := deck.Cards()
+	if deckChars[0].Colour != "#ff9ecb" || deckChars[1].Colour != "#7fd9ff" || deckPersona.Colour != "#8ee6a8" {
+		t.Fatalf("deck colours changed after ApplyOrPlace: aria=%q bram=%q persona=%q",
+			deckChars[0].Colour, deckChars[1].Colour, deckPersona.Colour)
+	}
+
+	got := story.OverlayCards(chars, persona, []story.CardChange{
+		{
+			ID: 1, Origin: applied.Origin, SourceMessageID: applied.SourceMessageID,
+			TargetKind: applied.TargetKind, TargetID: applied.TargetID, Field: applied.Field,
+			ReplacedText: applied.ReplacedText, NewText: applied.NewText, CreatedAt: t0,
+		},
+		{
+			ID: 2, Origin: story.OriginMemoryWriter, SourceMessageID: 2,
+			TargetKind: story.CardPersona, Field: story.FieldSecrets,
+			ReplacedText: "a coin", NewText: "a key", CreatedAt: t0,
+		},
+	}, []story.PlayerChange{
+		{
+			ID: 3, TargetKind: story.CardCharacter, TargetID: "bram", Field: story.FieldScenario,
+			NewText: "Holds the gate.", WorldText: "Guards the gate.", CreatedAt: t0,
+		},
+	}, nil)
+
+	if got.Characters[0].Colour != "#ff9ecb" || got.Characters[1].Colour != "#7fd9ff" || got.Persona.Colour != "#8ee6a8" {
+		t.Fatalf("OverlayCards colours = [%q %q %q], want [#ff9ecb #7fd9ff #8ee6a8]",
+			got.Characters[0].Colour, got.Characters[1].Colour, got.Persona.Colour)
+	}
+}

@@ -421,6 +421,11 @@ func DecodeBrowserStorageState(raw []byte, maxHistoryBytes int64) (BrowserStorag
 			if _, err := world.ValidateCardName(cd.CardSheet.Name); err != nil {
 				return BrowserStorageState{}, invalidSave("character %q/%q: %v", cd.WorldKey, cd.ID, err)
 			}
+			colour, err := world.ParseCardColour(cd.CardSheet.Colour)
+			if err != nil {
+				return BrowserStorageState{}, invalidSave("character %q/%q: %v", cd.WorldKey, cd.ID, err)
+			}
+			cd.CardSheet.Colour = colour
 			seen[ck] = true
 			out.Characters[i] = world.Character{
 				WorldKey:  cd.WorldKey,
@@ -446,6 +451,11 @@ func DecodeBrowserStorageState(raw []byte, maxHistoryBytes int64) (BrowserStorag
 			if _, err := world.ValidateCardName(pd.CardSheet.Name); err != nil {
 				return BrowserStorageState{}, invalidSave("persona %q: %v", pd.Key, err)
 			}
+			colour, err := world.ParseCardColour(pd.CardSheet.Colour)
+			if err != nil {
+				return BrowserStorageState{}, invalidSave("persona %q: %v", pd.Key, err)
+			}
+			pd.CardSheet.Colour = colour
 			seen[pd.Key] = true
 			out.Personas[i] = world.Persona{
 				Key:       pd.Key,

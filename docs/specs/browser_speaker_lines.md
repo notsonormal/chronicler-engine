@@ -17,3 +17,13 @@ And speech uses the speaker's colour rather than the narration quote colour whil
 And clicking Edit on a speaker-markup Narration opens the edit textarea with the exact raw text
 And neither Story log nor Story history overflows horizontally at 1280 px, 768 px, and 375 px widths
 ```
+
+#### Scenario 2: Story log and Story history apply readable card colours and fall back to the palette for low-contrast colours
+
+```gherkin
+Given a Game whose System preset enables speaker markup
+And a Character with a readable speech colour "#7fd9ff" and a Character with a low-contrast dark speech colour "#1a1a2e"
+When the player views the Story log and opens the Story history tab
+Then the first Character's speech uses "#7fd9ff" in both Story log and Story history
+And the second Character's speech falls back to a readable palette colour rather than "#1a1a2e"
+```

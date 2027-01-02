@@ -218,6 +218,7 @@ func testRestoreShipped(t *testing.T, design storetest.Design) {
 
 		aria := start.Characters["aria"]
 		aria.HeadshotImage = e.uploaded(string(portrait.Data))
+		aria.Colour = "#aabbcc"
 		storetest.WantOK(t, "edit aria", env.Store.UpdateWorld(ctx, key, func(c *world.Contents) error {
 			c.Characters["aria"] = aria
 			return nil

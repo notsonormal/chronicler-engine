@@ -63,6 +63,7 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 	for k, v := range map[string]string{
 		"id":          "hero_ally",
 		"name":        "Hero Ally",
+		"colour":      "#ff9ecb",
 		"description": "Role: Loyal companion. Appearance: Tall.",
 	} {
 		if err := mw.WriteField(k, v); err != nil {
@@ -370,7 +371,7 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 
 	src := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Personas = []world.Persona{
-			{Key: "free_hero", WorldKey: "", CardSheet: world.CardSheet{Name: "Free Hero"}},
+			{Key: "free_hero", WorldKey: "", CardSheet: world.CardSheet{Name: "Free Hero", Colour: "#8ee6a8"}},
 		}
 		s.Presets[0].AllowedModes = append(s.Presets[0].AllowedModes, world.ModeInteractiveFiction)
 		s.DefaultSettings.ModeDefaults[world.ModeInteractiveFiction] = s.DefaultSettings.ModeDefaults[world.ModeNovel]
@@ -441,6 +442,21 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	}
 	if dstGF.Game.DisplayName != srcGF.Game.DisplayName || !reflect.DeepEqual(dstGF.Game.Settings, srcGF.Game.Settings) {
 		t.Fatalf("game settings mismatch: got %+v, want %+v", dstGF.Game.Settings, srcGF.Game.Settings)
+	}
+	if dstGF.FreePersona == nil || dstGF.FreePersona.Colour != "#8ee6a8" {
+		t.Fatalf("imported FreePersona = %+v, want Colour #8ee6a8", dstGF.FreePersona)
+	}
+	var foundAlly bool
+	for _, ch := range dstGF.World.Characters {
+		if ch.ID == "hero_ally" {
+			foundAlly = true
+			if ch.Colour != "#ff9ecb" {
+				t.Fatalf("imported hero_ally Colour = %q, want #ff9ecb", ch.Colour)
+			}
+		}
+	}
+	if !foundAlly {
+		t.Fatal("imported World missing hero_ally")
 	}
 	importedSys, err := dst.Presets.Get(ctx, dstGF.Game.Settings.Presets.System)
 	if err != nil {

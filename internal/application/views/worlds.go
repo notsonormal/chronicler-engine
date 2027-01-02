@@ -391,6 +391,8 @@ type CardPreview struct {
 	PlaceLine         string
 	ProfileImage      string
 	HeadshotImage     string
+	Colour            string
+	ColourLowContrast bool
 	Description       string
 	Personality       string
 	Scenario          string
@@ -941,6 +943,8 @@ func characterPreview(entry preparedWorld, card world.Character) *CardPreview {
 		PlaceLine:         "Character of " + entry.world.Name,
 		ProfileImage:      PreviewURLFor(card.ProfileImage),
 		HeadshotImage:     PreviewURLFor(card.HeadshotImage),
+		Colour:            card.Colour,
+		ColourLowContrast: card.Colour != "" && !world.HasReadableDarkContrast(card.Colour),
 		Description:       card.Description,
 		Personality:       card.Personality,
 		Scenario:          card.Scenario,
@@ -989,17 +993,19 @@ func personaPreview(p world.Persona, worldKey ident.WorldKey, worldName string) 
 		}
 	}
 	return &CardPreview{
-		Name:            p.Name,
-		PlaceLine:       catalogue.PersonaPlaceLabel(worldName),
-		ProfileImage:    PreviewURLFor(p.ProfileImage),
-		HeadshotImage:   PreviewURLFor(p.HeadshotImage),
-		Description:     p.Description,
-		Personality:     p.Personality,
-		Scenario:        p.Scenario,
-		ExampleDialogue: p.ExampleDialogue,
-		Secrets:         p.Secrets,
-		Inventory:       p.Inventory,
-		EditActions:     actions,
+		Name:              p.Name,
+		PlaceLine:         catalogue.PersonaPlaceLabel(worldName),
+		ProfileImage:      PreviewURLFor(p.ProfileImage),
+		HeadshotImage:     PreviewURLFor(p.HeadshotImage),
+		Colour:            p.Colour,
+		ColourLowContrast: p.Colour != "" && !world.HasReadableDarkContrast(p.Colour),
+		Description:       p.Description,
+		Personality:       p.Personality,
+		Scenario:          p.Scenario,
+		ExampleDialogue:   p.ExampleDialogue,
+		Secrets:           p.Secrets,
+		Inventory:         p.Inventory,
+		EditActions:       actions,
 	}
 }
 

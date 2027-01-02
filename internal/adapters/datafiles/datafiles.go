@@ -125,6 +125,11 @@ func loadWorld(fsys fs.FS, key string) (world.World, []world.Character, error) {
 			if err := readJSON(fsys, file, &c); err != nil {
 				return world.World{}, nil, err
 			}
+			colour, err := world.ParseCardColour(c.Colour)
+			if err != nil {
+				return world.World{}, nil, fmt.Errorf("%s: %w", file, err)
+			}
+			c.Colour = colour
 			c.WorldKey = w.Key
 			chars = append(chars, c)
 		}
@@ -176,6 +181,11 @@ func loadPersonasWithPaths(fsys fs.FS, worldKeys []string) ([]world.Persona, []s
 			if err := readJSON(fsys, file, &p.CardSheet); err != nil {
 				return err
 			}
+			colour, err := world.ParseCardColour(p.Colour)
+			if err != nil {
+				return fmt.Errorf("%s: %w", file, err)
+			}
+			p.Colour = colour
 			out = append(out, p)
 			paths = append(paths, file)
 		}

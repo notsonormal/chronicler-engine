@@ -321,3 +321,65 @@ test("a file chosen in a portrait slot previews and picking a seed image or Remo
   await expect(slot.locator("[data-slot-img]")).toBeHidden();
   await expect(slot.locator("[data-slot-clear]")).toHaveAttribute("aria-disabled", "true");
 });
+
+// [docs/specs/browser_characters.md] SCENARIO: 7
+test("Character speech colour can be set via picker, cleared via None, and fits 1280 and 375 px viewports", needsLayout, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+  await expandRedmistAndSelectGabriella(page);
+
+  await page.locator("#character-edit-open-redmist_estate-gabriella").click();
+  const dialog = page.locator("#edit-dialog");
+  const picker = dialog.locator("#character-colour-picker");
+  const hexInput = dialog.locator("#character-colour");
+  const noneBtn = dialog.locator("[data-colour-none]");
+
+  await expect(hexInput).toHaveValue("");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
+  await expect(picker).toHaveClass(/is-unset/);
+
+  for (const vp of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(vp);
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(vp.width);
+    const overflow = await dialog.evaluate((el) => ({
+      doc: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      dlg: el.scrollWidth > el.clientWidth,
+    }));
+    expect(overflow.doc, `document overflow at ${vp.width}`).toBe(false);
+    expect(overflow.dlg, `dialog overflow at ${vp.width}`).toBe(false);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await picker.fill("#7fd9ff");
+  await expect(hexInput).toHaveValue("#7fd9ff");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "false");
+  await expect(picker).not.toHaveClass(/is-unset/);
+
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".world-pane")).toContainText("#7fd9ff");
+
+  await page.locator("#character-edit-open-redmist_estate-gabriella").click();
+  await expect(hexInput).toHaveValue("#7fd9ff");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "false");
+
+  await noneBtn.click();
+  await expect(hexInput).toHaveValue("");
+  await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
+  await expect(picker).toHaveClass(/is-unset/);
+
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".world-pane")).toContainText("Palette (default).");
+
+  await page.locator("#character-edit-open-redmist_estate-gabriella").click();
+  await expect(hexInput).toHaveValue("");
+});

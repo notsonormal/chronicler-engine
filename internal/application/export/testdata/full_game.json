@@ -96,7 +96,8 @@
         }
       ],
       "profile_image": "Persona.CardSheet.ProfileImage",
-      "headshot_image": "Persona.CardSheet.HeadshotImage"
+      "headshot_image": "Persona.CardSheet.HeadshotImage",
+      "colour": "Persona.CardSheet.Colour"
     },
     "characters": [
       {
@@ -118,7 +119,8 @@
           }
         ],
         "profile_image": "Characters[0].CardSheet.ProfileImage",
-        "headshot_image": "Characters[0].CardSheet.HeadshotImage"
+        "headshot_image": "Characters[0].CardSheet.HeadshotImage",
+        "colour": "Characters[0].CardSheet.Colour"
       }
     ]
   },

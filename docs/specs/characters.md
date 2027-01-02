@@ -17,9 +17,9 @@ Endpoints:
 
 ```gherkin
 Given a World "redmist_estate" with an existing Character "gabriella"
-When the client POST /worlds/redmist_estate/characters with key "elara_vance", name "  Elara Vance  ", description, personality, scenario, example_dialogue, secrets, headshot_image, profile_image, inventory "\n  silver ring \n\n  lantern  \n", and relationships including a completely blank row and a row pointing at "gabriella"
+When the client POST /worlds/redmist_estate/characters with key "elara_vance", name "  Elara Vance  ", colour " #FF9ECB ", description, personality, scenario, example_dialogue, secrets, headshot_image, profile_image, inventory "\n  silver ring \n\n  lantern  \n", and relationships including a completely blank row and a row pointing at "gabriella"
 Then the response is 200 with an empty body
-And the stored Character "elara_vance" has trimmed name "Elara Vance", inventory ["silver ring", "lantern"], only the non-empty relationship with "gabriella", and both image paths
+And the stored Character "elara_vance" has trimmed name "Elara Vance", normalized colour "#ff9ecb", inventory ["silver ring", "lantern"], only the non-empty relationship with "gabriella", and both image paths
 ```
 
 #### Scenario 2: Creating a Character refuses blank names, bad keys, duplicate keys, deleted seed keys, and duplicate names with 400
@@ -30,7 +30,7 @@ When the client POST /worlds/test/characters with a blank or whitespace-only nam
 Then the response is 400 and nothing is created
 When the client POST /worlds/test/characters with invalid keys ("BadKey", "9lives", "_lead", "bad-key", 65 letters, or empty)
 Then every response is 400 and nothing is created
-When the client POST /worlds/test/characters with duplicate name "  test character  " or duplicate key "character_1" or deleted seed key "removed_seed"
+When the client POST /worlds/test/characters with duplicate name "  test character  " or duplicate key "character_1" or deleted seed key "removed_seed" or invalid colour ("red", "#fff", "#12345g")
 Then every response is 400 and nothing is created
 ```
 
