@@ -148,13 +148,15 @@ function nameOfSave(element) {
 
 const unsavedKey = (address, id) => address + "\n" + id;
 
-// The record of a form, made if it has none. A form that the screen dropped still has its own.
+// The address of the screen in the page. The asked one runs ahead of it while a screen loads.
+const shownAddress = () => document.querySelector('[data-part="worlds"] > [data-world-address]')?.dataset.worldAddress || "";
+
+// The record of a form, made if it has none. A form keeps its own while a load takes it away, when
+// the screen can already have the address of the next one.
 function recordOf(element) {
-  const address = screenRoot.dataset.worldsAddress;
-  const own = Array.from(unsavedForms.values()).find(
-    (unsaved) => unsaved.form === element && (unsaved.address === address || !element.isConnected),
-  );
+  const own = Array.from(unsavedForms.values()).find((unsaved) => unsaved.form === element && unsaved.id === element.id);
   if (own) return own;
+  const address = shownAddress();
   const key = unsavedKey(address, element.id);
   let unsaved = unsavedForms.get(key);
   if (!unsaved) {
@@ -212,7 +214,10 @@ window.addEventListener("beforeunload", function (evt) {
 function sendUnsaved() {
   unsavedForms.forEach((unsaved) => {
     const form = document.getElementById(unsaved.id);
-    if (unsaved.state !== "typing" || !form?.getAttribute("hx-trigger")?.includes("change, submit")) return;
+    if (unsaved.state === "failed" || !form?.getAttribute("hx-trigger")?.includes("change, submit")) return;
+    // A text typed while an earlier one of the field is on its way is not in the queue yet.
+    const last = saveQueue.filter((save) => save.unsaved === unsaved).pop();
+    if (last?.typed === JSON.stringify([...unsaved.fields])) return;
     htmx.trigger(form, "submit");
   });
 }
@@ -248,14 +253,12 @@ function fillUnsaved(form, unsaved) {
   });
 }
 
-// The form of a record on the screen that shows.
-function formOf(unsaved) {
-  return unsaved.address === screenRoot.dataset.worldsAddress ? document.getElementById(unsaved.id) : null;
-}
-
-function showUnsaved(unsaved) {
-  const form = formOf(unsaved);
-  if (!form) return;
+// Puts a record into its form, where the screen that shows has it, and says whether the person sees it
+// there. A failed save that is not seen, as on another page or tab, or after its part is gone, is told in
+// the notice.
+function showAtField(unsaved) {
+  const form = unsaved.address === shownAddress() ? document.getElementById(unsaved.id) : null;
+  if (!form) return false;
   unsaved.form = form;
   // Undo can bring back what was gone.
   if (unsaved.gone) {
@@ -264,17 +267,13 @@ function showUnsaved(unsaved) {
   }
   fillUnsaved(form, unsaved);
   const slot = unsaved.state === "failed" && anySlotOf(form);
-  if (!slot) return;
+  if (!slot) return false;
   unsaved.atField = true;
-  renderInlineError(slot, unsaved.message, unsaved.detail);
-}
-
-// A failed save is told in the notice while no field on the screen shows it, as on another page or
-// tab, or after its part is gone.
-function inNotice(unsaved) {
-  if (unsaved.state !== "failed") return false;
-  const form = formOf(unsaved);
-  return !form || !form.checkVisibility() || !anySlotOf(form);
+  // Rendering it again would sound the alert again.
+  if (slot.querySelector(".error-disclosure-text")?.textContent !== unsaved.message) {
+    renderInlineError(slot, unsaved.message, unsaved.detail);
+  }
+  return form.checkVisibility();
 }
 
 function noticeEntry(entry) {
@@ -310,9 +309,10 @@ function noticeEntry(entry) {
 
 let drawnNotice = "[]";
 
-// The notice of the saves is a picture of the records.
+// Shows every failed save, each at its field or in the notice, which is a picture of the rest.
 function drawSaveNotice() {
-  const entries = Array.from(unsavedForms.values()).filter(inNotice).map((unsaved) => ({
+  const failed = Array.from(unsavedForms.values()).filter((unsaved) => unsaved.state === "failed");
+  const entries = failed.filter((unsaved) => !showAtField(unsaved)).map((unsaved) => ({
     key: unsaved.key,
     sentence: unsaved.name + ": " + unsaved.message,
     detail: unsaved.detail || "",
@@ -339,8 +339,6 @@ function tellFailedSave(save, xhr, late) {
     : "The engine is unreachable, so this was not saved.");
   unsaved.detail = engineLines.join("\n").trim();
   unsaved.gone = xhr?.status === NOT_FOUND_STATUS;
-  // The reason stays at the field through the screen loads that follow.
-  if (!unsaved.gone) showUnsaved(unsaved);
   drawSaveNotice();
 }
 
@@ -348,7 +346,7 @@ function tellFailedSave(save, xhr, late) {
 // dialog, which would show it under its buttons.
 document.addEventListener("dialog:opening", function () {
   unsavedForms.forEach((unsaved) => {
-    if (!hasText(unsaved) && inNotice(unsaved)) dropUnsaved(unsaved);
+    if (unsaved.state === "failed" && !hasText(unsaved) && !showAtField(unsaved)) dropUnsaved(unsaved);
   });
 });
 
@@ -432,7 +430,6 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
     unsaved.state = "failed";
     unsaved.message = "This is not a whole number, so it was not saved.";
     unsaved.detail = "";
-    showUnsaved(unsaved);
     drawSaveNotice();
     return;
   }
@@ -458,21 +455,30 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
   if (saveQueue.length === 1) sendSaves();
 });
 
+// A person can type on a screen whose successor is on its way, which takes the field away with no event.
+document.addEventListener("screen:beforemorph", function () {
+  if (screenRoot.dataset.worldsAddress !== shownAddress()) sendUnsaved();
+});
+
 document.addEventListener("screen:loaded", function (evt) {
-  const address = screenRoot.dataset.worldsAddress;
-  const loaded = evt.detail.parts.includes("worlds")
-    && document.querySelector('[data-part="worlds"] > [data-world-address]')?.dataset.worldAddress === address;
+  const address = shownAddress();
+  const loaded = evt.detail.parts.includes("worlds");
   unsavedForms.forEach((unsaved) => {
     // Without a text to give back, a failure that a field told ends when the person leaves its page.
     if (unsaved.state === "failed" && !hasText(unsaved) && unsaved.atField && unsaved.address !== address) {
       return dropUnsaved(unsaved);
     }
-    if (unsaved.state !== "typing" && unsaved.state !== "failed") return;
-    // An edit, such as Undo, can take a form away from the screen that still shows.
-    if (loaded && unsaved.state === "typing" && unsaved.address === address && !formOf(unsaved)) {
-      Object.assign(unsaved, { state: "failed", message: NOT_SAVED, detail: "" });
+    // The field of a text on its way shows it too, or the person types over the old one without seeing
+    // theirs. An add box stays empty, because nothing would clear it after the add.
+    if (unsaved.state === "waiting" || unsaved.state === "sent") {
+      if (!unsaved.form.matches("[data-adds]")) showAtField(unsaved);
+      return;
     }
-    showUnsaved(unsaved);
+    if (unsaved.state !== "typing") return;
+    // An edit, such as Undo, can take a form away from the screen that still shows.
+    if (loaded && unsaved.address === address && !document.getElementById(unsaved.id)) {
+      Object.assign(unsaved, { state: "failed", message: NOT_SAVED, detail: "" });
+    } else showAtField(unsaved);
   });
   drawSaveNotice();
 });

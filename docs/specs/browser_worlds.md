@@ -337,3 +337,11 @@ Given a World with a hidden Room that nothing shows
 When the client follows its finding in "Check this World"
 Then the page of the Room has the focus on "Shown by Objectives"
 ```
+
+#### Scenario 35: No typed text is lost, in any order of actions
+
+```gherkin
+Given typed texts in a World, with saves that are refused, held, unanswered, or answered without the answer arriving
+When the client types, leaves fields, changes tabs and screens, takes back and makes again, and parts are deleted
+Then each typed text is in the World, or in its field, or in the notice, unless an Undo or a delete took it away
+```
