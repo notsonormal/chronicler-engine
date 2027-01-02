@@ -72,7 +72,6 @@ func PrepareDraftUse(
 	}, nil
 }
 
-// Returned in input order; the Draft prompt shows them and UseDraft copies lastID-owned records onto the new Swipe.
 func KeptByDraft(entries []MemoryEntry, changes []CardChange, lastID ident.MessageID) ([]MemoryEntry, []CardChange) {
 	var keptEntries []MemoryEntry
 	for _, e := range entries {
@@ -164,8 +163,7 @@ func (r RewriteRequest) ShownDraftEntry() (Draft, bool) {
 	return r.Drafts[r.ShownDraft], true
 }
 
-// The last request is returned without a Draft, so Another Draft starts from the same point as the
-// existing Drafts of that request.
+// Another Draft starts from the same point as the last request's existing Drafts.
 func (c RewriteChat) SoFar() []ChatLine {
 	if len(c.Requests) == 0 {
 		return nil

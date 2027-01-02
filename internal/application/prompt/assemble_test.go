@@ -457,7 +457,6 @@ func TestLowerBoundKeptFromHandlesEmptyHistoryCardChangesAndMaxHistoryInversion(
 			{ID: 2, Role: ports.RoleUser, Runes: (350 - 4) * 4},
 			{ID: 3, Role: ports.RoleAssistant, Runes: (120 - 4) * 4},
 		}
-		// unreservedSpace=800 with MaxHistory=600 yields cut1(600, keep=450)=2, reserve=300, cut2(500, keep=375)=1.
 		probeBudget := prompt.Budget{MaxContext: 2048, MaxHistory: 2048, MaxOutput: 512}
 		short := n
 		short.History = n.History[2:]

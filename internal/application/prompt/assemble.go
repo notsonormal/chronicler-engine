@@ -217,13 +217,11 @@ func ReserveCut(n Narration, budget Budget) ReservedCut {
 	return newRenderer(n).reserveCut(budget, nil)
 }
 
-// ReserveCutWithin keeps Messages not yet covered by Story Memory from being dropped.
 func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 	return newRenderer(n).reserveCut(budget, &maxKeptFrom)
 }
 
-// LowerBoundKeptFrom computes a safe lower bound on the KeptFrom index that ReserveCut
-// will pick for n and budget. Entries before the bound only need ID, Role, and Runes.
+// Safe lower bound on ReserveCut's KeptFrom; entries before the bound only need ID, Role, and Runes.
 func LowerBoundKeptFrom(n Narration, budget Budget) int {
 	r := newRenderer(n)
 	var initialKept *ident.MessageID
@@ -246,7 +244,6 @@ func LowerBoundKeptFrom(n Narration, budget Budget) int {
 	return min(cut1.KeptFrom(), cut2.KeptFrom())
 }
 
-// Used for fallback context to show editable cards when prompt assembly overflows.
 func InspectCards(n Narration) Inspection {
 	cards := newRenderer(n).resolveCards(nil, true)
 	return Inspection{
@@ -312,7 +309,6 @@ func (r *renderer) buildWithCut(budget Budget, reserved ReservedCut, keepOnOverf
 	return built, out, systemTokens, systemTokens + afterTokens, err
 }
 
-// Returns keyed Lore and Characters prompted at firstLeft that stop being prompted past lastLeft (with newEntries).
 func DroppedByCut(n Narration, budget Budget, firstLeft, lastLeft ident.MessageID, newEntries []story.MemoryEntry) ([]ident.LoreKey, []ident.CharacterID) {
 	fromKept, toKept := -1, -1
 	for i, msg := range n.History {
