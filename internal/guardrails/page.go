@@ -144,6 +144,10 @@ func draftsIn(part, markup string) []string {
 		if tag.Data == "form" {
 			formSaves = savesOnChange(tag)
 			_, formKeeps = tag.Attr("data-keeps-typing")
+			// The script of "Try it" keeps what is typed in its form with the run.
+			if _, ok := tag.Attr("data-try"); ok {
+				formKeeps = true
+			}
 			_, formPosts = tag.Attr("hx-post")
 		}
 		// Typing is sent only when the field loses focus, so a change trigger saves a choice alone.

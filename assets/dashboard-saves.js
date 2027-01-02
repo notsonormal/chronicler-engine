@@ -168,7 +168,14 @@ function recordOf(element) {
 const hasText = (unsaved) => unsaved.fields.size > 0;
 const textWasLost = () => Array.from(unsavedForms.values()).some((unsaved) => unsaved.state === "failed" && hasText(unsaved));
 const queued = (unsaved) => saveQueue.some((save) => save.unsaved === unsaved);
-const dropUnsaved = (unsaved) => unsavedForms.get(unsaved.key) === unsaved && unsavedForms.delete(unsaved.key);
+const NOT_SAVED = "This was not saved.";
+const NO_LONGER_THERE = "it is no longer in this World, so this was not saved.";
+
+function dropUnsaved(unsaved) {
+  if (unsavedForms.get(unsaved.key) !== unsaved) return;
+  unsavedForms.delete(unsaved.key);
+  drawSaveNotice();
+}
 
 // A screen load leaves the form alone while its record is for the screen that shows.
 function holdsUnsaved(node) {
@@ -186,11 +193,12 @@ function noteTyping(evt) {
   const unsaved = recordOf(form);
   // A field that is back at what the server has holds no unsaved text, unless a save is still under way.
   const saving = queued(unsaved);
-  if (!saving && unsaved.state !== "failed" && !differsFromRendered(field)) unsaved.fields.delete(field.name);
+  if (!saving && !differsFromRendered(field)) unsaved.fields.delete(field.name);
   else unsaved.fields.set(field.name, field.value);
   if (saving) return;
-  if (hasText(unsaved)) unsaved.state = "typing";
-  else dropUnsaved(unsaved);
+  if (!hasText(unsaved)) return dropUnsaved(unsaved);
+  unsaved.state = "typing";
+  drawSaveNotice();
 }
 
 document.addEventListener("input", noteTyping);
@@ -240,28 +248,85 @@ function fillUnsaved(form, unsaved) {
   });
 }
 
-function showUnsaved(unsaved) {
-  if (unsaved.address !== screenRoot.dataset.worldsAddress) return false;
-  const form = document.getElementById(unsaved.id);
-  if (!form) return false;
-  unsaved.form = form;
-  fillUnsaved(form, unsaved);
-  if (unsaved.state !== "failed") return true;
-  const slot = anySlotOf(form);
-  if (!slot) return false;
-  renderInlineError(slot, unsaved.message, unsaved.detail);
-  return true;
+// The form of a record on the screen that shows.
+function formOf(unsaved) {
+  return unsaved.address === screenRoot.dataset.worldsAddress ? document.getElementById(unsaved.id) : null;
 }
 
-// Shows typed text in the notice, to copy, when there is no field left for it.
-function showTextToCopy(unsaved) {
-  const box = document.createElement("textarea");
-  box.className = "notice-text";
-  box.readOnly = true;
-  box.rows = 3;
-  box.setAttribute("aria-label", "Your text");
-  box.value = Array.from(unsaved.fields.values()).join("\n");
-  noticeElement().querySelector("[data-report]").append(box);
+function showUnsaved(unsaved) {
+  const form = formOf(unsaved);
+  if (!form) return;
+  unsaved.form = form;
+  // Undo can bring back what was gone.
+  if (unsaved.gone) {
+    unsaved.gone = false;
+    unsaved.message = NOT_SAVED;
+  }
+  fillUnsaved(form, unsaved);
+  const slot = unsaved.state === "failed" && anySlotOf(form);
+  if (!slot) return;
+  unsaved.atField = true;
+  renderInlineError(slot, unsaved.message, unsaved.detail);
+}
+
+// A failed save is told in the notice while no field on the screen shows it, as on another page or
+// tab, or after its part is gone.
+function inNotice(unsaved) {
+  if (unsaved.state !== "failed") return false;
+  const form = formOf(unsaved);
+  return !form || !form.checkVisibility() || !anySlotOf(form);
+}
+
+function noticeEntry(entry) {
+  const row = document.createElement("div");
+  row.className = "notice";
+  row.innerHTML = '<div class="notice-report"></div><button type="button" class="notice-close" aria-label="Close the notice">'
+    + '<svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>';
+  const report = row.firstChild;
+  report.append(errorDisclosureNode(entry.sentence, entry.detail));
+  // There can be no field left for the text, so the notice holds it, to copy.
+  if (entry.text) {
+    const box = document.createElement("textarea");
+    box.className = "notice-text";
+    box.readOnly = true;
+    box.rows = 3;
+    box.setAttribute("aria-label", "Your text");
+    box.value = entry.text;
+    report.append(box);
+  }
+  if (entry.href) {
+    const link = document.createElement("a");
+    link.href = entry.href;
+    link.textContent = "Open it, with your text";
+    link.addEventListener("click", showWorldsTab);
+    report.append(link);
+  }
+  row.lastChild.addEventListener("click", () => {
+    dropUnsaved(unsavedForms.get(entry.key));
+    document.getElementById("main-content")?.focus();
+  });
+  return row;
+}
+
+let drawnNotice = "[]";
+
+// The notice of the saves is a picture of the records.
+function drawSaveNotice() {
+  const entries = Array.from(unsavedForms.values()).filter(inNotice).map((unsaved) => ({
+    key: unsaved.key,
+    sentence: unsaved.name + ": " + unsaved.message,
+    detail: unsaved.detail || "",
+    text: Array.from(unsaved.fields.values()).join("\n"),
+    href: hasText(unsaved) && !unsaved.gone ? "#" + unsaved.address : "",
+  }));
+  const picture = JSON.stringify(entries);
+  // Drawing again would close open details and sound the alert again.
+  if (picture === drawnNotice) return;
+  drawnNotice = picture;
+  const place = document.getElementById("save-notice");
+  place.replaceChildren(...entries.map(noticeEntry));
+  place.hidden = entries.length === 0;
+  fireSaveEvent("save-notice:changed", { summary: entries.map((entry) => entry.sentence).join(" ") });
 }
 
 function tellFailedSave(save, xhr, late) {
@@ -273,40 +338,18 @@ function tellFailedSave(save, xhr, late) {
     ? "The engine did not answer in time, so it is not known whether this was saved."
     : "The engine is unreachable, so this was not saved.");
   unsaved.detail = engineLines.join("\n").trim();
-  // What was not found is gone from the screen with its form, after the load that follows.
-  const gone = xhr?.status === NOT_FOUND_STATUS;
+  unsaved.gone = xhr?.status === NOT_FOUND_STATUS;
   // The reason stays at the field through the screen loads that follow.
-  if (!gone && showUnsaved(unsaved)) return;
-  showNotice(unsaved.name + ": " + unsaved.message, unsaved.detail, "save");
-  noticedUnsaved = unsaved.key;
-  if (gone) {
-    dropUnsaved(unsaved);
-    if (hasText(unsaved)) showTextToCopy(unsaved);
-    return;
-  }
-  if (!hasText(unsaved)) return;
-  const link = document.createElement("a");
-  link.href = "#" + unsaved.address;
-  link.textContent = "Open it, with your text";
-  noticeElement().querySelector("[data-report]").append(link);
-}
-
-// The unsaved text whose failure the notice tells, when a screen has no field to tell it at.
-let noticedUnsaved = "";
-
-function endNoticeOf(key) {
-  if (noticedUnsaved !== key || noticeElement().dataset.source !== "save") return;
-  noticedUnsaved = "";
-  clearNotice();
+  if (!unsaved.gone) showUnsaved(unsaved);
+  drawSaveNotice();
 }
 
 // A refusal with no text to give back, such as that of a delete, ends when the person goes on to a
 // dialog, which would show it under its buttons.
 document.addEventListener("dialog:opening", function () {
-  const unsaved = unsavedForms.get(noticedUnsaved);
-  if (unsaved && hasText(unsaved)) return;
-  if (unsaved) dropUnsaved(unsaved);
-  endNoticeOf(noticedUnsaved);
+  unsavedForms.forEach((unsaved) => {
+    if (!hasText(unsaved) && inNotice(unsaved)) dropUnsaved(unsaved);
+  });
 });
 
 // The server has what save sent. The record ends unless the person has typed since.
@@ -328,7 +371,6 @@ function finishSave(save, xhr, late) {
   const done = outcomeOfStatus(xhr ? xhr.status : 0) === "done";
   fireSaveEvent("save:answered", { element: element, xhr: xhr, done: done });
   if (done) {
-    endNoticeOf(save.unsaved.key);
     settleSent(save);
     dropReplaced(save.replaces);
     afterScreenShows(xhr.getResponseHeader("X-Revision")).then(() => {
@@ -387,11 +429,15 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
   const unsaved = recordOf(element);
   // The browser reads what is not a number as no text, which would take the value away.
   if (Array.from(element.querySelectorAll("input[type=number]")).some((field) => !field.checkValidity())) {
-    dropUnsaved(unsaved);
-    renderInlineError(anySlotOf(element), "This is not a whole number, so it was not saved.", "");
+    unsaved.state = "failed";
+    unsaved.message = "This is not a whole number, so it was not saved.";
+    unsaved.detail = "";
+    showUnsaved(unsaved);
+    drawSaveNotice();
     return;
   }
   unsaved.state = "waiting";
+  drawSaveNotice();
   if (element.matches("[data-keeps-typing]")) {
     element.querySelectorAll(TYPED_FIELD + ", select").forEach((field) => {
       if (field.name && (unsaved.fields.has(field.name) || differsFromRendered(field))) unsaved.fields.set(field.name, field.value);
@@ -412,16 +458,23 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
   if (saveQueue.length === 1) sendSaves();
 });
 
-document.addEventListener("screen:loaded", function () {
+document.addEventListener("screen:loaded", function (evt) {
+  const address = screenRoot.dataset.worldsAddress;
+  const loaded = evt.detail.parts.includes("worlds")
+    && document.querySelector('[data-part="worlds"] > [data-world-address]')?.dataset.worldAddress === address;
   unsavedForms.forEach((unsaved) => {
-    // Without a text to give back, a failure ends when the person leaves its page.
-    if (unsaved.state === "failed" && !hasText(unsaved) && unsaved.address !== screenRoot.dataset.worldsAddress) dropUnsaved(unsaved);
-    else if (unsaved.state === "typing" || unsaved.state === "failed") {
-      if (showUnsaved(unsaved) && unsaved.state === "failed" && noticeElement().dataset.source === "save") clearNotice();
-      // An edit, such as Undo, can take a form away from the screen that still shows.
-      else if (unsaved.state === "failed" && unsaved.address === screenRoot.dataset.worldsAddress && !document.getElementById(unsaved.id)) tellGone(unsaved);
+    // Without a text to give back, a failure that a field told ends when the person leaves its page.
+    if (unsaved.state === "failed" && !hasText(unsaved) && unsaved.atField && unsaved.address !== address) {
+      return dropUnsaved(unsaved);
     }
+    if (unsaved.state !== "typing" && unsaved.state !== "failed") return;
+    // An edit, such as Undo, can take a form away from the screen that still shows.
+    if (loaded && unsaved.state === "typing" && unsaved.address === address && !formOf(unsaved)) {
+      Object.assign(unsaved, { state: "failed", message: NOT_SAVED, detail: "" });
+    }
+    showUnsaved(unsaved);
   });
+  drawSaveNotice();
 });
 
 function dropUnsavedOf(id) {
@@ -430,17 +483,13 @@ function dropUnsavedOf(id) {
   });
 }
 
-// There is no field left for a text that was not saved, so the notice holds it.
-function tellGone(unsaved) {
-  dropUnsaved(unsaved);
-  showNotice(unsaved.name + ": it is no longer in this World, so this was not saved.", "", "save");
-  showTextToCopy(unsaved);
-}
-
 // The screen shows another address than the asked one: what was there is gone.
 function tellOrphaned(asked) {
   unsavedForms.forEach((unsaved) => {
     if (unsaved.address !== asked || document.getElementById(unsaved.id)) return;
-    if (unsaved.state === "typing" || (unsaved.state === "failed" && hasText(unsaved))) tellGone(unsaved);
+    if (unsaved.state !== "typing" && unsaved.state !== "failed") return;
+    if (!hasText(unsaved)) return dropUnsaved(unsaved);
+    Object.assign(unsaved, { state: "failed", gone: true, message: NO_LONGER_THERE, detail: "" });
   });
+  drawSaveNotice();
 }

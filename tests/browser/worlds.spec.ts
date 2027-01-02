@@ -489,7 +489,7 @@ test("a save that does not arrive after the person moved on gives its text back"
   await setting(page, "writing_style").blur();
   await selectPart(page, "character", "gabriella");
 
-  const notice = page.locator("#notice");
+  const notice = page.locator("#save-notice");
   await expect(notice).toContainText("Writing style of “World settings”");
   await expect(notice).toContainText("so this was not saved");
   await notice.getByRole("link", { name: "Open it, with your text" }).click();
@@ -775,7 +775,7 @@ test("a part that is deleted while the person types gives the text to copy", nee
   expect(deleted.ok()).toBe(true);
   await askNow(page);
 
-  const notice = page.locator("#notice");
+  const notice = page.locator("#save-notice");
   await expect(notice).toContainText("Description of “Gabriella”");
   await expect(notice.getByRole("textbox", { name: "Your text" })).toHaveValue("Too good to lose");
   await expect(notice.getByRole("link")).toHaveCount(0);
@@ -798,7 +798,7 @@ test("a failed upload after the person moved on names the image only", needsReal
     .setInputFiles({ name: "room.png", mimeType: "image/png", buffer: Buffer.from("png") });
   await selectPart(page, "character", "gabriella");
 
-  await expect(page.locator("#notice .error-disclosure-text")).toHaveText(
+  await expect(page.locator("#save-notice .error-disclosure-text")).toHaveText(
     "Default Room Image of “World settings”: The engine is unreachable, so this was not saved.",
   );
 });
@@ -914,7 +914,7 @@ test("Undo leaves what is typed elsewhere and what was not saved", needsLayout, 
   await failDescription(page, "redmist_estate", "Not saved here");
   await page.route("**/undo", (route) => route.abort());
   await page.locator("#world-undo").click();
-  await expect(page.locator("#notice")).toBeVisible();
+  await expect(page.locator("#save-notice")).toBeVisible();
   await expect(page.locator('textarea[name="description"]')).toHaveValue("Not saved here");
   await page.unroute("**/undo");
   await undo(page);

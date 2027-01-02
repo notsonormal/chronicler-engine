@@ -6,7 +6,7 @@
 {{end}}
 
 {{define "world-try-body"}}
-<form class="try-body" id="world-try" data-try="{{.Key}}" data-keeps-typing data-reads-only{{if .Fresh}} data-try-fresh{{end}} hx-post="{{.URL}}" hx-target="this" hx-swap="outerHTML">
+<form class="try-body" id="world-try" data-try="{{.Key}}" data-reads-only{{if .Fresh}} data-try-fresh{{end}} hx-post="{{.URL}}" hx-target="this" hx-swap="outerHTML">
 <input type="hidden" name="play" value="{{.Held}}">
 <div class="inline-error-slot" data-error-slot="try" hidden></div>
 <div class="try-main">

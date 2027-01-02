@@ -89,6 +89,7 @@ function returnFocusAfterClose() {
 let dialogSession = 0;
 let noticeSummary = "";
 let unreachableText = "";
+let saveNoticeSummary = "";
 
 // The modal hides the page notice and banner, so surface them here.
 function renderDialogStatus() {
@@ -97,6 +98,7 @@ function renderDialogStatus() {
   const lines = [];
   if (editDialog.hasAttribute("data-saving")) lines.push("Saving…");
   if (editDialog.open && noticeSummary) lines.push(noticeSummary);
+  if (editDialog.open && saveNoticeSummary) lines.push(saveNoticeSummary);
   if (editDialog.open && unreachableText) lines.push(unreachableText);
   const text = lines.join(" ");
   if (status.textContent !== text) status.textContent = text;
@@ -104,6 +106,11 @@ function renderDialogStatus() {
 
 document.addEventListener("notice:changed", function (evt) {
   noticeSummary = evt.detail.summary;
+  renderDialogStatus();
+});
+
+document.addEventListener("save-notice:changed", function (evt) {
+  saveNoticeSummary = evt.detail.summary;
   renderDialogStatus();
 });
 

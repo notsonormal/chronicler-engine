@@ -8,6 +8,7 @@
     const form = document.querySelector("form[data-try]");
     if (!form) return;
     const play = form.elements.play.value;
+    fillDraft(form);
     try {
       if (!form.hasAttribute("data-try-fresh")) {
         sessionStorage.setItem(storageKey(form), play);
@@ -23,11 +24,42 @@
     }
   }
 
-  // The answer takes the place of the form, so what was typed in it is spent. Without this, a load
-  // of the screen would take it for a text that is not sent yet.
+  // What is typed for the next Narration is part of the run, so it is held beside the answers: a load of the
+  // screen, and an answer of the server, draw the form anew.
+  const DRAFTS = ["text", "room"];
+  const draftKey = (form) => storageKey(form) + ".next";
+
+  function heldDraft(form) {
+    try {
+      return JSON.parse(sessionStorage.getItem(draftKey(form))) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function fillDraft(form) {
+    const draft = heldDraft(form);
+    DRAFTS.forEach((name) => {
+      const field = form.elements[name];
+      if (field && name in draft) field.value = draft[name];
+    });
+  }
+
+  document.addEventListener("input", (evt) => {
+    const form = evt.target.closest?.("form[data-try]");
+    if (!form || !DRAFTS.includes(evt.target.name)) return;
+    try {
+      sessionStorage.setItem(draftKey(form), JSON.stringify({ ...heldDraft(form), [evt.target.name]: evt.target.value }));
+    } catch (e) {
+    }
+  });
+
+  // The next Narration uses up what was typed for it.
   document.addEventListener("htmx:beforeSwap", (evt) => {
     const form = evt.target.closest?.("form[data-try]");
-    if (form && !evt.detail.isError) dropUnsavedOf(form.id);
+    if (form && !evt.detail.isError && evt.detail.requestConfig.parameters.do === "next") {
+      sessionStorage.removeItem(draftKey(form));
+    }
   });
 
   // The address of a screen can name the start, as "Try it from here" does. Once the answers are kept,

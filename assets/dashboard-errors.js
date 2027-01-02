@@ -260,7 +260,7 @@ function reportAnswer(element, xhr) {
     return;
   }
   clearUnreachable();
-  // dashboard-saves.js says at the field, or by its name, that a queued save failed.
+  // dashboard-saves.js says at the field, or in its own notice, that a queued save failed.
   if (outcome === "done" || element?.id === "save-queue") return;
   if (xhr && xhr.status === REFUSED_STATUS && xhr.getResponseHeader("X-Chronicler-Card-Conflict") === "1") return;
   const text = plainResponseText(xhr.responseText);
@@ -290,8 +290,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
 });
 
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
-  // A lost save stays told until the person sees it or closes it.
-  if (noticeElement()?.dataset.source !== "save") clearNotice();
+  clearNotice();
   clearInlineError(anySlotOf(evt.detail.elt));
   evt.detail.elt.querySelectorAll("[data-error-for]").forEach(clearInlineError);
 });
