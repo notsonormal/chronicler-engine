@@ -14,7 +14,7 @@ When the reader loads Story history for page 1
 Then the response returns page 1 of 1 with the Messages #1 to #4
 And the timeline holds the Room bands and the Event Narration marker in story order
 And entry 1 carries the initial Room and Characters-present state header
-And each entry carries its kind label (such as Player Input) and active Swipe text with no portrait URLs
+And each entry carries its kind label (such as Player Input) and active Swipe text, with no portrait URLs in state headers or in prose Narrations
 ```
 
 #### Scenario 2: Multi-page stories paginate from Message 1, stay stable on append, and check state headers across page boundaries
@@ -84,7 +84,7 @@ Then every Message of the Game appears on exactly one page in ascending story or
 And each multi-Swipe entry shows only its active Swipe text and active Swipe state
 ```
 
-#### Scenario 8: HTTP screen loads of story-history support paging, per-tab Game scoping, History-space divider, and coloured tags without portraits or Lorebook strips
+#### Scenario 8: HTTP screen loads of story-history support paging, per-tab Game scoping, History-space divider, and coloured tags without header portraits or Lorebook strips
 
 ```gherkin
 Given two Games G1 and G2 where G1 exceeds History space and has a Character with a portrait image and a Memory write with a History cut

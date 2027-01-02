@@ -98,6 +98,7 @@ type StoryHistoryEntry struct {
 	EventHeader        string
 	Text               string
 	ShowsImages        bool
+	SpeakerParts       []SpeakerPart
 	SwipeCount         int
 	ActiveSwipeIndex   int
 	StateHeader        *StoryHistoryStateHeader
@@ -199,12 +200,23 @@ func (r *Reader) StoryHistory(ctx context.Context, gameID ident.GameID, page int
 		return StoryHistory{}, err
 	}
 	persona, err := r.store.Persona(ctx, game.PersonaKey)
+	personaFound := err == nil
 	if errors.Is(err, errtext.ErrNotFound) {
 		persona = world.Persona{Key: game.PersonaKey, CardSheet: world.CardSheet{Name: string(game.PersonaKey)}}
 	} else if err != nil {
 		return StoryHistory{}, err
 	}
 	out.PersonaName = persona.Name
+
+	gamePreset, worldPreset, err := r.resolveSpeakerPresets(ctx, game, w)
+	if err != nil {
+		return StoryHistory{}, err
+	}
+	var personaPtr *world.Persona
+	if personaFound {
+		personaPtr = &persona
+	}
+	speakerCtx := newSpeakerMarkupContext(gamePreset, worldPreset, chars, personaPtr)
 
 	total := len(outline)
 	out.TotalMessages = total
@@ -293,6 +305,7 @@ func (r *Reader) StoryHistory(ctx context.Context, gameID ident.GameID, page int
 			EventHeader:        eventHeaderOf(msg.Kind, sw.EventRecord),
 			Text:               sw.Text,
 			ShowsImages:        sw.Authored,
+			SpeakerParts:       speakerCtx.parseMessage(msg.Kind, sw.Text),
 			SwipeCount:         len(msg.Swipes),
 			ActiveSwipeIndex:   msg.ActiveSwipeIndex,
 			StateHeader:        buildStateHeader(prevState, sw.State, w, lookups),

@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 ## Scenarios
 
-#### Scenario 1: Opening Story history renders the timeline scrubber, Room state headers with coloured Character tags, Message cards, and no portraits or Lorebook strips
+#### Scenario 1: Opening Story history renders the timeline scrubber, Room state headers with coloured Character tags without header portraits, Message cards, and no Lorebook strips
 
 ```gherkin
 Given a Game with Messages across Rooms, a Character present, and an Event Narration

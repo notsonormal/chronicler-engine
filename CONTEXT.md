@@ -134,6 +134,9 @@ _Avoid_: Free action, player text
 A Message that the narrator writes. An event Narration is a Narration that a fired Trigger causes, and the opening Narration is the first Message of a Game.
 _Avoid_: Narrative
 
+**Inner thought**:
+What a Character or the Persona thinks silently in a Narration, shown apart from spoken words and action.
+
 **Swipe**:
 One of the texts of a Message, with its own Swipe state. Every Message has at least one Swipe, and exactly one of them is active.
 _Avoid_: Variant, alternate

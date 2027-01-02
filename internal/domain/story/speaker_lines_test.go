@@ -78,6 +78,30 @@ func TestUseSpeakerMarkup(t *testing.T) {
 	}
 }
 
+func TestSpeakerRosterSpeakersOrder(t *testing.T) {
+	t.Parallel()
+	chars := []world.Character{
+		{ID: "a", CardSheet: world.CardSheet{Name: "Aria"}},
+		{ID: "empty", CardSheet: world.CardSheet{Name: "   "}},
+		{ID: "b", CardSheet: world.CardSheet{Name: "Bram"}},
+	}
+	persona := &world.Persona{Key: "p", CardSheet: world.CardSheet{Name: "Rowan"}}
+	roster := story.NewSpeakerRoster(chars, persona)
+	got := roster.Speakers()
+	want := []story.Speaker{
+		{Key: "a", Name: "Aria"},
+		{Key: "b", Name: "Bram"},
+		{Key: "persona", Name: "Rowan", IsPersona: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Speakers() = %#v, want %#v", got, want)
+	}
+	got[0].Name = "Mutated"
+	if roster.Speakers()[0].Name != "Aria" {
+		t.Fatal("Speakers() did not return a defensive copy")
+	}
+}
+
 func TestParseSpeakerLinesShapesAndPieces(t *testing.T) {
 	t.Parallel()
 	roster := testRoster()

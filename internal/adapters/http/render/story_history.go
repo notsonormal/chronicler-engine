@@ -6,7 +6,6 @@ import (
 	"math"
 	"strings"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/markdown"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -224,10 +223,6 @@ func (r *Renderer) StoryHistory(v views.StoryHistory) (string, error) {
 
 	data.Entries = make([]storyHistoryEntryData, 0, len(v.Entries))
 	for _, e := range v.Entries {
-		images := markdown.NoImages
-		if e.ShowsImages {
-			images = markdown.AllImages
-		}
 		data.Entries = append(data.Entries, storyHistoryEntryData{
 			Index:              e.Index,
 			ID:                 int64(e.ID),
@@ -237,7 +232,7 @@ func (r *Renderer) StoryHistory(v views.StoryHistory) (string, error) {
 			SpeakerName:        e.SpeakerName,
 			EventHeader:        e.EventHeader,
 			IsEvent:            e.Kind == story.MessageEventNarration,
-			HTML:               template.HTML(markdown.ToHTML(e.Text, images)), // the converter escapes raw HTML
+			HTML:               renderMessageHTML(e.Text, e.ShowsImages, e.SpeakerParts),
 			HasMultipleSwipes:  e.SwipeCount > 1,
 			DisplaySwipeNumber: e.ActiveSwipeIndex + 1,
 			SwipeCount:         e.SwipeCount,

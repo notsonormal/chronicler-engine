@@ -1,0 +1,131 @@
+:root {
+    --speaker-color: #ff9ecb;
+}
+
+.speaker-narration {
+    margin: 0 0 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.speaker-narration:last-child {
+    margin-bottom: 0;
+}
+
+.speaker-line {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    margin: 0 0 10px;
+}
+
+.speaker-line.no-avatar {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.speaker-line:last-child {
+    margin-bottom: 0;
+}
+
+.speaker-line .avatar-slot {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+}
+
+.speaker-line .avatar-slot.is-empty {
+    height: 0;
+}
+
+/* Override .log-entry .text img and .story-history-msg-text img rules cleanly. */
+.speaker-line .avatar-slot .avatar.round {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center top;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-header);
+    display: block;
+    margin: 0;
+}
+
+.speaker-line .line-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.speaker-line .speech-line {
+    margin: 0 0 2px;
+}
+
+.speaker-line .speech-line:last-child {
+    margin-bottom: 0;
+}
+
+.speaker-line .speaker-label {
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin-right: 2px;
+}
+
+.speaker-line .speech {
+    color: var(--speaker-color);
+    font-weight: 500;
+}
+
+.speaker-line .action {
+    color: var(--color-text-primary);
+}
+
+.speaker-line .thought-box {
+    background: #1d1822;
+    border: 1px solid #332a3d;
+    border-left: 4px solid var(--speaker-color);
+    border-radius: 10px;
+    padding: 8px 12px 10px;
+    margin: 8px 0 2px;
+    color: #f2eaf7;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.speaker-line .thought-box:first-child {
+    margin-top: 0;
+}
+
+.speaker-line .thought-box:last-child {
+    margin-bottom: 0;
+}
+
+.speaker-line .thought-box + .speech-line {
+    margin-top: 6px;
+}
+
+.speaker-line .thought-text {
+    font-style: italic;
+    color: #f2eaf7;
+}
+
+@media (max-width: 480px) {
+    .speaker-line {
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .speaker-line.no-avatar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .speaker-line .avatar-slot,
+    .speaker-line .avatar-slot .avatar.round {
+        width: 32px;
+        height: 32px;
+    }
+
+    .speaker-line .avatar-slot.is-empty {
+        height: 0;
+    }
+}

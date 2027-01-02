@@ -51,14 +51,10 @@ func (r *Renderer) StoryLog(v views.StoryLog) (string, error) {
 		data.WorldDescription = template.HTML(markdown.ToHTML(v.WorldDescription, markdown.AllImages)) // the converter escapes raw HTML
 	}
 	for _, e := range v.Entries {
-		images := markdown.NoImages
-		if e.ShowsImages {
-			images = markdown.AllImages
-		}
 		data.Entries = append(data.Entries, entryData{
 			Entry: e, RawText: e.Text,
 			DisplaySwipeNumber: e.ActiveSwipeIndex + 1,
-			HTML:               template.HTML(markdown.ToHTML(e.Text, images)), // the converter escapes raw HTML
+			HTML:               renderMessageHTML(e.Text, e.ShowsImages, e.SpeakerParts),
 		})
 	}
 	return r.run("story-log", data)

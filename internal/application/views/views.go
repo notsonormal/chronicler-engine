@@ -19,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 const StoryWindowSize = 50
@@ -241,6 +242,7 @@ type Entry struct {
 	LogType          string
 	Text             string
 	ShowsImages      bool
+	SpeakerParts     []SpeakerPart
 	RoomHeader       string
 	EventHeader      string
 	SwipeCount       int
@@ -320,12 +322,41 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 			roomNames[i] = room.Name
 		}
 	}
+	var persona world.Persona
+	var hasPersona bool
 	if holdsFirst {
-		persona, err := r.store.Persona(ctx, game.PersonaKey)
+		persona, err = r.store.Persona(ctx, game.PersonaKey)
 		if err != nil {
 			return StoryLog{}, err
 		}
+		hasPersona = true
 		view.WorldDescription = story.ShownWorldDescription(w, persona, game.Settings.Perspective, game.Settings.Tense)
+	}
+	gamePreset, worldPreset, err := r.resolveSpeakerPresets(ctx, game, w)
+	if err != nil {
+		return StoryLog{}, err
+	}
+	speakerCtx := speakerMarkupContext{gamePreset: gamePreset, worldPreset: worldPreset}
+	if speakerCtx.activeForAny() {
+		chars, err := r.store.Characters(ctx, game.WorldKey)
+		if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+			return StoryLog{}, err
+		}
+		if !hasPersona {
+			p, err := r.store.Persona(ctx, game.PersonaKey)
+			if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+				return StoryLog{}, err
+			}
+			if err == nil {
+				persona = p
+				hasPersona = true
+			}
+		}
+		var personaPtr *world.Persona
+		if hasPersona {
+			personaPtr = &persona
+		}
+		speakerCtx = newSpeakerMarkupContext(gamePreset, worldPreset, chars, personaPtr)
 	}
 	if len(roomNames) > 0 {
 		view.CurrentRoomName = roomNames[len(roomNames)-1]
@@ -341,7 +372,8 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 		entry := Entry{
 			ID: msg.ID, Time: msg.Timestamp.UTC().Format(timeOfDayLayout), LogType: logType(msg.Kind),
 			Text: sw.Text, ShowsImages: sw.Authored,
-			RoomHeader: headers[i], EventHeader: eventHeader,
+			SpeakerParts: speakerCtx.parseMessage(msg.Kind, sw.Text),
+			RoomHeader:   headers[i], EventHeader: eventHeader,
 			SwipeCount: len(msg.Swipes), ActiveSwipeIndex: msg.ActiveSwipeIndex,
 		}
 		if i == len(msgs)-1 {

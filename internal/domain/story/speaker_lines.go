@@ -1,6 +1,7 @@
 package story
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -23,8 +24,15 @@ type firstNameEntry struct {
 // SpeakerRoster resolves speaker labels against a World's Characters and a Persona.
 // Full names always take precedence over bare first names; ambiguous first names are ignored.
 type SpeakerRoster struct {
+	speakers   []Speaker
 	fullNames  map[string]Speaker
 	firstNames map[string]firstNameEntry
+}
+
+// Speakers returns the roster's speakers in deterministic order (Characters in
+// input order, then Persona if present).
+func (r SpeakerRoster) Speakers() []Speaker {
+	return slices.Clone(r.speakers)
 }
 
 func NewSpeakerRoster(chars []world.Character, persona *world.Persona) SpeakerRoster {
@@ -66,6 +74,7 @@ func (r *SpeakerRoster) add(sp Speaker) {
 	if _, exists := r.fullNames[full]; !exists {
 		r.fullNames[full] = sp
 	}
+	r.speakers = append(r.speakers, sp)
 	fields := strings.Fields(full)
 	if len(fields) == 0 {
 		return
