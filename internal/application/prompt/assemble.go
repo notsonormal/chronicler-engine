@@ -477,8 +477,12 @@ func (r *renderer) currentObjectives() []world.Objective {
 	return r.n.ObjectiveProgress.Current(r.n.World.Objectives)
 }
 
+func (r *renderer) isEvent() bool {
+	return r.n.Event != nil || (r.n.Rewrite != nil && r.n.Rewrite.Of == story.DraftOfEvent)
+}
+
 func (r *renderer) currentNudges() []string {
-	if r.speaksForPlayer() || r.n.ObjectiveCheck != "" {
+	if r.speaksForPlayer() || r.n.ObjectiveCheck != "" || r.isEvent() {
 		return nil
 	}
 	return r.n.Nudges

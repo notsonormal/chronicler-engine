@@ -933,6 +933,43 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 	if after := writeAhead(); !after.Due || len(after.Messages) == 0 {
 		t.Fatalf("WriteAhead with a due nudge: %+v", after)
 	}
+
+	evCut, err := sm.Cut(t.Context(), jobspec.Call{
+		Game: gid, JobID: 3, Kind: jobspec.CallEvent, Fired: &jobspec.Fired{TriggerKey: "bell", Text: "A bell rings."}, Settings: r.settingsSnapshot(),
+	}, nil)
+	if err != nil {
+		t.Fatalf("Cut(CallEvent): %v", err)
+	}
+	if evCut.Due {
+		t.Fatalf("Cut(CallEvent) counted the due nudge: %+v", evCut)
+	}
+	if err := r.store.Update(t.Context(), gid, func(tx ports.GameTx) error {
+		ids, err := tx.SaveText(story.NewMessage{
+			Kind:      story.MessageEventNarration,
+			Timestamp: storetest.Now,
+			Swipe: story.NewSwipe{
+				Text:        "A bell rings.",
+				EventRecord: &story.EventRecord{TriggerKey: "bell", Name: "Bell", Direction: "A bell rings."},
+				State:       story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}},
+			},
+		})
+		if err != nil {
+			return err
+		}
+		_, err = tx.AddChatRequest(ids[0], "Shorter.")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	draftCut, err := sm.Cut(t.Context(), jobspec.Call{
+		Game: gid, JobID: 4, Kind: jobspec.CallDraft, Settings: r.settingsSnapshot(),
+	}, nil)
+	if err != nil {
+		t.Fatalf("Cut(CallDraft on event): %v", err)
+	}
+	if draftCut.Due {
+		t.Fatalf("Cut(CallDraft on event) counted the due nudge: %+v", draftCut)
+	}
 }
 
 func TestMemoryWritePersistsHistoryCutRecordAndHistoryStartMessageIDMatchesNarrator(t *testing.T) {

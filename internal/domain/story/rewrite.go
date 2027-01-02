@@ -124,6 +124,7 @@ type DraftOf string
 
 const (
 	DraftOfNarration DraftOf = "narration"
+	DraftOfEvent     DraftOf = "event"
 	DraftOfInput     DraftOf = "input"
 )
 
@@ -131,7 +132,9 @@ func DraftOfKind(k MessageKind) DraftOf {
 	switch k {
 	case MessageTypedInput, MessageImpersonateInput:
 		return DraftOfInput
-	case MessageOpeningNarration, MessageNarration, MessageEventNarration:
+	case MessageEventNarration:
+		return DraftOfEvent
+	case MessageOpeningNarration, MessageNarration:
 		return DraftOfNarration
 	default:
 		return DraftOfNarration

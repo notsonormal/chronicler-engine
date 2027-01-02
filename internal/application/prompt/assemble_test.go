@@ -227,15 +227,19 @@ func assemble(n prompt.Narration, budget prompt.Budget) (prompt.Built, error) {
 
 func TestEachCallHoldsOnlyTheBlocksItMayRead(t *testing.T) {
 	t.Parallel()
-	obj := world.Objective{Key: "arrive", Direction: "Reach the hall.", Material: []ident.LoreKey{"note"}}
+	doneObj := world.Objective{Key: "arrive", Direction: "Reach the hall.", Material: []ident.LoreKey{"note"}}
+	currentObj := world.Objective{Key: "watch", Direction: "Keep watch at the gate."}
 	w := world.World{
 		WorldMeta:  world.WorldMeta{Key: "keep", Map: world.Map{Regions: []world.Region{{ID: "r", Rooms: []world.Room{{ID: "gate", Name: "Gate"}}}}}},
-		Objectives: []world.Objective{obj},
+		Objectives: []world.Objective{doneObj, currentObj},
 		Lorebook:   world.Lorebook{Entries: []world.LoreEntry{{Key: "note", Name: "Note", Text: "A note.", Mode: world.LoadKeyed}}},
 	}
 	startedAt := ident.MessageID(1)
 	endedAt := ident.MessageID(2)
-	progress := story.ObjectiveProgress{"arrive": {Status: story.ObjectiveDone, StartedAt: &startedAt, EndedAt: &endedAt}}
+	progress := story.ObjectiveProgress{
+		"arrive": {Status: story.ObjectiveDone, StartedAt: &startedAt, EndedAt: &endedAt},
+		"watch":  {Status: story.ObjectiveCurrent, StartedAt: &endedAt},
+	}
 	base := prompt.Narration{
 		World: w,
 		Room:  w.Map.Regions[0].Rooms[0],
@@ -249,15 +253,26 @@ func TestEachCallHoldsOnlyTheBlocksItMayRead(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name            string
+		expectObjective bool
+		expectNudge     bool
 		expectLifecycle bool
 		expectPresent   bool
 		edit            func(*prompt.Narration)
 	}{
-		{"impersonate", false, false, func(n *prompt.Narration) { n.Impersonate = true }},
-		{"options", false, false, func(n *prompt.Narration) { n.Options = &prompt.Options{Count: 3} }},
-		{"objective check", true, true, func(n *prompt.Narration) { n.ObjectiveCheck = "Which are done?" }},
-		{"rewrite of typed input", false, false, func(n *prompt.Narration) {
+		{"impersonate", false, false, false, false, func(n *prompt.Narration) { n.Impersonate = true }},
+		{"options", false, false, false, false, func(n *prompt.Narration) { n.Options = &prompt.Options{Count: 3} }},
+		{"objective check", false, false, true, true, func(n *prompt.Narration) { n.ObjectiveCheck = "Which are done?" }},
+		{"rewrite of typed input", false, false, false, false, func(n *prompt.Narration) {
 			n.Rewrite = &prompt.Rewrite{Of: story.DraftOfInput, CurrentText: "A typed command."}
+		}},
+		{"event narration", true, false, true, true, func(n *prompt.Narration) {
+			n.Event = &prompt.Event{Direction: "A bell tolls."}
+		}},
+		{"rewrite of event narration", true, false, true, true, func(n *prompt.Narration) {
+			n.Rewrite = &prompt.Rewrite{Of: story.DraftOfEvent, CurrentText: "A bell tolls."}
+		}},
+		{"rewrite of narration", true, true, true, true, func(n *prompt.Narration) {
+			n.Rewrite = &prompt.Rewrite{Of: story.DraftOfNarration, CurrentText: "Next."}
 		}},
 	} {
 		n := base
@@ -271,8 +286,11 @@ func TestEachCallHoldsOnlyTheBlocksItMayRead(t *testing.T) {
 		for _, m := range built.Messages {
 			all += m.Text
 		}
-		if strings.Contains(all, "<Nudge>") || strings.Contains(all, "<Objective>") {
-			t.Fatalf("%s prompt held Nudge or Objective:\n%s", tc.name, all)
+		if got := strings.Contains(all, "<Objective>"); got != tc.expectObjective {
+			t.Fatalf("%s prompt holds Objective = %v, want %v:\n%s", tc.name, got, tc.expectObjective, all)
+		}
+		if got := strings.Contains(all, "<Nudge>"); got != tc.expectNudge {
+			t.Fatalf("%s prompt holds Nudge = %v, want %v:\n%s", tc.name, got, tc.expectNudge, all)
 		}
 		if got := strings.Contains(all, "<CharactersPresent>"); got != tc.expectPresent {
 			t.Fatalf("%s prompt holds CharactersPresent = %v, want %v:\n%s", tc.name, got, tc.expectPresent, all)
