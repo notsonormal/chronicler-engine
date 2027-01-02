@@ -53,3 +53,11 @@ Then the reason is shown with "Start again"
 When the client presses "Start again"
 Then the story starts anew from the default start
 ```
+
+#### Scenario 6: Try it marks the start that it took
+
+```gherkin
+Given a World whose default starting scenario is not the first one of the list
+When the client opens "Try it"
+Then the Start list shows the default starting scenario as selected
+```

@@ -176,7 +176,7 @@ func newTryBody(v worldeditor.TryPage) tryBody {
 }
 
 func tryStarts(v worldeditor.TryPage) []tryChoiceGroup {
-	chosen := "s:" + string(v.Play.Scenario)
+	chosen := "s:" + string(v.Start)
 	if v.Play.Objective != "" {
 		chosen = "o:" + string(v.Play.Objective)
 	}

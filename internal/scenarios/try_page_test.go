@@ -72,6 +72,17 @@ func TestTryItFromAnObjectiveSaysWhatItCannotKnow(t *testing.T) {
 	contains(t, getHTML(t, a, worldScreenURI("world/keep/try/objective/arrive")), unknown)
 }
 
+// [docs/specs/try_it.md] SCENARIO: 6
+func TestTryItMarksTheStartThatItTook(t *testing.T) {
+	t.Parallel()
+	w, chars, personas := triggerSeedWorld()
+	w.Scenarios = append([]world.Scenario{{ID: "first", Name: "Listed first", StartingRoomID: w.Scenarios[0].StartingRoomID}}, w.Scenarios...)
+	a := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds, s.Characters, s.Personas = []world.World{w}, chars, personas
+	}))
+	contains(t, getHTML(t, a, worldScreenURI("world/keep/try")), `value="s:`+string(w.DefaultScenarioID)+`" selected`)
+}
+
 // [docs/specs/try_it.md] SCENARIO: 5
 func TestTryItStartsWhereAGameStartsAndCanAlwaysStartAgain(t *testing.T) {
 	t.Parallel()

@@ -123,6 +123,8 @@ type TryPage struct {
 	Characters []world.Character
 	// Reason is why a World has nothing to try.
 	Reason string
+	// Start is the starting scenario of a run that starts at none of the Objectives.
+	Start ident.ScenarioID
 }
 
 type tryWorld struct {
@@ -162,6 +164,11 @@ func (t tryWorld) play(play TryPlay) TryPage {
 		return page
 	}
 	page.Opening = opening
+	// The list of starts marks it, also when the run asked for none.
+	page.Start = play.Scenario
+	if usual, ok := w.DefaultScenario(); ok && page.Start == "" {
+		page.Start = usual.ID
+	}
 	page.Started = t.objectives(nil, state.Objectives, story.ObjectiveCurrent)
 	var message ident.MessageID
 	quiet := 0

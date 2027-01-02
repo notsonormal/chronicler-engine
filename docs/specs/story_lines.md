@@ -7,6 +7,7 @@ Endpoints:
 - `POST /worlds/:world_key/objectives/:objective_key`
 - `POST /worlds/:world_key/objectives/:objective_key/delete`
 - `POST /worlds/:world_key/undo`
+- `POST /worlds/:world_key/redo`
 
 ## Scenarios
 
@@ -139,4 +140,15 @@ Given a World where the client created a World Persona, and a Game that uses it
 When the client POST /worlds/{key}/undo
 Then the response is a 400 that says which Game uses the Persona
 And the World is as it was before the request
+```
+
+#### Scenario 12: Redo makes the undone edit again
+
+```gherkin
+Given a World with one edited Objective, whose edit was taken back
+When the client POST /worlds/{key}/redo
+Then the response names the Objective
+And the World is as it was after the edit
+When the client POST /worlds/{key}/redo again
+Then the response is a 400 that says "The last change was not made again: There is nothing to redo."
 ```

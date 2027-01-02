@@ -63,6 +63,7 @@ func TestPrepareCardSheetValidatesNameAndUniqueness(t *testing.T) {
 }
 
 func TestCleanItemsKeepsEachItemOnOneLine(t *testing.T) {
+	t.Parallel()
 	got := world.CleanItems([]string{"brass\r\nkey", " a\nmap ", "\n", "coin"})
 	if want := []string{"brass key", "a map", "coin"}; !slices.Equal(got, want) {
 		t.Fatalf("CleanItems = %#v, want %#v", got, want)

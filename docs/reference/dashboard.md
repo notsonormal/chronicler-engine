@@ -6,9 +6,9 @@ The dashboard is a single-page HTMX application served at `/`. A static shell (`
 
 ## Shell invariants
 
-- **Data flows one way.** A mutating `POST` answers its outcome: an HTTP status and `X-Revision`. Only `GET /screen` writes into a screen part (`[data-part]`). Content that a `POST` also answers, such as a text-check preview, a Connection test result, a note on a story edit, or a card conflict, goes outside every part.
+- **Data flows one way.** A mutating `POST` answers its outcome: an HTTP status and `X-Revision`. Only `GET /screen` writes into a screen part (`[data-part]`). Content that a `POST` also answers, such as a text-check preview, a Connection test result, the note that answers an edit of a World, or a card conflict, goes outside every part.
 - **One screen load per revision.** A revision is `<server>:<revision>`. When `GET /changes` reports a new one, one `GET /screen` loads every visible part of the active tab. One answer renders all its parts for one Game, from one revision stamp and one Engine snapshot. The stamp is never newer than the data.
-- **Morphing preserves unchanged state.** A screen load morphs each part. An unchanged node keeps its focus, selection, scroll position, and the attributes that `data-keep` lists. The morph skips an element marked `data-editing`, a World editor form with a draft that the server still renders, and an element whose request is in flight.
+- **Morphing preserves unchanged state.** A screen load morphs each part. An unchanged node keeps its focus, selection, scroll position, and the attributes that `data-keep` lists. The morph skips an element marked `data-editing`, a World editor form with unsaved text that the server still renders, and an element whose request is in flight.
 - **Screen loads keep unsaved input.** A form that waits for Save opens in the one modal dialog, outside every part. An inline Message edit is marked `data-editing`. In the World editor, what a person types in a form marked `data-keeps-typing` is held in one record until the server has it (`dashboard-unsaved.js`): screen loads, Undo, navigation and notices read that record.
 - **One queue for the edits of a World.** `dashboard-save-queue.js` takes the URL and the values of each edit in the editor at the moment of the edit, and htmx sends them in order from `#save-queue`, outside the parts. No screen load or navigation can drop one. A save that fails shows at its field, or, when the person has left the page, in the notice, which leads back to the page with the typed text.
 - **The server owns control states.** The server renders `disabled` from engine state. A script sets a control state only outside every part, or to gate model-calling controls before a public demo visitor acknowledges the privacy notice.
@@ -52,6 +52,8 @@ The fragment of the dashboard's URL holds the screen of the Worlds tab, so that 
 | `world/<key>/edit/<kind>/<part>` | the editor, with one part selected. `<kind>` is `scenario`, `objective`, `trigger`, `region`, `room`, `character`, `persona` or `lore` |
 | `world/<key>/lines[/objective/<part>]` | Story lines of a World, with an Objective selected |
 | `world/<key>/map` | the Map of a World: every Room, one drawing for each set of Rooms that exits connect |
+| `world/<key>/check` | Check this World: what cannot happen or can surprise a player |
+| `world/<key>/try[/<kind>/<part>]` | Try it: a run of the World without a model. `<kind>` is `scenario` or `objective`, the start of the run |
 | `world/<key>/map/<kind>/<part>` | the Map with a `room` or a `region` selected, or as the player sees it at an `objective` or at a `trigger` that has a place |
 
 Each segment is path-escaped. An address that names no screen, or a World that is gone, gives the nearest screen that exists. The selections that the former tree stored (`world:<key>…`) still open the page or the part. A `POST` that makes or changes a World can answer `X-Chronicler-World-Address`, and the tab then shows that screen.
