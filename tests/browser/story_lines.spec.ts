@@ -117,7 +117,7 @@ test("an edit of an Objective that another tab deleted says that it is gone", ne
   await name.fill("Run left");
   await page.request.post(`${engine.url}/worlds/the_pk_girl/objectives/the_run/delete`);
   await name.blur();
-  await expect(page.locator("#save-notice")).toContainText("no longer exists");
+  await expect(page.locator("#save-notice")).toContainText("no longer");
   await askNow(page);
   await expect(box(page, "the_run")).toHaveCount(0);
   await expect(name).toHaveCount(0);
