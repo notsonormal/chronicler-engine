@@ -29,7 +29,7 @@ Every character of an assembled prompt belongs to one `prompt.Part`, headings an
 | 8 | Player Input | `<PlayerInput>`. Omitted when blank or equal to the last kept entry |
 | 9 | Guide | `<Guide>`, on a Guided Generation |
 
-Every card list is in Character id order. An event Narration call has `<Event>`, with the Trigger direction, in place of layers 8 and 9. If the Trigger names a keyed Character who is not yet prompted, the call includes that Character card after history. A Draft call has `<Rewrite>`, with the current text and the chat, in place of layers 8 and 9. An Options call has an optional `<Direction>` and a closing line in place of them. An Objective check call ends with its `<ObjectiveCheck>` question. Narration, event Narration, Impersonate, Draft and Options calls carry one fixed sentence on dramatic irony near the end.
+Every card list is in Character id order. An event Narration call has `<Event>`, with the Trigger direction and nothing else, in place of layers 8 and 9. How the narrator writes an event is in the instructions of the System preset, so that an author can change it. If the Trigger names a keyed Character who is not yet prompted, the call includes that Character card after history. A Draft call has `<Rewrite>`, with the current text and the chat, in place of layers 8 and 9. An Options call has an optional `<Direction>` and a closing line in place of them. An Objective check call ends with its `<ObjectiveCheck>` question. Narration, event Narration, Impersonate, Draft and Options calls carry one fixed sentence on dramatic irony near the end.
 
 ## Presets and Narrator Modes
 

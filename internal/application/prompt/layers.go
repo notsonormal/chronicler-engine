@@ -26,7 +26,6 @@ const (
 	nudgeClose              = "</Nudge>"
 	eventOpen               = "<Event>"
 	eventClose              = "</Event>"
-	eventInstruction        = "Continue the scene naturally, incorporating the trigger event into the narrative. Do NOT repeat or contradict what was already described. Build naturally on the existing scene."
 )
 
 // Omit empty tagged blocks because the model reads them as empty instructions.
@@ -399,7 +398,8 @@ func playerInputParts(text string) []Part {
 }
 
 func eventParts(direction string) []Part {
-	body := "Trigger direction: " + strings.TrimSpace(EscapeXML(direction)) + layerSeparator + eventInstruction
+	// How to write an event is in the System preset, so an author can change it.
+	body := "Trigger direction: " + strings.TrimSpace(EscapeXML(direction))
 	return []Part{{
 		Kind: PartEvent,
 		Name: "Trigger event",
