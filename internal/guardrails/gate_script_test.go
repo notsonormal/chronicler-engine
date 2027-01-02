@@ -22,7 +22,7 @@ type gateRunResult struct {
 const gateHarness = `import contextlib, importlib.util, io, json, os, sys, types
 
 root, mode = sys.argv[1], sys.argv[2]
-fail_gofmt, fail_record, dirty_note = sys.argv[3] == "1", sys.argv[4] == "1", sys.argv[5] == "1"
+fail_gofmt = sys.argv[3] == "1"
 spec = importlib.util.spec_from_file_location("gate_under_test", os.path.join(root, "scripts", "gate.py"))
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
@@ -53,24 +53,9 @@ gate._browser_runner = lambda: types.SimpleNamespace(missing_lightpanda=lambda: 
 gate.shutil.which = lambda tool: "/usr/bin/" + tool
 gate.setup_env = lambda: None
 
-class FakeRun:
-    def __init__(self, checkout):
-        if fail_record:
-            raise RuntimeError("cannot read checkout state")
-        self.note = "this run will record nothing: the checkout has changes" if dirty_note else None
-        events.append("record_start")
+gate._changed_files = lambda: json.loads(os.environ.get("GATE_TEST_CHANGED_FILES", "[]"))
 
-    def starting_note(self):
-        events.append("starting_note")
-        return self.note
-
-    def finish(self, seconds):
-        events.append("record_finish")
-        return ("tree", "recorded the passed tree tree")
-
-gate.gate_tree_pass = types.SimpleNamespace(GateRun=FakeRun)
-
-args = [] if mode == "everyday" else [mode]
+args = [] if mode == "everyday" else mode.split()
 sys.argv = ["scripts/gate.py", *args]
 out, err = io.StringIO(), io.StringIO()
 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -78,16 +63,20 @@ with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
 print(json.dumps({"code": code, "events": events, "out": out.getvalue(), "err": err.getvalue()}))
 `
 
-func runGate(t *testing.T, repoRoot, mode string, failGofmt, failRecord, dirtyNote bool) gateRunResult {
+func runGate(t *testing.T, repoRoot, mode string, failGofmt bool) gateRunResult {
 	t.Helper()
-	flag := func(on bool) string {
-		if on {
-			return "1"
-		}
-		return "0"
+	return runGateWithEnv(t, repoRoot, mode, failGofmt, nil)
+}
+
+func runGateWithEnv(t *testing.T, repoRoot, mode string, failGofmt bool, extraEnv []string) gateRunResult {
+	t.Helper()
+	flag := "0"
+	if failGofmt {
+		flag = "1"
 	}
-	cmd := exec.Command("python3", "-c", gateHarness, repoRoot, mode, flag(failGofmt), flag(failRecord), flag(dirtyNote))
+	cmd := exec.Command("python3", "-c", gateHarness, repoRoot, mode, flag)
 	cmd.Dir = repoRoot
+	cmd.Env = append(cleanEnv(os.Environ()), extraEnv...)
 	out, err := cmd.Output()
 	if err != nil {
 		detail := ""
@@ -104,6 +93,15 @@ func runGate(t *testing.T, repoRoot, mode string, failGofmt, failRecord, dirtyNo
 	return result
 }
 
+func runGateChanged(t *testing.T, repoRoot string, changed []string) gateRunResult {
+	t.Helper()
+	raw, err := json.Marshal(changed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return runGateWithEnv(t, repoRoot, "--merge", false, []string{"GATE_TEST_CHANGED_FILES=" + string(raw)})
+}
+
 func stepNames(events []string) []string {
 	var names []string
 	for _, event := range events {
@@ -112,16 +110,6 @@ func stepNames(events []string) []string {
 		}
 	}
 	return names
-}
-
-func eventCount(events []string, want string) int {
-	count := 0
-	for _, event := range events {
-		if event == want {
-			count++
-		}
-	}
-	return count
 }
 
 func eventIndex(events []string, want string) int {
@@ -160,7 +148,7 @@ func TestTheGateMainRunsTheExpectedStepsAndSlot(t *testing.T) {
 
 	t.Run("the everyday gate", func(t *testing.T) {
 		t.Parallel()
-		res := runGate(t, repo.Root, "everyday", false, false, false)
+		res := runGate(t, repo.Root, "everyday", false)
 		if res.Code != 0 {
 			t.Fatalf("everyday gate exit %d: %s%s", res.Code, res.Out, res.Err)
 		}
@@ -170,9 +158,6 @@ func TestTheGateMainRunsTheExpectedStepsAndSlot(t *testing.T) {
 		if startswithEvent(res.Events, "slot_") {
 			t.Fatalf("the everyday gate took the slot: %v", res.Events)
 		}
-		if eventCount(res.Events, "record_start") != 0 || eventCount(res.Events, "record_finish") != 0 {
-			t.Fatalf("the everyday gate recorded a pass: %v", res.Events)
-		}
 		if !strings.Contains(res.Out, "left out") || !strings.Contains(res.Out, "--merge") {
 			t.Fatalf("everyday output does not name what it left out and --merge: %q", res.Out)
 		}
@@ -180,7 +165,7 @@ func TestTheGateMainRunsTheExpectedStepsAndSlot(t *testing.T) {
 
 	t.Run("the merge gate", func(t *testing.T) {
 		t.Parallel()
-		res := runGate(t, repo.Root, "--merge", false, false, false)
+		res := runGate(t, repo.Root, "--merge", false)
 		if res.Code != 0 {
 			t.Fatalf("merge gate exit %d: %s%s", res.Code, res.Out, res.Err)
 		}
@@ -195,19 +180,11 @@ func TestTheGateMainRunsTheExpectedStepsAndSlot(t *testing.T) {
 		if slotExit := eventIndex(res.Events, "slot_exit:merge gate"); slotExit < eventIndex(res.Events, "step:browser tests") {
 			t.Fatalf("the merge gate exited the slot before the last step: %v", res.Events)
 		}
-		if eventCount(res.Events, "record_start") != 1 || eventCount(res.Events, "record_finish") != 1 {
-			t.Fatalf("the merge gate did not record exactly one pass: %v", res.Events)
-		}
-		note := eventIndex(res.Events, "starting_note")
-		public := eventIndex(res.Events, "step:public check (tracked files)")
-		if note < 0 || note > public {
-			t.Fatalf("the merge gate did not read the checkout state before the quick checks: %v", res.Events)
-		}
 	})
 
 	t.Run("the release gate", func(t *testing.T) {
 		t.Parallel()
-		res := runGate(t, repo.Root, "--release", false, false, false)
+		res := runGate(t, repo.Root, "--release", false)
 		if res.Code != 0 {
 			t.Fatalf("release gate exit %d: %s%s", res.Code, res.Out, res.Err)
 		}
@@ -217,14 +194,11 @@ func TestTheGateMainRunsTheExpectedStepsAndSlot(t *testing.T) {
 		if eventIndex(res.Events, "slot_enter:release gate") < eventIndex(res.Events, "step:gofmt") {
 			t.Fatalf("the release gate took the slot before gofmt: %v", res.Events)
 		}
-		if eventCount(res.Events, "record_start") != 1 || eventCount(res.Events, "record_finish") != 1 {
-			t.Fatalf("the release gate did not record exactly one pass: %v", res.Events)
-		}
 	})
 
 	t.Run("a failing gofmt ends the merge gate before the slot", func(t *testing.T) {
 		t.Parallel()
-		res := runGate(t, repo.Root, "--merge", true, false, false)
+		res := runGate(t, repo.Root, "--merge", true)
 		if res.Code != 1 {
 			t.Fatalf("merge gate with a failing gofmt exited %d", res.Code)
 		}
@@ -234,35 +208,170 @@ func TestTheGateMainRunsTheExpectedStepsAndSlot(t *testing.T) {
 		if startswithEvent(res.Events, "slot_") {
 			t.Fatalf("the merge gate took the slot after gofmt failed: %v", res.Events)
 		}
-		if eventCount(res.Events, "record_finish") != 0 {
-			t.Fatalf("a failed merge gate recorded a pass: %v", res.Events)
-		}
 	})
+}
 
-	t.Run("a dirty checkout is announced at the start", func(t *testing.T) {
-		t.Parallel()
-		res := runGate(t, repo.Root, "--merge", false, false, true)
-		if !strings.Contains(res.Out, "this run will record nothing: the checkout has changes") {
-			t.Fatalf("the starting warning was not printed: %q", res.Out)
-		}
-		if eventIndex(res.Events, "starting_note") > eventIndex(res.Events, "step:public check (tracked files)") {
-			t.Fatalf("the starting warning came after the quick checks: %v", res.Events)
-		}
-	})
+func TestTheMergeGateSkipsStepsUnaffectedByChangedFiles(t *testing.T) {
+	t.Parallel()
+	repo, _ := repoFiles(t)
+	docsSteps := []string{
+		"public check (tracked files)", "gofmt", "trim the Go build cache",
+		"guardrails", "diagram staleness check",
+	}
+	fullSteps := []string{
+		"public check (tracked files)", "gofmt", "trim the Go build cache", "golangci-lint",
+		"guardrails", "go test -race", "rapid property suites", "diagram staleness check",
+		"trace validation", "browser test types", "browser tests",
+	}
+	dataSteps := []string{
+		"public check (tracked files)", "gofmt", "trim the Go build cache",
+		"guardrails", "go test -race", "rapid property suites", "diagram staleness check",
+		"trace validation", "browser test types", "browser tests",
+	}
 
-	t.Run("an unreadable checkout state is printed", func(t *testing.T) {
+	t.Run("docs and skills only", func(t *testing.T) {
 		t.Parallel()
-		res := runGate(t, repo.Root, "--merge", false, true, false)
+		res := runGateChanged(t, repo.Root, []string{"README.md", "docs/specs/screen.md", ".agents/skills/verify-models/SKILL.md"})
 		if res.Code != 0 {
-			t.Fatalf("merge gate exited %d: %s%s", res.Code, res.Out, res.Err)
+			t.Fatalf("docs tier exit %d: %s%s", res.Code, res.Out, res.Err)
 		}
-		if !strings.Contains(res.Out, "cannot read checkout state") {
-			t.Fatalf("the checkout state error was not printed: %q", res.Out)
-		}
-		if eventCount(res.Events, "record_finish") != 0 {
-			t.Fatalf("a gate with unreadable state recorded a pass: %v", res.Events)
+		if got := stepNames(res.Events); !slices.Equal(got, docsSteps) {
+			t.Fatalf("docs tier steps:\n got %v\nwant %v", got, docsSteps)
 		}
 	})
+
+	t.Run("a Go file", func(t *testing.T) {
+		t.Parallel()
+		res := runGateChanged(t, repo.Root, []string{"internal/app/app.go"})
+		if res.Code != 0 {
+			t.Fatalf("Go tier exit %d: %s%s", res.Code, res.Out, res.Err)
+		}
+		if got := stepNames(res.Events); !slices.Equal(got, fullSteps) {
+			t.Fatalf("Go tier steps:\n got %v\nwant %v", got, fullSteps)
+		}
+	})
+
+	t.Run("data only", func(t *testing.T) {
+		t.Parallel()
+		res := runGateChanged(t, repo.Root, []string{"data/input.txt"})
+		if res.Code != 0 {
+			t.Fatalf("data tier exit %d: %s%s", res.Code, res.Out, res.Err)
+		}
+		if got := stepNames(res.Events); !slices.Equal(got, dataSteps) {
+			t.Fatalf("data tier steps:\n got %v\nwant %v", got, dataSteps)
+		}
+	})
+
+	t.Run("a lint input that is not a Go file", func(t *testing.T) {
+		t.Parallel()
+		res := runGateChanged(t, repo.Root, []string{"mise.toml"})
+		if res.Code != 0 {
+			t.Fatalf("mise.toml tier exit %d: %s%s", res.Code, res.Out, res.Err)
+		}
+		if got := stepNames(res.Events); !slices.Equal(got, fullSteps) {
+			t.Fatalf("mise.toml tier steps:\n got %v\nwant %v", got, fullSteps)
+		}
+	})
+
+	t.Run("the gate script itself", func(t *testing.T) {
+		t.Parallel()
+		res := runGateChanged(t, repo.Root, []string{"scripts/gate.py"})
+		if res.Code != 0 {
+			t.Fatalf("gate script tier exit %d: %s%s", res.Code, res.Out, res.Err)
+		}
+		if got := stepNames(res.Events); !slices.Equal(got, fullSteps) {
+			t.Fatalf("gate script tier steps:\n got %v\nwant %v", got, fullSteps)
+		}
+	})
+
+	t.Run("an unknown change list runs the full gate", func(t *testing.T) {
+		t.Parallel()
+		res := runGateChanged(t, repo.Root, nil)
+		if got := stepNames(res.Events); !slices.Equal(got, fullSteps) {
+			t.Fatalf("unknown change list steps:\n got %v\nwant %v", got, fullSteps)
+		}
+	})
+
+	t.Run("an empty change list runs the full gate", func(t *testing.T) {
+		t.Parallel()
+		res := runGateChanged(t, repo.Root, []string{})
+		if res.Code != 0 {
+			t.Fatalf("empty change list exit %d: %s%s", res.Code, res.Out, res.Err)
+		}
+		if got := stepNames(res.Events); !slices.Equal(got, fullSteps) {
+			t.Fatalf("empty change list steps:\n got %v\nwant %v", got, fullSteps)
+		}
+	})
+}
+
+func TestChangedFilesComparesTheCheckoutWithOriginMain(t *testing.T) {
+	t.Parallel()
+	source, _ := repoFiles(t)
+	repoDir := t.TempDir()
+	for _, rel := range []string{
+		"scripts/gate.py",
+		"scripts/gate_reuse.py",
+		"scripts/gate_slot.py",
+		"scripts/slot.py",
+		"scripts/trim_go_cache.py",
+		"scripts/lib.py",
+	} {
+		raw, err := os.ReadFile(filepath.Join(source.Root, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeCheckoutFile(t, repoDir, rel, string(raw))
+	}
+	runGit(t, repoDir, "init", "-q", "-b", "main")
+	runGit(t, repoDir, "config", "user.name", "Test")
+	runGit(t, repoDir, "config", "user.email", "test@localhost")
+	writeCheckoutFile(t, repoDir, "internal/a/x.go", "package a\n")
+	writeCheckoutFile(t, repoDir, "internal/é.go", "package internal\n")
+	writeCheckoutFile(t, repoDir, "internal/keep.go", "package internal\n")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "base")
+
+	run := func() []string {
+		cmd := exec.Command("python3", "-c", changedFilesHarness, repoDir)
+		cmd.Dir = repoDir
+		cmd.Env = append(cleanEnv(os.Environ()), "PYTHONDONTWRITEBYTECODE=1")
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("run changed files harness: %v\n%s", err, out)
+		}
+		var got []string
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatalf("decode changed files %q: %v", out, err)
+		}
+		return got
+	}
+	if got := run(); got != nil {
+		t.Fatalf("changed files without origin/main = %v, want none known", got)
+	}
+
+	runGit(t, repoDir, "checkout", "-q", "-b", "upstream")
+	writeCheckoutFile(t, repoDir, "internal/upstream.go", "package internal\n")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "upstream")
+	runGit(t, repoDir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	runGit(t, repoDir, "checkout", "-q", "main")
+	if err := os.MkdirAll(filepath.Join(repoDir, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repoDir, "mv", "internal/a/x.go", "docs/x.md")
+	writeCheckoutFile(t, repoDir, "internal/é.go", "package internal\n// changed\n")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "rename")
+
+	writeCheckoutFile(t, repoDir, "internal/keep.go", "package internal\n// uncommitted\n")
+	writeCheckoutFile(t, repoDir, "internal/new.go", "package internal\n")
+
+	got := run()
+	slices.Sort(got)
+	want := []string{"docs/x.md", "internal/a/x.go", "internal/keep.go", "internal/new.go", "internal/é.go"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("changed files:\n got %v\nwant %v", got, want)
+	}
 }
 
 func TestTheLintStepAllowsParallelRunners(t *testing.T) {
@@ -302,6 +411,62 @@ print(json.dumps({step: {path: bool(re.compile(reuse.NOT_READ[step]).match(path)
                   for step in ("browser", "race", "rapid", "traces")}))
 `
 
+const unaffectedHarness = `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("gate_reuse_under_test", sys.argv[1])
+reuse = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(reuse)
+cases = json.loads(sys.argv[2])
+print(json.dumps([[reuse.unaffected(step, paths) for step in ("browser", "race", "rapid", "traces")] for paths in cases]))
+`
+
+const changedFilesHarness = `import importlib.util, json, os, pathlib, sys
+root = sys.argv[1]
+spec = importlib.util.spec_from_file_location("gate_under_test", os.path.join(root, "scripts", "gate.py"))
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+gate.ROOT = pathlib.Path(root)
+print(json.dumps(gate._changed_files()))
+`
+
+func TestReuseUnaffectedUsesEachStepsExclusions(t *testing.T) {
+	t.Parallel()
+	repo, _ := repoFiles(t)
+	cases := [][]string{
+		{},
+		{"README.md", "docs/specs/screen.md", ".agents/skills/verify-models/SKILL.md"},
+		{"internal/app/app.go"},
+		{"data/input.txt"},
+		{"scripts/gate.py"},
+		{"mise.toml"},
+	}
+	rawCases, err := json.Marshal(cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("python3", "-c", unaffectedHarness, filepath.Join(repo.Root, "scripts", "gate_reuse.py"), string(rawCases))
+	cmd.Dir = repo.Root
+	cmd.Env = cleanEnv(os.Environ())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("run unaffected harness: %v\n%s", err, out)
+	}
+	var got [][]bool
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatalf("decode unaffected results %q: %v", out, err)
+	}
+	want := [][]bool{
+		{false, false, false, false},
+		{true, true, true, true},
+		{false, false, false, false},
+		{false, false, false, false},
+		{false, false, false, false},
+		{false, false, false, false},
+	}
+	if !slices.EqualFunc(got, want, slices.Equal[[]bool]) {
+		t.Fatalf("unaffected results:\n got %v\nwant %v", got, want)
+	}
+}
+
 func TestReuseKeyExclusionsMatchEachStep(t *testing.T) {
 	t.Parallel()
 	repo, _ := repoFiles(t)
@@ -309,7 +474,6 @@ func TestReuseKeyExclusionsMatchEachStep(t *testing.T) {
 	none := map[string]bool{}
 	expectedIgnored := map[string]map[string]bool{
 		"scripts/hooks/pre-push":         allSteps,
-		"scripts/gate_tree_pass.py":      allSteps,
 		"CODING_STANDARDS.md":            allSteps,
 		".agents/skills/vision/SKILL.md": allSteps,
 		"docs/specs/screen.md":           allSteps,
@@ -329,7 +493,7 @@ func TestReuseKeyExclusionsMatchEachStep(t *testing.T) {
 		"scripts/gated_tests.go":         {"browser": true, "race": true},
 		"scripts/tlc_check.py":           {"browser": true, "race": true, "rapid": true},
 		"scripts/trace_to_tla.py":        {"browser": true, "race": true, "rapid": true},
-		"scripts/gate.py":                {"browser": true},
+		"scripts/gate.py":                none,
 		"scripts/gate_reuse.py":          none,
 		"scripts/lib.py":                 none,
 		"go.mod":                         none,
@@ -572,7 +736,6 @@ func TestGateRaceReuseSkipsOnlyWhenInputsMatch(t *testing.T) {
 	for _, rel := range []string{
 		"scripts/gate.py",
 		"scripts/gate_reuse.py",
-		"scripts/gate_tree_pass.py",
 		"scripts/gate_slot.py",
 		"scripts/slot.py",
 		"scripts/trim_go_cache.py",
@@ -650,11 +813,11 @@ func TestApp(t *testing.T) {
 	}
 }
 `)
-	gitOutput(t, repoDir, "init", "-q", "-b", "main")
-	gitOutput(t, repoDir, "config", "user.name", "Test")
-	gitOutput(t, repoDir, "config", "user.email", "test@localhost")
-	gitOutput(t, repoDir, "add", "-A")
-	gitOutput(t, repoDir, "commit", "-q", "-m", "initial")
+	runGit(t, repoDir, "init", "-q", "-b", "main")
+	runGit(t, repoDir, "config", "user.name", "Test")
+	runGit(t, repoDir, "config", "user.email", "test@localhost")
+	runGit(t, repoDir, "add", "-A")
+	runGit(t, repoDir, "commit", "-q", "-m", "initial")
 
 	stepNum := 0
 	nextLog := func() string {

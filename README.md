@@ -127,11 +127,13 @@ chronicler export --db <path> (--game <id|active> | --list-games) [--data <dir>]
 | --- | --- |
 | `scripts/changed.py [go test flags]` | Test packages changed against `HEAD` and every package that depends on them. |
 | `scripts/gate.py` | Check a change while you work: tool check, public check, format, lint, diagram check, and all Go tests without the race detector. |
-| `scripts/gate.py --merge` | Run the full gate: the checks of the everyday gate, with the Go tests under `-race`, plus rapid suites, trace validation, browser test types, and browser tests, inside the gate slot. `internal/guardrails` always runs, while the non-guardrail Go `-race` tests, rapid suites, trace validation, and browser tests are skipped when each step already passed with the same inputs. A push to `main` is refused until a merge gate has passed on a clean commit of the pushed files. The first gate run in a clone installs that hook (`core.hooksPath`). |
+| `scripts/gate.py --merge` | Run the full gate: the everyday gate plus the race detector, rapid suites, trace validation, and browser tests. |
 | `scripts/gate.py --release` | Run the merge gate before a release: reuse no earlier result, build for Windows, and run every browser test on Chromium. |
 | `scripts/tla_verify.py` | Run the fast TLA+ model checks (~2 min), allowed and refused trace checks, and live gated TLC tests (`--full` runs every exhaustive config). |
 | `python3 tests/browser/run.py` | Run Playwright browser tests inside the shared browser slot. |
 | `go run scripts/clean_images.go <data-folder>...` | Run the image check over every shipped image under `images/` and write the cleaned image back under the same name. |
+
+Changes reach `main` through a pull request. GitHub Actions runs the full gate on it as the `merge gate` check.
 
 ## Release Bundles
 
