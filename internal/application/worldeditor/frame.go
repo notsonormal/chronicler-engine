@@ -13,11 +13,7 @@ import (
 // Frame is the editor of one World: the list of its parts, the page of the selected one and what
 // that part is connected to.
 type Frame struct {
-	Key     ident.WorldKey
-	Name    string
-	CanUndo bool
-	CanRedo bool
-	Tally   Tally
+	Head
 
 	// Current is the selected part. It is the World settings when the asked part is not there.
 	Current world.PartRef
@@ -75,12 +71,12 @@ func (r *Reader) Edit(ctx context.Context, key ident.WorldKey, part world.PartRe
 	if err != nil || !found {
 		return Frame{}, found, err
 	}
-	undo, redo, err := r.worlds.Steps(ctx, key)
+	head, err := r.head(ctx, c)
 	if err != nil {
 		return Frame{}, false, err
 	}
 	w := c.World
-	frame = Frame{Key: w.Key, Name: w.Name, CanUndo: undo, CanRedo: redo, Tally: checked(c).Tally, Current: part, Find: find}
+	frame = Frame{Head: head, Current: part, Find: find}
 	frame.Groups = groups(c)
 	if part.Kind != world.PartSettings {
 		frame.Part = partPage(c, part)

@@ -145,7 +145,7 @@ Given a World with a Character with pictures, card text, a relationship and an i
 When the client requests the page of the Character, of the World Persona and of the Trigger
 Then the Character page shows the pictures, card text, relationship, inventory and a link to the Trigger
 And the World Persona page shows its pictures, card text and inventory
-And the Trigger page shows when it fires, its direction and its key
+And the Trigger page shows when it fires and its direction
 And the list of Worlds shows the Free Persona with its headshot, description and the control that opens its dialog
 ```
 
@@ -478,6 +478,7 @@ And the stored World still carries system_preset "gone_world_system"
 Given the shipped Worlds
 When the client requests the page of each with spoilers=1
 Then it holds every text that an author wrote in the World, its Characters and its World Personas
+And {{user}} reads as the World Persona's name when there is one Persona, else as "the player"
 ```
 
 #### Scenario 50: The list of Versions names what each version changed
@@ -487,4 +488,16 @@ Given a World made by Quick setup, whose description was saved once
 When the client GET /fragment/worlds/{world_key}/versions
 Then the newest version names "World settings"
 And version 1 says that it is the World before its first edit
+```
+
+#### Scenario 51: A World that has a Game says so, and asks no delete question
+
+```gherkin
+Given a World whose Event text says {{user}}, with one World Persona
+When the client reads its page with spoilers
+Then the page names the Persona where the text says {{user}}
+And the delete button asks first, and the editor says nothing of Games
+When a Game starts in the World
+Then the editor says "1 Game uses this World. Edits reach it at once."
+And the delete button asks nothing, because the delete is refused
 ```

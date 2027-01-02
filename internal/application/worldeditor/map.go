@@ -12,11 +12,7 @@ import (
 
 // MapScreen is the Rooms of a World, and the drawer of the selected Room or Region.
 type MapScreen struct {
-	Key     ident.WorldKey
-	Name    string
-	CanUndo bool
-	CanRedo bool
-	Tally   Tally
+	Head
 
 	// Areas are the maps of the author. At a moment there are none, and Player is set.
 	Areas  []MapArea
@@ -65,12 +61,12 @@ func (r *Reader) Map(ctx context.Context, key ident.WorldKey, selected, moment w
 	if err != nil || !found {
 		return MapScreen{}, found, err
 	}
-	undo, redo, err := r.worlds.Steps(ctx, key)
+	head, err := r.head(ctx, c)
 	if err != nil {
 		return MapScreen{}, false, err
 	}
 	screen = mapScreen(c, selected, moment)
-	screen.CanUndo, screen.CanRedo, screen.Tally = undo, redo, checked(c).Tally
+	screen.Head = head
 	return screen, true, nil
 }
 

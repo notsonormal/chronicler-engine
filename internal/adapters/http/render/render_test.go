@@ -1203,7 +1203,7 @@ func TestStoryLinesGeometryRoutesAndSVGWires(t *testing.T) {
 		return worldeditor.StoryBox{Box: storylines.Box{Objective: key, Row: row}, Name: string(key)}
 	}
 	html, err := r.StoryLines(worldeditor.StoryLines{
-		Key: "tower", Name: "The Tower", CanUndo: true,
+		Head:    worldeditor.Head{Key: "tower", Name: "The Tower", CanUndo: true},
 		Columns: 2, Rows: 2,
 		Boxes:   []worldeditor.StoryBox{box("first", 0), box("second", 1)},
 		Links:   []storylines.Link{{From: "first", To: "second"}},

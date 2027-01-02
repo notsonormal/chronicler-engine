@@ -123,7 +123,7 @@
 <button type="button" class="btn-primary" id="world-game-new-open-{{.Key}}" hx-get="{{.NewGameURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Game</button>
 <a class="btn-cyan" id="world-edit-{{.Key}}" href="{{.EditHref}}">Edit World</a>
 <a class="btn-cyan" id="world-export-{{.Key}}" href="{{.ExportURL}}" download="{{.Key}}.zip">Export</a>
-<button type="button" class="btn-danger" id="world-delete-{{.Key}}" hx-post="{{.DeleteURL}}" hx-confirm="Delete this world? This cannot be undone." hx-swap="none">Delete</button>
+<button type="button" class="btn-danger" id="world-delete-{{.Key}}" hx-post="{{.DeleteURL}}"{{with .DeleteQuestion}} hx-confirm="{{.}}"{{end}} hx-swap="none">Delete</button>
 </div>{{end}}
 </header>
 {{if .Description}}<p class="world-text">{{.Description}}</p>{{else}}<p class="world-meta">No description yet.</p>{{end}}
@@ -210,6 +210,8 @@
 <a class="frame-worlds" href="{{.ListHref}}">Worlds</a>
 <p class="frame-title" title="{{.Name}}">{{.Name}}</p>
 <nav class="frame-screens" aria-label="Screens">{{range .Screens}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+{{with .Uses}}<p class="frame-uses">{{.}}</p>{{end}}
+<p class="frame-uses frame-welcome" id="world-welcome-{{.Key}}" data-keep="hidden" hidden>Your World can be played. Next: add an Objective, or start a Game. <button type="button" class="btn-cyan" data-welcome-close aria-label="Dismiss" title="Dismiss"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></p>
 <div class="frame-steps frame-rest">
 <a class="btn-cyan frame-check{{if .Stops}} has-stops{{end}}" id="world-check" href="{{.CheckHref}}"{{if .Checking}} aria-current="page"{{end}}>{{.CheckLabel}}</a>
 <button type="button" class="btn-cyan" id="world-versions" hx-get="{{.VersionsURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Versions</button>
@@ -220,10 +222,10 @@
 <p class="frame-note" id="world-note-{{.Key}}" role="status" data-keep="data-note"></p>
 <span class="saved-flag frame-saved" id="world-saved" data-keep="data-saved"></span>
 {{if .HasParts}}<button type="button" class="btn-cyan frame-list-button" id="world-list-button" aria-expanded="false" aria-controls="world-parts" data-keep="aria-expanded" data-world-parts>List of parts</button>{{end}}
-<div class="frame-steps">
+{{if .Steps}}<div class="frame-steps">
 <button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
 <button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
-</div>
+</div>{{end}}
 </div>
 </header>{{end}}
 {{define "world-nav-item"}}<li><a class="frame-item" id="{{.ID}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{with .Thumb}}{{template "worlds-thumb" .}}{{end}}<span class="frame-item-name">{{.Name}}</span>{{if .Tag}}<span class="frame-tag">{{.Tag}}</span>{{end}}{{if .Lacks}}<span class="frame-tag frame-lacks">{{.Lacks}}</span>{{end}}{{if .Flagged}}<span class="frame-flag" title="Never fires"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span class="visually-hidden">never fires</span></span>{{end}}</a>{{if .Children}}<ul>{{range .Children}}{{template "world-nav-item" .}}{{end}}</ul>{{end}}</li>{{end}}
@@ -339,6 +341,5 @@
 </header>
 {{if .Blocks}}{{template "world-blocks" .Blocks}}{{end}}
 {{range .Flags}}<p class="world-flag-banner"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span>Kept, but never fires: {{.KindLabel}}{{if .MissingKey}} <code>{{.MissingKey}}</code>{{end}} {{.PlaceLabel}}.</span></p>{{end}}
-{{range .Facts}}<p class="world-meta">{{.}}</p>{{end}}
 </div>
 {{end}}

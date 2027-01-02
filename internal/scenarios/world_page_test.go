@@ -140,7 +140,17 @@ func TestTheWorldPageWithSpoilersShowsEveryWrittenText(t *testing.T) {
 				texts = append(texts, r.Static)
 			}
 		}
+		player, personas := "the player", 0
+		for _, p := range shipped.Personas {
+			if p.WorldKey == w.Key {
+				player, personas = p.Name, personas+1
+			}
+		}
+		if personas > 1 {
+			player = "the player"
+		}
 		for _, text := range texts {
+			text = strings.ReplaceAll(text, "{{user}}", player)
 			if !strings.Contains(page, text) {
 				t.Errorf("the page of %s does not show %q", w.Key, text)
 			}

@@ -1242,7 +1242,7 @@ func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) 
 	}
 	for _, want := range []string{
 		`Gabriella is taken out of these starting scenarios: <strong>Test Intro</strong>.`,
-		`The loading mode and key words of Gabriella are deleted from the Lorebook.`,
+		`The loading mode and key words of Gabriella are deleted.`,
 		`no longer bring Gabriella in: <strong>Gabriella Introduction</strong>.`,
 		`are deleted, because they only brought Gabriella in: <strong>Quiet arrival</strong>.`,
 	} {

@@ -1,6 +1,7 @@
 package render
 
 import (
+	"html/template"
 	"net/url"
 	"strconv"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 )
 
 func worldHref(screen WorldScreen, key ident.WorldKey) string {
@@ -84,6 +86,8 @@ type worldPageData struct {
 	Counts      string
 
 	NewGameURL, ExportURL, DeleteURL, EditHref string
+	// DeleteQuestion is empty while a Game uses the World, because the delete is then refused.
+	DeleteQuestion string
 
 	Characters, Personas []person
 	Scenarios            []fold
@@ -143,6 +147,10 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 		Personas:    people(v.Personas),
 		Scenarios:   folds("world-scenario-", v.Scenarios),
 	}
+	if v.Games == 0 {
+		data.DeleteQuestion = "Delete the World “" + v.Name + "”? Its Characters, its World Personas and its versions " +
+			"are deleted with it. No Game uses it. This cannot be undone."
+	}
 	if mark := v.Version; mark != nil {
 		data.Address = VersionAddress(v.Key, mark.Number).String()
 		data.Version = &versionData{
@@ -153,7 +161,7 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 	}
 	if v.Spoilers == nil {
 		data.SpoilerNote, data.SpoilerButton, data.SpoilerValue = hiddenNote(v.Hidden), "Show spoilers", "1"
-		return r.run("worlds", worldsData{Page: &data})
+		return r.worldPage(data, v.Personas)
 	}
 	data.SpoilerNote, data.SpoilerButton = "All the story text of this World is shown, with the secrets.", "Hide spoilers"
 	s := v.Spoilers
@@ -183,7 +191,18 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 		shown.Regions = append(shown.Regions, one)
 	}
 	data.Spoilers = shown
-	return r.run("worlds", worldsData{Page: &data})
+	return r.worldPage(data, v.Personas)
+}
+
+// worldPage names the player where a text of the World says {{user}}. The page has no fields, so
+// the whole of it is read by a person.
+func (r *Renderer) worldPage(data worldPageData, personas []worldeditor.Card) (string, error) {
+	page, err := r.run("worlds", worldsData{Page: &data})
+	name := "the player"
+	if len(personas) == 1 {
+		name = personas[0].Name
+	}
+	return preset.ReplaceUserPlaceholder(page, template.HTMLEscapeString(name)), err
 }
 
 func pageCounts(v worldeditor.Page) string {

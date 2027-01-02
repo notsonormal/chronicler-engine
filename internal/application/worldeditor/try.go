@@ -99,11 +99,7 @@ type TryNow struct {
 }
 
 type TryPage struct {
-	Key     ident.WorldKey
-	Name    string
-	CanUndo bool
-	CanRedo bool
-	Tally   Tally
+	Head
 
 	// Play is what was played: an answer that could not be played is not in it.
 	Play TryPlay
@@ -138,7 +134,7 @@ func (r *Reader) Try(ctx context.Context, key ident.WorldKey, play TryPlay) (pag
 	if err != nil || !found {
 		return TryPage{}, found, err
 	}
-	undo, redo, err := r.worlds.Steps(ctx, key)
+	head, err := r.head(ctx, c)
 	if err != nil {
 		return TryPage{}, false, err
 	}
@@ -148,7 +144,7 @@ func (r *Reader) Try(ctx context.Context, key ident.WorldKey, play TryPlay) (pag
 		tried.persona = personas[0]
 	}
 	page = tried.play(play)
-	page.Key, page.Name, page.CanUndo, page.CanRedo, page.Tally = c.World.Key, c.World.Name, undo, redo, checked(c).Tally
+	page.Head = head
 	return page, true, nil
 }
 

@@ -37,6 +37,7 @@ func (t tryWorld) now(state story.SwipeState) TryNow {
 		now.Ends = append(now.Ends, current(o))
 	}
 	now.AllEnded = len(w.Objectives) > 0 && !slices.ContainsFunc(w.Objectives, func(o world.Objective) bool { return !progress[o.Key].Ended() })
+	var ranked [3][]TryWaiting
 	for _, next := range rules.Next(state, w, story.NudgesNormal, story.EventsNormal) {
 		tr := t.trigger(next.Key)
 		switch {
@@ -54,9 +55,17 @@ func (t tryWorld) now(state story.SwipeState) TryNow {
 					waiting.Reasons = append(waiting.Reasons, TryReason{Met: reason.Met, Text: text})
 				}
 			}
-			now.Waiting = append(now.Waiting, waiting)
+			rank := 2
+			switch {
+			case waiting.Ready:
+				rank = 0
+			case tr.Objective != "":
+				rank = 1
+			}
+			ranked[rank] = append(ranked[rank], waiting)
 		}
 	}
+	now.Waiting = slices.Concat(ranked[:]...)
 	return now
 }
 

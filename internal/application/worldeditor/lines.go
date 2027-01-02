@@ -14,11 +14,7 @@ import (
 // StoryLines is the picture of what needs what among the Objectives of a World, and the drawer of
 // the selected one.
 type StoryLines struct {
-	Key     ident.WorldKey
-	Name    string
-	CanUndo bool
-	CanRedo bool
-	Tally   Tally
+	Head
 
 	Columns, Rows int
 	Wide          bool
@@ -51,12 +47,12 @@ func (r *Reader) Lines(ctx context.Context, key ident.WorldKey, selected ident.O
 	if err != nil || !found {
 		return StoryLines{}, found, err
 	}
-	undo, redo, err := r.worlds.Steps(ctx, key)
+	head, err := r.head(ctx, c)
 	if err != nil {
 		return StoryLines{}, false, err
 	}
 	lines = storyLines(c, selected)
-	lines.CanUndo, lines.CanRedo, lines.Tally = undo, redo, checked(c).Tally
+	lines.Head = head
 	return lines, true, nil
 }
 

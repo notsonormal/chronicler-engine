@@ -893,6 +893,22 @@ a.btn-cyan {
     order: 1;
 }
 
+.frame-welcome:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--color-text-primary);
+}
+
+.frame-uses {
+    order: 2;
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
 .frame-worlds {
     display: inline-flex;
     align-items: center;
@@ -1314,6 +1330,12 @@ a.btn-cyan {
 
     .frame-saved:not([data-saved]) {
         display: none;
+    }
+
+    /* A screen with no Undo has no bar to keep in view. */
+    .frame-bar:not(:has(button)) {
+        padding-block: 0;
+        border-bottom: none;
     }
 
     .frame-note:not([data-note]) {
@@ -1830,4 +1852,24 @@ a.btn-cyan {
 /* A hidden label is placed against the box that holds it, so that it cannot make the page taller. */
 .world-screen :has(> .visually-hidden) {
     position: relative;
+}
+
+.map-legend-phone {
+    display: none;
+}
+
+@media (max-width: 430px) {
+    /* A finger needs a larger target than a pointer. */
+    #worlds-tab :is(button, .btn-primary, .btn-cyan, .btn-danger),
+    #edit-dialog :is(.btn-primary, .btn-cyan, .btn-danger) {
+        min-height: 36px;
+    }
+
+    .map-legend-wide {
+        display: none;
+    }
+
+    .map-legend-phone {
+        display: inline;
+    }
 }

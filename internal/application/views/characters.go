@@ -1,6 +1,7 @@
 package views
 
 import (
+	"path"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
@@ -36,6 +37,14 @@ type CardSheetFields struct {
 	IsEdit       bool
 	Key          string
 	Sheet        world.CardSheet
+}
+
+// FileName is what the slot shows of the stored path.
+func (s CardPortraitSlot) FileName() string {
+	if s.StoredPath == "" {
+		return ""
+	}
+	return path.Base(s.StoredPath)
 }
 
 type CardPortraitTab struct {

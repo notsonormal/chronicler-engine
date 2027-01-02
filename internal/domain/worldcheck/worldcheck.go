@@ -24,6 +24,8 @@ type Finding struct {
 	// Name is what the part is called, and empty for the World itself.
 	Name string
 	Text string
+	// Item is what a finding of a Group names under the sentence of its group.
+	Item string
 }
 
 type Group string
@@ -96,9 +98,10 @@ func (k *checker) look(part world.PartRef, name, format string, args ...any) {
 	k.found = append(k.found, Finding{Part: part, Name: name, Text: fmt.Sprintf(format, args...)})
 }
 
-func (k *checker) lookGroup(group Group, part world.PartRef, name, format string, args ...any) {
+func (k *checker) lookGroup(group Group, part world.PartRef, name, item, format string, args ...any) {
 	k.look(part, name, format, args...)
-	k.found[len(k.found)-1].Group = group
+	last := &k.found[len(k.found)-1]
+	last.Group, last.Item = group, item
 }
 
 func (k *checker) hasCharacter(id ident.CharacterID) bool {
@@ -373,7 +376,7 @@ func (k *checker) rooms() {
 				k.look(part, room.Name, "No exit leads to the Room “%s”.", room.Name)
 			}
 			if (room.Hidden || region.Hidden) && !shown[room.ID] {
-				k.lookGroup(GroupHidden, part, room.Name, "Nothing tells the player about the hidden Room “%s”. It shows on the map only "+
+				k.lookGroup(GroupHidden, part, room.Name, room.Name, "Nothing tells the player about the hidden Room “%s”. It shows on the map only "+
 					"after a visit. To show it earlier, name it in “Shows hidden Rooms” of an Objective.", room.Name)
 			}
 			for _, side := range world.ExitSides {
@@ -384,7 +387,8 @@ func (k *checker) rooms() {
 				}
 			}
 			for _, exit := range Unmentioned(w.Map, room) {
-				k.lookGroup(GroupExits, part, room.Name, "The Description of “%s” does not mention the exit %s to “%s”.",
+				k.lookGroup(GroupExits, part, room.Name,
+					fmt.Sprintf("“%s”: %s to “%s”", room.Name, exit.Side, exit.Name), "The Description of “%s” does not mention the exit %s to “%s”.",
 					room.Name, exit.Side, exit.Name)
 			}
 		}

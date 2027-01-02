@@ -400,7 +400,7 @@ func TestThePageOfAPartShowsWhatItHolds(t *testing.T) {
 		`href="#world/w1/edit/trigger/t_first"`)
 	contains(t, getHTML(t, a, editURI("w1", "persona/wp1")),
 		"/images/wp_prof.png", "/images/wp_head.png", "World persona description.", "compass")
-	contains(t, getHTML(t, a, editURI("w1", "trigger/t_first")), "First direction.", "Key: t_first", "at least 2 times")
+	contains(t, getHTML(t, a, editURI("w1", "trigger/t_first")), "First direction.", "at least 2 times")
 	contains(t, a.Screen("worlds"), "/images/fp_head.png", "Free persona description.", `hx-get="/fragment/personas/fp1/edit"`)
 }
 
@@ -867,5 +867,32 @@ func TestAWorldWithAnAbsentSystemPresetCanBeRenamedButNotChangeItsPresetOrMode(t
 	}
 	if got := storedWorld(t, a, "absent_world"); got.SystemPreset != "gone_world_system" {
 		t.Fatalf("refused updates changed SystemPreset to %q", got.SystemPreset)
+	}
+}
+
+// [docs/specs/worlds.md] SCENARIO: 51
+func TestAWorldThatHasAGameSaysSoAndAsksNoDeleteQuestion(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("w1", "First World", world.ModeNovel, world.PerspectiveThird)
+	w.Description = "{{user}} comes home."
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{{Key: "p", WorldKey: "w1", CardSheet: world.CardSheet{Name: "Ada"}}}
+	})
+	page := func() string { return getHTML(t, a, worldScreenURI("world/w1")) }
+	editor := func() string { return getHTML(t, a, worldScreenURI("world/w1/edit")) }
+
+	contains(t, page(), "hx-confirm=\"Delete the World “First World”?", "Ada comes home.")
+	if body := page(); strings.Contains(body, "{{user}}") {
+		t.Errorf("page shows the placeholder:\n%s", body)
+	}
+	if body := editor(); strings.Contains(body, "uses this World") {
+		t.Errorf("editor of a World without a Game speaks of Games:\n%s", body)
+	}
+
+	a.StartGame("w1", "p", nil)
+
+	contains(t, editor(), "1 Game uses this World. Edits reach it at once.")
+	if body := page(); strings.Contains(body, "Delete the World") {
+		t.Errorf("page asks about a delete that is refused:\n%s", body)
 	}
 }

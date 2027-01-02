@@ -34,7 +34,7 @@ func TestTryItPlaysAStepSaysWhyTheRestWaitsAndStoresNothing(t *testing.T) {
 	if status != 200 {
 		t.Fatalf("answer = %d %s", status, body)
 	}
-	contains(t, body, "I listen.", "The bell", "It tolls.", "Already happened", "Take back the last one")
+	contains(t, body, "I listen.", "The bell", "It tolls.", "Already happened", "Take back the last Narration")
 	if after := storedWorld(t, a, "keep"); len(after.Triggers) != len(before.Triggers) || len(a.Model.Requests()) != 0 {
 		t.Error("Try it changed the World or called a model")
 	}

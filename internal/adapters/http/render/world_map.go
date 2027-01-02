@@ -59,7 +59,7 @@ func (r *Renderer) WorldMap(v worldeditor.MapScreen, images []views.PickableImag
 	base := "/fragment/worlds/" + url.PathEscape(string(v.Key))
 	data := &worldMapData{
 		Address:      address.String(),
-		Head:         newFrameHead(v.Key, v.Name, ScreenMap, v.CanUndo, v.CanRedo, v.Tally),
+		Head:         newFrameHead(v.Head, ScreenMap),
 		NewRegionURL: base + "/regions/new?screen=map",
 	}
 	if len(v.Regions) > 0 {

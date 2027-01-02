@@ -139,7 +139,7 @@
       img.hidden = !storedPath;
     }
     if (empty) empty.hidden = Boolean(storedPath);
-    if (pathEl) pathEl.textContent = storedPath;
+    if (pathEl) pathEl.textContent = storedPath.split("/").pop();
     if (clearBtn) clearBtn.setAttribute("aria-disabled", storedPath ? "false" : "true");
     for (const option of slot.querySelectorAll("[data-slot-choose]")) {
       option.classList.toggle("is-picked", option.getAttribute("data-path") === storedPath);

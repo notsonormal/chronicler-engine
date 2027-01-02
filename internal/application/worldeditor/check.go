@@ -8,17 +8,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/worldcheck"
 )
 
-// Tally counts what "Check this World" lists. The findings of a common kind count as one.
+// Tally counts the findings that "Check this World" lists.
 type Tally struct {
 	Stops, Look int
 }
 
 type CheckPage struct {
-	Key     ident.WorldKey
-	Name    string
-	CanUndo bool
-	CanRedo bool
-	Tally   Tally
+	Head
 
 	// Stops keep a Game from being played, and Look is what to look at. Exits and Hidden are kinds
 	// that a World often has many of, which the screen shows as one line.
@@ -44,7 +40,7 @@ func checked(c world.Contents) (page CheckPage) {
 	if len(page.Hidden) <= fewHidden {
 		page.Look, page.Hidden = append(page.Look, page.Hidden...), nil
 	}
-	page.Tally = Tally{Stops: len(page.Stops), Look: len(page.Look) + min(1, len(page.Exits)) + min(1, len(page.Hidden))}
+	page.Tally = Tally{Stops: len(page.Stops), Look: len(page.Look) + len(page.Exits) + len(page.Hidden)}
 	return page
 }
 
@@ -54,11 +50,11 @@ func (r *Reader) Check(ctx context.Context, key ident.WorldKey) (page CheckPage,
 	if err != nil || !found {
 		return CheckPage{}, found, err
 	}
-	undo, redo, err := r.worlds.Steps(ctx, key)
+	head, err := r.head(ctx, c)
 	if err != nil {
 		return CheckPage{}, false, err
 	}
 	page = checked(c)
-	page.Key, page.Name, page.CanUndo, page.CanRedo = c.World.Key, c.World.Name, undo, redo
+	page.Head = head
 	return page, true, nil
 }

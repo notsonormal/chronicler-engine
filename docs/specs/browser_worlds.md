@@ -54,6 +54,7 @@ When the client submits a Room name of spaces only
 Then the focus is on the Room field, the refusal shows under it, and the other fields keep their text
 When the client names the Room and double-clicks "Create World"
 Then the browser POSTs /quick-setup once and the editor of the new World opens
+And one line says that the World can be played, until the client dismisses it
 When the client goes back
 Then the list of Worlds shows and holds the new World once
 When the client opens the page of the new World, activates New Game, and creates the Game
@@ -309,7 +310,7 @@ Then a notice names the entry and the field, and shows the text to copy
 #### Scenario 30: Undo waits its turn on every screen of the World
 
 ```gherkin
-Given a changed World, and the screen "Check this World" or "Try it"
+Given a changed World, and the screen "Check this World"
 When the client takes the change back
 Then the Undo is sent through the queue of the saves
 ```

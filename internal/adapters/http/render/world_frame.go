@@ -12,6 +12,7 @@ import (
 )
 
 type frameHead struct {
+	Uses               string
 	Key                string
 	Name               string
 	ListHref, PageHref string
@@ -21,6 +22,8 @@ type frameHead struct {
 	RedoURL string
 	CanUndo bool
 	CanRedo bool
+	// Steps says that the screen offers Undo and Redo. "Try it" has its own way back, in the run.
+	Steps bool
 	// HasParts says that the screen has a list of parts, which a narrow screen opens with a button.
 	HasParts              bool
 	VersionsURL           string
@@ -34,10 +37,23 @@ type screenTab struct {
 	Current bool
 }
 
-func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, redo bool, tally worldeditor.Tally) frameHead {
+// uses says that the Games of the World get each edit.
+func uses(games int) string {
+	switch games {
+	case 0:
+		return ""
+	case 1:
+		return "1 Game uses this World. Edits reach it at once."
+	}
+	return strconv.Itoa(games) + " Games use this World. Edits reach them at once."
+}
+
+func newFrameHead(head worldeditor.Head, screen WorldScreen) frameHead {
+	key, name, undo, redo, tally := head.Key, head.Name, head.CanUndo, head.CanRedo, head.Tally
 	base := "/worlds/" + url.PathEscape(string(key))
 	return frameHead{
-		Key: string(key), Name: name, ListHref: worldHref(ScreenWorlds, ""), PageHref: worldHref(ScreenWorld, key),
+		Uses: uses(head.Games),
+		Key:  string(key), Name: name, ListHref: worldHref(ScreenWorlds, ""), PageHref: worldHref(ScreenWorld, key),
 		Screens: []screenTab{
 			{Label: "Edit", Href: worldHref(ScreenEdit, key), Current: screen == ScreenEdit},
 			{Label: "Map", Href: worldHref(ScreenMap, key), Current: screen == ScreenMap},
@@ -45,7 +61,7 @@ func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, red
 			{Label: "Try it", Href: worldHref(ScreenTry, key), Current: screen == ScreenTry},
 		},
 		CheckHref: "#" + CheckAddress(key).String(), CheckLabel: checkLabel(tally), Checking: screen == ScreenCheck, Stops: tally.Stops > 0,
-		UndoURL: base + "/undo", VersionsURL: "/fragment" + base + "/versions", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,
+		Steps: screen != ScreenTry, UndoURL: base + "/undo", VersionsURL: "/fragment" + base + "/versions", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,
 	}
 }
 
@@ -138,7 +154,7 @@ const openGroups = 40
 func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage) (string, error) {
 	data := frameData{
 		Address:         PartAddress(v.Key, v.Current).String(),
-		Head:            newFrameHead(v.Key, v.Name, ScreenEdit, v.CanUndo, v.CanRedo, v.Tally),
+		Head:            newFrameHead(v.Head, ScreenEdit),
 		SettingsHref:    worldHref(ScreenEdit, v.Key),
 		SettingsCurrent: v.Current.Kind == world.PartSettings,
 		Find:            v.Find,

@@ -25,8 +25,6 @@ type PartPage struct {
 	// Character has a dialog of its own instead, which also counts the Games.
 	DeleteQuestion string
 
-	// Facts are short lines on the part, such as when a Trigger fires.
-	Facts []string
 	// Flags say why a Trigger never fires.
 	Flags []worldcheck.Flag
 	// CanMoveUp and CanMoveDown say how a Trigger can move among the Triggers of the World.
@@ -72,7 +70,6 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		page.Name, page.Noun = t.DisplayName(), t.Kind().String()
 		page.Event = eventFields(c, t)
 		page.Flags = worldcheck.Flags(w, c.CharacterList(), t, story.NeverStarts(w.Objectives, w.Scenarios))
-		page.Facts = []string{"Key: " + string(t.Key)}
 		_, _, page.CanMoveUp = w.TriggerNeighbour(t.Key, world.MoveUp)
 		_, _, page.CanMoveDown = w.TriggerNeighbour(t.Key, world.MoveDown)
 		// A refused delete says why itself, so the question then names nothing else.

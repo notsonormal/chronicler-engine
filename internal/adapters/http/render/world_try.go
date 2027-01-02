@@ -90,7 +90,7 @@ type tryBody struct {
 func (r *Renderer) WorldTry(v worldeditor.TryPage) (string, error) {
 	return r.run("worlds", worldsData{Try: &worldTryData{
 		Address: TryAddress(v.Key, tryStart(v.Play)).String(),
-		Head:    newFrameHead(v.Key, v.Name, ScreenTry, v.CanUndo, v.CanRedo, v.Tally),
+		Head:    newFrameHead(v.Head, ScreenTry),
 		Body:    screenTryBody(v),
 	}})
 }

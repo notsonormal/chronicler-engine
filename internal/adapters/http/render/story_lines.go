@@ -196,7 +196,7 @@ func newStoryDrawer(v worldeditor.StoryLines) *storyDrawer {
 func (r *Renderer) StoryLines(v worldeditor.StoryLines) (string, error) {
 	data := &storyLinesData{
 		Address: LinesAddress(v.Key, ident.ObjectiveKey(v.Current)).String(),
-		Head:    newFrameHead(v.Key, v.Name, ScreenLines, v.CanUndo, v.CanRedo, v.Tally),
+		Head:    newFrameHead(v.Head, ScreenLines),
 		Key:     string(v.Key),
 		Picture: storyPicture(v),
 		NewURL:  newObjectiveURL(string(v.Key), "") + "?where=" + worldeditor.SpotStart,

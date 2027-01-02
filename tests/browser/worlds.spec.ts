@@ -184,6 +184,10 @@ test("a World made with the Quick setup opens its editor, plays a Game and can b
 
   await expect(page).toHaveURL(/#world\/the_quiet_harbour[^/]*\/edit$/);
   await expect(page.locator("#world-field-name")).toHaveValue("The Quiet Harbour");
+  const welcome = page.getByText("Your World can be played.");
+  await expect(welcome).toBeVisible();
+  await page.locator("[data-welcome-close]").click();
+  await expect(welcome).toBeHidden();
   expect(posts).toBe(1);
 
   await page.goBack();
@@ -949,7 +953,7 @@ test("Undo waits its turn on every screen of the World", needsLayout, async ({ p
   await openWorldEditor(page, "redmist_estate");
   await changeStyle(page, "One");
   await changeStyle(page, "Two");
-  for (const screen of ["check", "try"]) {
+  for (const screen of ["check"]) {
     await page.evaluate((s) => (window.location.hash = "world/redmist_estate/" + s), screen);
     await expect(page.locator(`.world-${screen}`)).toBeVisible();
     await waitForScreen(page);

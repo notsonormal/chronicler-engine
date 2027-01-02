@@ -121,7 +121,7 @@ func TestAddEditAndDeleteEventUpdatesWorldAndPage(t *testing.T) {
 	saveEvent(t, a, key, "repeat", "false", "true")
 	contains(t, a.Get(editURI("keep", "trigger/"+key)).Body.String(),
 		"Hall Welcome", `<option value="hall" selected>Great Hall</option>`, `<option value="bram" selected>Bram</option>`,
-		`<option value="met" selected>has met before</option>`, `name="repeat" value="true" checked`, "Bram greets you.", "Key: "+key)
+		`<option value="met" selected>has met before</option>`, `name="repeat" value="true" checked`, "Bram greets you.")
 
 	saveEvent(t, a, key, "name", "Updated Welcome")
 	saveEvent(t, a, key, "text", "Aria nods from the gate.")
@@ -131,7 +131,7 @@ func TestAddEditAndDeleteEventUpdatesWorldAndPage(t *testing.T) {
 		t.Fatalf("key or order changed: %+v", w.Triggers)
 	}
 	contains(t, a.Get(editURI("keep", "trigger/"+key)).Body.String(),
-		"Updated Welcome", "Aria nods from the gate.", "It happens once.", "Key: "+key)
+		"Updated Welcome", "Aria nods from the gate.", "It happens once.")
 
 	delRec := a.Post("/worlds/keep/events/"+key+"/delete", nil)
 	if delRec.Code != http.StatusOK || !strings.Contains(delRec.Body.String(), "Updated Welcome” is deleted.") {

@@ -91,7 +91,7 @@ func roomBlocks(f *fieldSet, key ident.WorldKey, page worldeditor.PartPage, imag
 	if len(r.Regions) > 1 {
 		f.choice("region", "Region", "", optionList(r.Regions, r.Region))
 	}
-	f.text("navigation", "Navigation", "Only the Quantifier reads this, about leaving the Room.", r.Navigation, 3)
+	f.text("navigation", "Navigation", "The AI that tracks where the player is reads this. The narrator does not.", r.Navigation, 3)
 	image := f.form("image")
 	image.SaveURL += "/image"
 	f.blocks = append(f.blocks, block{Images: []imageBlock{{blockForm: image, Picture: views.RoomSlot(r.Image, images)}}})

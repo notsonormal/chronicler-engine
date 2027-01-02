@@ -225,6 +225,15 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   dropUnsavedOf(element.id);
   element.querySelector("button[type=submit]").disabled = true;
   window.location.replace("#" + xhr.getResponseHeader("X-Chronicler-World-Address"));
+  afterScreenShows(requestAnswer(evt).stamp).then(() => {
+    const line = document.querySelector('[data-part="worlds"] .frame-welcome');
+    if (line) line.hidden = false;
+  });
+});
+
+document.addEventListener("click", function (evt) {
+  const close = evt.target.closest("[data-welcome-close]");
+  if (close) close.closest(".frame-welcome").hidden = true;
 });
 
 // Read now: restoring the last tab rewrites the fragment before DOMContentLoaded ends.
@@ -250,3 +259,24 @@ function showLocalTimes() {
 
 document.addEventListener("screen:loaded", showLocalTimes);
 document.body.addEventListener("htmx:afterSettle", showLocalTimes);
+
+// The groups that the person opened in "Check this World" are open again when they come back.
+const openCheckGroups = new Set();
+
+document.addEventListener(
+  "toggle",
+  function (evt) {
+    if (!evt.target.matches(".check-common")) return;
+    const key = evt.target.closest("[data-world-address]").dataset.worldAddress + " " + evt.target.id;
+    if (evt.target.open) openCheckGroups.add(key);
+    else openCheckGroups.delete(key);
+  },
+  true,
+);
+
+document.addEventListener("screen:loaded", function () {
+  for (const group of document.querySelectorAll(".check-common")) {
+    const address = group.closest("[data-world-address]").dataset.worldAddress;
+    if (openCheckGroups.has(address + " " + group.id)) group.open = true;
+  }
+});

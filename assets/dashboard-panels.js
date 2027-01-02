@@ -13,6 +13,8 @@ function activateTab(btn) {
     .querySelectorAll(".tab-content")
     .forEach((c) => c.classList.remove("active"));
   btn.classList.add("active");
+  // The row of tabs scrolls on a phone.
+  btn.scrollIntoView({ block: "nearest", inline: "nearest" });
   writeWorldsHash(btn.dataset.tab === "worlds" ? screenRoot.dataset.worldsAddress : "");
   if (!panel) return;
   panel.classList.add("active");
