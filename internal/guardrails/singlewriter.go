@@ -35,7 +35,7 @@ var storeRules = []StoreRule{
 			"Personas", "Persona", "SavePersona", "DeletePersona",
 			"Presets", "Preset", "SavePreset", "DeletePreset",
 			"Settings", "SaveSettings", "DeleteConnection", "SetModeDefault",
-			"InitialGame", "Game", "ListSavedGames", "ListAllGameIDs",
+			"InitialGame", "Game", "ListSavedGames", "ListAllGameIDs", "GamesPerWorld",
 			"Story", "StoryWindow", "StoryOutline", "Dock", "RewriteChats", "MemoryEntries", "CardChanges", "HistoryCuts", "PlayerChanges",
 			"RecordCall", "LLMMessage", "ListLLMMessages", "ListAllLLMMessages", "NewestPerRole", "PruneLLMMessages", "PurgeLLMPrompts",
 			"Image", "ListImageHashes",

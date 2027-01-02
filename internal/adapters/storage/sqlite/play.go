@@ -142,6 +142,22 @@ func (p *playStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error) 
 	})
 }
 
+func (p *playStore) GamesPerWorld(ctx context.Context) (map[ident.WorldKey]int, error) {
+	return view(ctx, p.db, func(q queryer) (map[ident.WorldKey]int, error) {
+		counts := map[ident.WorldKey]int{}
+		err := eachRow(ctx, q, "SELECT world_key, COUNT(*) FROM games GROUP BY world_key", nil, func(r *sql.Rows) error {
+			var key ident.WorldKey
+			var n int
+			if err := r.Scan(&key, &n); err != nil {
+				return err
+			}
+			counts[key] = n
+			return nil
+		})
+		return counts, err
+	})
+}
+
 func (p *playStore) start(ctx context.Context, q queryer, g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	gid, err := p.insertGame(ctx, q, g, w, per)
 	if err != nil {

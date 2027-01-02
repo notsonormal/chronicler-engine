@@ -46,6 +46,16 @@ func (s *memStore) ListAllGameIDs(context.Context) ([]ident.GameID, error) {
 	return s.games.ListAllGameIDs(), nil
 }
 
+func (s *memStore) GamesPerWorld(context.Context) (map[ident.WorldKey]int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	counts := map[ident.WorldKey]int{}
+	for _, g := range s.games.Games {
+		counts[g.Game.WorldKey]++
+	}
+	return counts, nil
+}
+
 func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID, error) {
 	if strings.TrimSpace(ng.Name) == "" || strings.TrimSpace(ng.DisplayName) == "" {
 		return 0, bad("game name and display name must not be empty")

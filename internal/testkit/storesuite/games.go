@@ -481,6 +481,13 @@ func testDeleteGame(t *testing.T, design storetest.Design) {
 		if len(ids) != 1 || ids[0] != g2 {
 			t.Fatalf("ListAllGameIDs = %v, want [%d]", ids, g2)
 		}
+		left, err := env.Store.Game(ctx, g2)
+		storetest.WantOK(t, "g2", err)
+		counts, err := env.Store.GamesPerWorld(ctx)
+		storetest.WantOK(t, "GamesPerWorld", err)
+		if len(counts) != 1 || counts[left.WorldKey] != 1 {
+			t.Fatalf("GamesPerWorld = %v, want 1 in %q", counts, left.WorldKey)
+		}
 	})
 }
 

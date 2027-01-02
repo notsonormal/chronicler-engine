@@ -129,7 +129,7 @@ func TestWorldsPartFailsWhenGamesCannotBeRead(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	readFailure := errors.New("games index unreadable")
-	a.Faults.Fail("ListAllGameIDs", readFailure)
+	a.Faults.Fail("GamesPerWorld", readFailure)
 	rec := a.Get("/screen?parts=worlds")
 	body := rec.Body.String()
 	if rec.Code != 500 {

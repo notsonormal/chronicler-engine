@@ -167,17 +167,5 @@ func (s *Worlds) Delete(ctx context.Context, key ident.WorldKey) error {
 }
 
 func (s *Worlds) GamesPerWorld(ctx context.Context) (map[ident.WorldKey]int, error) {
-	ids, err := s.store.ListAllGameIDs(ctx)
-	if err != nil {
-		return nil, err
-	}
-	counts := make(map[ident.WorldKey]int)
-	for _, id := range ids {
-		g, err := s.store.Game(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		counts[g.WorldKey]++
-	}
-	return counts, nil
+	return s.store.GamesPerWorld(ctx)
 }

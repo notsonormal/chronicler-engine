@@ -187,6 +187,8 @@ type Store interface {
 	Game(ctx context.Context, id ident.GameID) (story.Game, error)
 	ListSavedGames(ctx context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error)
 	ListAllGameIDs(ctx context.Context) ([]ident.GameID, error)
+	// GamesPerWorld counts the Games of each World that has one.
+	GamesPerWorld(ctx context.Context) (map[ident.WorldKey]int, error)
 	CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error)
 	ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error)
 	DeleteGame(ctx context.Context, id ident.GameID) error

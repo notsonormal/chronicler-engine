@@ -247,18 +247,18 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		t.Fatalf("PathFor = %q", got)
 	}
 
-	failing := failingIDsStore{Store: store, err: errors.New("games unreadable")}
+	failing := failingCountStore{Store: store, err: errors.New("games unreadable")}
 	if _, err := catalogue.NewWorlds(failing).GamesPerWorld(ctx); err == nil || !strings.Contains(err.Error(), "games unreadable") {
 		t.Fatalf("expected GamesPerWorld error, got %v", err)
 	}
 }
 
-type failingIDsStore struct {
+type failingCountStore struct {
 	ports.Store
 	err error
 }
 
-func (f failingIDsStore) ListAllGameIDs(context.Context) ([]ident.GameID, error) {
+func (f failingCountStore) GamesPerWorld(context.Context) (map[ident.WorldKey]int, error) {
 	return nil, f.err
 }
 

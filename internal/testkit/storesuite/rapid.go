@@ -490,6 +490,9 @@ func (d *diffRunner) assertFullParity(label string) {
 	idsS, eS := d.sq.ListAllGameIDs(d.ctx)
 	idsM, eM := d.mem.ListAllGameIDs(d.ctx)
 	d.assertEqualRead(label+".ListAllGameIDs", idsS, eS, idsM, eM)
+	perS, peS := d.sq.GamesPerWorld(d.ctx)
+	perM, peM := d.mem.GamesPerWorld(d.ctx)
+	d.assertEqualRead(label+".GamesPerWorld", perS, peS, perM, peM)
 	if eS == nil {
 		for _, id := range idsS {
 			dockS, errDS := d.sq.Dock(d.ctx, id)

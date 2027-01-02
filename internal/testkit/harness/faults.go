@@ -364,6 +364,10 @@ func (s faultyStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error)
 	return orFault(ctx, s.f, fault{name: "ListAllGameIDs", record: failure.RecordGame}, func() ([]ident.GameID, error) { return s.Store.ListAllGameIDs(ctx) })
 }
 
+func (s faultyStore) GamesPerWorld(ctx context.Context) (map[ident.WorldKey]int, error) {
+	return orFault(ctx, s.f, fault{name: "GamesPerWorld", record: failure.RecordGame}, func() (map[ident.WorldKey]int, error) { return s.Store.GamesPerWorld(ctx) })
+}
+
 func (s faultyStore) CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error) {
 	return orFault(ctx, s.f, fault{name: "CreateGame"}, func() (ident.GameID, error) { return s.Store.CreateGame(ctx, g) })
 }
