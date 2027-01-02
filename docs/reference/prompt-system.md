@@ -43,13 +43,12 @@ Each Narrator Mode has a Mode default for each of the five preset kinds: System,
 | event Narration | Yes | No | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Impersonate | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Draft of an event Narration | Yes | No | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Draft of an Input | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
 | Options | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, with the cut capped at the Messages that Memory entries cover |
 | Quantifier | No | No | No | When Message 1 is in `Recent` or is `Latest` | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
 | Objective check | No | No | Yes | Yes | Yes | Story frame only | Card changes cut-gated; Player changes un-gated | Whole, with the cut capped at the Messages that Memory entries cover |
 | Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Card changes cut-gated, asks for changes; Player changes un-gated | Leaving Messages only |
-
-A Draft of an event Narration has no `<Nudge>`.
 
 The Story frame and Writing style column describes the built-in presets. In a call that renders a preset, a field appears only where the preset holds `{{story_frame}}` or `{{writing_style}}`. The built-in Options and Impersonate presets may use from `<StartPremise>` only what that note says the Persona knows.
 
