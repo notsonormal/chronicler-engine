@@ -36,7 +36,7 @@ jobs:
           path: ~/.local/share/mise
           key: mise-${{ runner.os }}-${{ hashFiles('mise.toml') }}
       - name: Install tools
-        run: mise install go golangci-lint node gitleaks java http:tla2tools http:lightpanda
+        run: mise install go golangci-lint node gitleaks harper-ls java http:tla2tools http:lightpanda
       - name: Cache browser binaries
         uses: actions/cache@v4
         with:

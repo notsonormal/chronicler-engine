@@ -265,7 +265,7 @@ def _ensure_hooks_path() -> None:
 
 
 def _quick_checks(merge: bool) -> None:
-    for tool in ("go", "gofmt", "golangci-lint", "gitleaks", "java", "python3"):
+    for tool in ("go", "gofmt", "golangci-lint", "gitleaks", "harper-ls", "java", "python3"):
         if not shutil.which(tool):
             die(f"{tool} is missing: run 'mise install'")
     if merge:
