@@ -32,7 +32,7 @@ type SpeakerPart struct {
 	SpeakerKey  string
 	SpeakerName string
 	ImageURL    string
-	Color       string
+	Colour      string
 	Lines       []story.SpeakerLine
 }
 
@@ -40,7 +40,7 @@ type speakerMarkupContext struct {
 	gamePreset  *preset.Preset
 	worldPreset *preset.Preset
 	roster      story.SpeakerRoster
-	colors      map[string]string
+	colours     map[string]string
 }
 
 func (c speakerMarkupContext) activeForAny() bool {
@@ -90,28 +90,28 @@ func newSpeakerMarkupContext(
 		return ctx
 	}
 	ctx.roster = story.NewSpeakerRoster(chars, persona)
-	ctx.colors = buildSpeakerColors(ctx.roster.Speakers())
+	ctx.colours = buildSpeakerColours(ctx.roster.Speakers())
 	return ctx
 }
 
-// buildSpeakerColors assigns each speaker's card colour when readable on #1f1f1f,
+// buildSpeakerColours assigns each speaker's card colour when readable on #1f1f1f,
 // otherwise falling back to a deterministic palette colour in roster order.
-func buildSpeakerColors(speakers []story.Speaker) map[string]string {
-	colors := make(map[string]string, len(speakers))
+func buildSpeakerColours(speakers []story.Speaker) map[string]string {
+	colours := make(map[string]string, len(speakers))
 	slot := 0
 	for _, sp := range speakers {
-		if _, exists := colors[sp.Key]; exists {
+		if _, exists := colours[sp.Key]; exists {
 			continue
 		}
 		fallback := speakerFallbackPalette[slot%len(speakerFallbackPalette)]
 		slot++
-		if norm, err := world.ParseCardColour(sp.Colour); err == nil && norm != "" && world.HasReadableDarkContrast(norm) {
-			colors[sp.Key] = norm
+		if norm, ok := world.ReadableDarkColour(sp.Colour); ok {
+			colours[sp.Key] = norm
 		} else {
-			colors[sp.Key] = fallback
+			colours[sp.Key] = fallback
 		}
 	}
-	return colors
+	return colours
 }
 
 func (c speakerMarkupContext) parseMessage(kind story.MessageKind, text string) []SpeakerPart {
@@ -135,7 +135,7 @@ func (c speakerMarkupContext) parseMessage(kind story.MessageKind, text string) 
 			SpeakerKey:  part.Speaker.Key,
 			SpeakerName: part.Speaker.Name,
 			ImageURL:    PreviewURLFor(part.Speaker.Image),
-			Color:       c.colors[part.Speaker.Key],
+			Colour:      c.colours[part.Speaker.Key],
 			Lines:       part.Lines,
 		})
 	}

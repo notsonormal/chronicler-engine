@@ -107,8 +107,10 @@ func TestSpeakerLinesRenderLayoutAndColorsInStoryLogAndHistory(t *testing.T) {
 	narration := "Rain beats against the glass.\n\n" +
 		"Aria: *She sets down the cup.* \"Listen closely.\"\n" +
 		"Aria: `Did anyone else hear that?`\n" +
+		"Bram: \"Holding the door.\"\n" +
 		"Cora: \"No portrait on mine.\"\n" +
 		"Waitress: \"More tea?\"\n" +
+		"Aria: *unclosed action.\n" +
 		"![ignored](data/images/ignored.png)\n" +
 		"Aria: \"Stay sharp <friend>.\"\n" +
 		"Julian: \"Count me in.\"\n\n" +
@@ -139,14 +141,17 @@ func TestSpeakerLinesRenderLayoutAndColorsInStoryLogAndHistory(t *testing.T) {
 			`<div class="speaker-narration"><p>Rain beats against the glass.</p>`,
 			`<img src="data/images/a.png" alt="Hall" />`,
 			`<img class="avatar round" src="/data/images/a.png" alt="Aria portrait">`,
+			`<img class="avatar round" src="/data/images/a.png" alt="Bram portrait">`,
 			`<div class="speaker-line is-continuation" style="--speaker-color:`,
 			`<span class="avatar-slot is-empty" aria-hidden="true"></span>`,
 			`<div class="speaker-line no-avatar" style="--speaker-color:`,
 			`<span class="speaker-label">Aria:</span> <span class="action">She sets down the cup.</span> <span class="speech">&#34;Listen closely.&#34;</span>`,
+			`<span class="speaker-label">Bram:</span> <span class="speech">&#34;Holding the door.&#34;</span>`,
 			`<div class="thought-box"><div class="thought-text">Did anyone else hear that?</div></div>`,
 			`<span class="speech">&#34;Stay sharp &lt;friend&gt;.&#34;</span>`,
 			`<img class="avatar round" src="/data/images/a.png" alt="Julian portrait">`,
 			`Waitress: <q>More tea?</q>`,
+			`Aria: *unclosed action.`,
 			`<div class="speaker-narration"><p>Notice the lantern dimming in the corner.</p>`,
 		} {
 			if !strings.Contains(body, want) {

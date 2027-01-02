@@ -330,6 +330,7 @@ test("Persona speech colour can be set via picker, cleared via None, and fits 12
   const noneBtn = dialog.locator("[data-colour-none]");
 
   await expect(hexInput).toHaveValue("");
+  await expect(picker).toHaveValue("#888888");
   await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
   await expect(picker).toHaveClass(/is-unset/);
 
@@ -363,6 +364,7 @@ test("Persona speech colour can be set via picker, cleared via None, and fits 12
 
   await noneBtn.click();
   await expect(hexInput).toHaveValue("");
+  await expect(picker).toHaveValue("#888888");
   await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
   await expect(picker).toHaveClass(/is-unset/);
 

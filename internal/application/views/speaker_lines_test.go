@@ -107,7 +107,7 @@ func TestSpeakerLinesSharedBetweenStoryLogAndStoryHistory(t *testing.T) {
 	for i := range logParts {
 		if logParts[i].SpeakerName != histParts[i].SpeakerName ||
 			logParts[i].ImageURL != histParts[i].ImageURL ||
-			logParts[i].Color != histParts[i].Color ||
+			logParts[i].Colour != histParts[i].Colour ||
 			len(logParts[i].Lines) != len(histParts[i].Lines) {
 			t.Errorf("part %d mismatch between log %+v and hist %+v", i, logParts[i], histParts[i])
 		}
@@ -124,15 +124,15 @@ func TestSpeakerLinesSharedBetweenStoryLogAndStoryHistory(t *testing.T) {
 	if logParts[3].ImageURL != "/data/images/amy_head.png" {
 		t.Errorf("Persona ImageURL = %q, want /data/images/amy_head.png", logParts[3].ImageURL)
 	}
-	seenColors := map[string]bool{}
+	seenColours := map[string]bool{}
 	for _, p := range logParts {
-		if p.Color == "" {
-			t.Errorf("speaker %q got empty color", p.SpeakerName)
+		if p.Colour == "" {
+			t.Errorf("speaker %q got empty colour", p.SpeakerName)
 		}
-		if seenColors[p.Color] {
-			t.Errorf("duplicate palette color %q", p.Color)
+		if seenColours[p.Colour] {
+			t.Errorf("duplicate palette colour %q", p.Colour)
 		}
-		seenColors[p.Color] = true
+		seenColours[p.Colour] = true
 	}
 
 	// Missing preset IDs degrade gracefully without error.
@@ -221,21 +221,21 @@ func TestSpeakerLinesUseCardColourWhenReadableAndFallBackToPalette(t *testing.T)
 	if len(logParts) != 4 || len(histParts) != 4 {
 		t.Fatalf("parts log=%d hist=%d, want 4", len(logParts), len(histParts))
 	}
-	if logParts[0].Color != "#aabbcc" || histParts[0].Color != "#aabbcc" {
-		t.Errorf("Ann color log=%q hist=%q, want #aabbcc", logParts[0].Color, histParts[0].Color)
+	if logParts[0].Colour != "#aabbcc" || histParts[0].Colour != "#aabbcc" {
+		t.Errorf("Ann colour log=%q hist=%q, want #aabbcc", logParts[0].Colour, histParts[0].Colour)
 	}
-	if logParts[1].Color == "" || logParts[1].Color == "#222244" || !world.HasReadableDarkContrast(logParts[1].Color) {
-		t.Errorf("Bob low-contrast colour should fall back to readable palette, got %q", logParts[1].Color)
+	if logParts[1].Colour == "" || logParts[1].Colour == "#222244" || !world.HasReadableDarkContrast(logParts[1].Colour) {
+		t.Errorf("Bob low-contrast colour should fall back to readable palette, got %q", logParts[1].Colour)
 	}
-	if logParts[2].Color == "" || logParts[2].Color == logParts[1].Color || !world.HasReadableDarkContrast(logParts[2].Color) {
-		t.Errorf("Cora fallback colour %q should be distinct from Bob (%q) and readable", logParts[2].Color, logParts[1].Color)
+	if logParts[2].Colour == "" || logParts[2].Colour == logParts[1].Colour || !world.HasReadableDarkContrast(logParts[2].Colour) {
+		t.Errorf("Cora fallback colour %q should be distinct from Bob (%q) and readable", logParts[2].Colour, logParts[1].Colour)
 	}
-	if logParts[3].Color != "#8ee6a8" || histParts[3].Color != "#8ee6a8" {
-		t.Errorf("Amy persona color log=%q hist=%q, want #8ee6a8", logParts[3].Color, histParts[3].Color)
+	if logParts[3].Colour != "#8ee6a8" || histParts[3].Colour != "#8ee6a8" {
+		t.Errorf("Amy persona colour log=%q hist=%q, want #8ee6a8", logParts[3].Colour, histParts[3].Colour)
 	}
 	for i := range logParts {
-		if logParts[i].Color != histParts[i].Color {
-			t.Errorf("part %d colour mismatch log=%q hist=%q", i, logParts[i].Color, histParts[i].Color)
+		if logParts[i].Colour != histParts[i].Colour {
+			t.Errorf("part %d colour mismatch log=%q hist=%q", i, logParts[i].Colour, histParts[i].Colour)
 		}
 	}
 }

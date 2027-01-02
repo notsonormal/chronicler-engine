@@ -2044,7 +2044,7 @@ button.image-container.character-portrait:hover img {
 .settings-panel select,
 .settings-panel textarea,
 .llm-messages-panel select,
-#edit-dialog input:not([type="checkbox"]),
+#edit-dialog input:not([type="checkbox"]):not([type="color"]),
 #edit-dialog select,
 #edit-dialog textarea {
     background: var(--color-bg-primary);

@@ -11,7 +11,7 @@
 <div class="colour-field" data-colour-picker>
 <label for="{{.IDPrefix}}-colour">Speech colour</label>
 <div class="colour-controls">
-<input type="color" class="colour-swatch{{if not .Sheet.Colour}} is-unset{{end}}" id="{{.IDPrefix}}-colour-picker" value="{{if .Sheet.Colour}}{{.Sheet.Colour}}{{else}}#ff9ecb{{end}}" aria-label="Pick speech colour" data-colour-input />
+<input type="color" class="colour-swatch{{if not .Sheet.Colour}} is-unset{{end}}" id="{{.IDPrefix}}-colour-picker" value="{{if .Sheet.Colour}}{{.Sheet.Colour}}{{else}}#888888{{end}}" aria-label="Pick speech colour" data-colour-input />
 <input id="{{.IDPrefix}}-colour" type="text" class="colour-hex" name="colour" value="{{.Sheet.Colour}}" placeholder="Palette (default)" maxlength="7" data-colour-value />
 <button type="button" class="btn-cyan" data-colour-none aria-disabled="{{if .Sheet.Colour}}false{{else}}true{{end}}">None</button>
 </div>

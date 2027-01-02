@@ -45,9 +45,9 @@ func writeSpeakerRun(b *strings.Builder, part views.SpeakerPart) {
 			b.WriteString(` is-continuation`)
 		}
 		b.WriteByte('"')
-		if part.Color != "" {
+		if part.Colour != "" {
 			b.WriteString(` style="--speaker-color: `)
-			b.WriteString(html.EscapeString(part.Color))
+			b.WriteString(html.EscapeString(part.Colour))
 			b.WriteByte('"')
 		}
 		b.WriteByte('>')

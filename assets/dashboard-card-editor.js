@@ -157,7 +157,9 @@
     const isEmpty = trimmed === "";
     if (picker) {
       picker.classList.toggle("is-unset", isEmpty);
-      if (updatePickerValue && /^#[0-9a-f]{6}$/.test(trimmed)) {
+      if (isEmpty) {
+        picker.value = "#888888";
+      } else if (updatePickerValue && /^#[0-9a-f]{6}$/.test(trimmed)) {
         picker.value = trimmed;
       }
     }

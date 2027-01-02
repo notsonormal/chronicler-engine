@@ -305,12 +305,47 @@ func TestParseSpeakerLinesNonCharacterLabelsLegacyAsterisksImagesAndProse(t *tes
 		}
 	})
 
-	t.Run("pure prose narration unchanged across paragraphs", func(t *testing.T) {
-		input := "First line of prose.\nSecond line of same paragraph.\n\nA narrator asks \"Why?\" in quotes."
+	t.Run("single-newline narration lines emit separate paragraphs", func(t *testing.T) {
+		input := "First line of prose.\nWaitress: \"More tea?\"\n\nA narrator asks \"Why?\" in quotes."
 		got := story.ParseSpeakerLines(input, roster)
 		want := []story.NarrationPart{
-			{IsNarration: true, Narration: "First line of prose.\nSecond line of same paragraph."},
+			{IsNarration: true, Narration: "First line of prose."},
+			{IsNarration: true, Narration: `Waitress: "More tea?"`},
 			{IsNarration: true, Narration: `A narrator asks "Why?" in quotes.`},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("got:\n%#v\nwant:\n%#v", got, want)
+		}
+	})
+
+	t.Run("multi-asterisk and bold wrappers stripped in action pieces", func(t *testing.T) {
+		input := "Aria: *smiles* *waves* \"Hello.\"\n" +
+			"Aria: **scowls** \"Wait.\"\n" +
+			"Aria: *She leans in, **really** close.* \"Listen.\"\n" +
+			"Aria: *unclosed **bold \"Falls back.\"\n" +
+			"Aria: *** \"Falls back.\""
+		got := story.ParseSpeakerLines(input, roster)
+		aria := story.Speaker{Key: "aria", Name: "Aria", Image: "/images/aria_head.png"}
+		want := []story.NarrationPart{
+			{
+				Speaker: aria,
+				Lines: []story.SpeakerLine{
+					{Pieces: []story.LinePiece{
+						{Kind: story.PieceAction, Text: "smiles waves"},
+						{Kind: story.PieceSpeech, Text: `"Hello."`},
+					}},
+					{Pieces: []story.LinePiece{
+						{Kind: story.PieceAction, Text: "scowls"},
+						{Kind: story.PieceSpeech, Text: `"Wait."`},
+					}},
+					{Pieces: []story.LinePiece{
+						{Kind: story.PieceAction, Text: "She leans in, really close."},
+						{Kind: story.PieceSpeech, Text: `"Listen."`},
+					}},
+				},
+			},
+			{IsNarration: true, Narration: `Aria: *unclosed **bold "Falls back."`},
+			{IsNarration: true, Narration: `Aria: *** "Falls back."`},
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("got:\n%#v\nwant:\n%#v", got, want)

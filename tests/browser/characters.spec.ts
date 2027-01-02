@@ -340,8 +340,16 @@ test("Character speech colour can be set via picker, cleared via None, and fits 
   const noneBtn = dialog.locator("[data-colour-none]");
 
   await expect(hexInput).toHaveValue("");
+  await expect(picker).toHaveValue("#888888");
   await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
   await expect(picker).toHaveClass(/is-unset/);
+
+  const swatchMetrics = await picker.evaluate((el) => ({
+    paddingTop: getComputedStyle(el).paddingTop,
+    height: el.getBoundingClientRect().height,
+  }));
+  expect(swatchMetrics.paddingTop).toBe("2px");
+  expect(swatchMetrics.height).toBeGreaterThan(20);
 
   for (const vp of [
     { width: 1280, height: 800 },
@@ -373,6 +381,7 @@ test("Character speech colour can be set via picker, cleared via None, and fits 
 
   await noneBtn.click();
   await expect(hexInput).toHaveValue("");
+  await expect(picker).toHaveValue("#888888");
   await expect(noneBtn).toHaveAttribute("aria-disabled", "true");
   await expect(picker).toHaveClass(/is-unset/);
 

@@ -40,22 +40,32 @@ func ParseCardColour(raw string) (string, error) {
 	return strings.ToLower(trimmed), nil
 }
 
-// HasReadableDarkContrast reports whether hex is a valid 6-digit hex colour whose
-// WCAG 2.1 contrast ratio against the dark narration background (#1f1f1f) is at least 4.5:1.
-func HasReadableDarkContrast(hex string) bool {
+// ReadableDarkColour validates hex like ParseCardColour and returns the normalized
+// lowercase #rrggbb value when its WCAG 2.1 contrast ratio against #1f1f1f is at least 4.5:1.
+func ReadableDarkColour(hex string) (string, bool) {
 	norm, err := ParseCardColour(hex)
 	if err != nil || norm == "" {
-		return false
+		return "", false
 	}
 	r, errR := strconv.ParseUint(norm[1:3], 16, 8)
 	g, errG := strconv.ParseUint(norm[3:5], 16, 8)
 	b, errB := strconv.ParseUint(norm[5:7], 16, 8)
 	if errR != nil || errG != nil || errB != nil {
-		return false
+		return "", false
 	}
 	fg := relativeLuminance(uint8(r), uint8(g), uint8(b))
 	hi, lo := max(fg, darkNarrationLuminance), min(fg, darkNarrationLuminance)
-	return (hi+0.05)/(lo+0.05) >= MinReadableContrast
+	if (hi+0.05)/(lo+0.05) < MinReadableContrast {
+		return "", false
+	}
+	return norm, true
+}
+
+// HasReadableDarkContrast reports whether hex is a valid 6-digit hex colour whose
+// WCAG 2.1 contrast ratio against the dark narration background (#1f1f1f) is at least 4.5:1.
+func HasReadableDarkContrast(hex string) bool {
+	_, ok := ReadableDarkColour(hex)
+	return ok
 }
 
 func relativeLuminance(r, g, b uint8) float64 {

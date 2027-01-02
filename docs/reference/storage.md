@@ -5,7 +5,7 @@ Two stores implement `ports.Store`: SQLite (`internal/adapters/storage/sqlite`) 
 ## Opening a SQLite database
 
 - A database with a schema version (`PRAGMA user_version`) above the highest `Version` in `Migrations()` fails to open with `ErrSchemaTooNew`. The check comes before WAL mode is turned on, and the database does not change.
-- A database at or above the lowest `Version` in `Migrations()` applies each newer migration in order, one transaction per step. A database with a schema version above 0 and below that lowest `Version`, or whose migration fails, rolls back and leaves the database unchanged.
+- `OpenSQLite` applies each migration in `Migrations()` whose `Version` is above `PRAGMA user_version`, in order and one transaction per step. If a migration fails, that step rolls back and `OpenSQLite` fails, while earlier steps that already committed remain committed. `OpenReadOnly` fails when `PRAGMA user_version` is below the newest `Version`.
 - Invalid default Settings fail the open of a new database before the store creates or changes a file.
 - One open store holds an exclusive `flock` on `<path>.lock`. A second open fails at once with `ErrDatabaseLocked`. `Close()` releases the lock and keeps the file, because a new file at that path would let two processes each hold a lock.
 - A read-only open (`OpenReadOnly`) creates no directory and no database.

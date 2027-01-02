@@ -488,7 +488,7 @@ Then no card carries a "Used by this Game" badge
 
 ```gherkin
 Given a fresh app state with editable and default presets of each type
-When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, impersonate and options
+When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, objective_check, impersonate, and options
 Then only the System Add form includes a response_length select with flexible selected by default
 When the client GET /fragment/prompt-presets/{id}/edit for a System preset whose text includes "{{response_length}}" and whose response_length is "moderate", and for a Quantifier preset
 Then the System edit form selects "moderate" in response_length and the Quantifier edit form omits response_length
@@ -593,7 +593,7 @@ And "Named" is still stored with its original instructions and allowed Modes
 
 ```gherkin
 Given a fresh app state with editable and built-in presets of each type
-When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, impersonate and options
+When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, objective_check, impersonate, and options
 Then only the System add form includes a speaker_markup checkbox (unchecked by default) and speaker_markup_present
 When the client POST /prompt-presets with name="Speaker Sys", preset_type="system", and speaker_markup="true"
 Then the response is 200 with an empty body

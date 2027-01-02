@@ -4,7 +4,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -122,5 +124,39 @@ func TestCardSheetBytesIncludesColour(t *testing.T) {
 	withColour := world.CardSheet{Name: "Ann", Colour: "#ff9ecb"}
 	if got, want := withColour.Bytes()-base.Bytes(), int64(len("#ff9ecb")); got != want {
 		t.Fatalf("Bytes() delta = %d, want %d", got, want)
+	}
+}
+
+func TestEditWriteRejectsInvalidCharacterOrPersonaColour(t *testing.T) {
+	t.Parallel()
+	before := world.Contents{
+		World:      world.World{WorldMeta: world.WorldMeta{Key: "w", Name: "W"}},
+		Characters: map[ident.CharacterID]world.CardSheet{},
+		Personas:   map[ident.PersonaKey]world.CardSheet{},
+	}
+	now := time.Unix(1_700_000_000, 0).UTC()
+
+	_, err := world.EditWrite(before, world.History{}, now, func(c *world.Contents) error {
+		c.Characters["ann"] = world.CardSheet{Name: "Ann", Colour: "red"}
+		return nil
+	})
+	if !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("invalid character colour err = %v, want ErrInvalidInput", err)
+	}
+
+	_, err = world.EditWrite(before, world.History{}, now, func(c *world.Contents) error {
+		c.Personas["rowan"] = world.CardSheet{Name: "Rowan", Colour: "#12345g"}
+		return nil
+	})
+	if !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("invalid persona colour err = %v, want ErrInvalidInput", err)
+	}
+
+	if _, err := world.EditWrite(before, world.History{}, now, func(c *world.Contents) error {
+		c.Characters["ann"] = world.CardSheet{Name: "Ann", Colour: "#ff9ecb"}
+		c.Personas["rowan"] = world.CardSheet{Name: "Rowan", Colour: "#7fd9ff"}
+		return nil
+	}); err != nil {
+		t.Fatalf("valid colours rejected: %v", err)
 	}
 }

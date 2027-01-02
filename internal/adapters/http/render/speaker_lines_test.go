@@ -25,7 +25,7 @@ func TestRenderSpeakerLinesLayoutAndEscaping(t *testing.T) {
 			SpeakerKey:  "aria",
 			SpeakerName: "Aria <V>",
 			ImageURL:    "/data/images/w/aria.png",
-			Color:       "#ff9ecb",
+			Colour:      "#ff9ecb",
 			Lines: []story.SpeakerLine{
 				{Pieces: []story.LinePiece{
 					{Kind: story.PieceAction, Text: "She waves <slowly>."},
@@ -41,7 +41,7 @@ func TestRenderSpeakerLinesLayoutAndEscaping(t *testing.T) {
 		{
 			SpeakerKey:  "cora",
 			SpeakerName: "Cora",
-			Color:       "#8ee6a8",
+			Colour:      "#8ee6a8",
 			Lines: []story.SpeakerLine{
 				{Pieces: []story.LinePiece{
 					{Kind: story.PieceSpeech, Text: `"No portrait here."`},
@@ -146,6 +146,6 @@ func TestRenderSpeakerLinesLayoutAndEscaping(t *testing.T) {
 		t.Errorf("non-authored narration leaked image:\n%s", histHTML)
 	}
 	if !strings.Contains(histHTML, `class="speaker-line" style="--speaker-color: #ff9ecb"`) {
-		t.Errorf("story history missing Layout 2 speaker line:\n%s", histHTML)
+		t.Errorf("story history missing speaker line:\n%s", histHTML)
 	}
 }

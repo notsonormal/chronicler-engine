@@ -156,19 +156,7 @@ func ParseSpeakerLines(text string, roster SpeakerRoster) []NarrationPart {
 	rawLines := strings.Split(normalized, "\n")
 
 	var parts []NarrationPart
-	var narrationBuf []string
 	var activeRun *NarrationPart
-
-	flushNarration := func() {
-		if len(narrationBuf) == 0 {
-			return
-		}
-		parts = append(parts, NarrationPart{
-			IsNarration: true,
-			Narration:   strings.Join(narrationBuf, "\n"),
-		})
-		narrationBuf = nil
-	}
 
 	flushRun := func() {
 		if activeRun == nil {
@@ -181,12 +169,10 @@ func ParseSpeakerLines(text string, roster SpeakerRoster) []NarrationPart {
 	for _, rawLine := range rawLines {
 		line := strings.TrimSpace(rawLine)
 		if line == "" {
-			flushNarration()
 			continue
 		}
 		if isStandaloneImageLine(line) {
 			flushRun()
-			flushNarration()
 			parts = append(parts, NarrationPart{
 				IsNarration: true,
 				Narration:   line,
@@ -194,7 +180,6 @@ func ParseSpeakerLines(text string, roster SpeakerRoster) []NarrationPart {
 			continue
 		}
 		if sp, sl, ok := parseSpeakerLine(line, roster); ok {
-			flushNarration()
 			if activeRun != nil && activeRun.Speaker.Key == sp.Key {
 				activeRun.Lines = append(activeRun.Lines, sl)
 			} else {
@@ -207,11 +192,13 @@ func ParseSpeakerLines(text string, roster SpeakerRoster) []NarrationPart {
 			continue
 		}
 		flushRun()
-		narrationBuf = append(narrationBuf, stripOuterSingleAsterisks(line))
+		parts = append(parts, NarrationPart{
+			IsNarration: true,
+			Narration:   stripOuterSingleAsterisks(line),
+		})
 	}
 
 	flushRun()
-	flushNarration()
 	return parts
 }
 
@@ -317,16 +304,15 @@ func parseActionPiece(raw string) (string, bool) {
 	if gap == "" {
 		return "", true
 	}
-	if isWrappedSingleAsterisk(gap) {
-		gap = strings.TrimSpace(gap[1 : len(gap)-1])
-		if gap == "" {
-			return "", false
-		}
-	}
-	if hasUnclosedAsterisk(gap) {
+	cleaned, ok := stripActionAsterisks(gap)
+	if !ok {
 		return "", false
 	}
-	return gap, true
+	cleaned = strings.TrimSpace(cleaned)
+	if cleaned == "" {
+		return "", false
+	}
+	return cleaned, true
 }
 
 func stripOuterSingleAsterisks(line string) string {
@@ -346,43 +332,86 @@ func isWrappedSingleAsterisk(s string) bool {
 		strings.Count(s, "*") == 2
 }
 
-func hasUnclosedAsterisk(s string) bool {
+func stripActionAsterisks(s string) (string, bool) {
 	if !strings.ContainsRune(s, '*') {
-		return false
+		return s, true
 	}
+	var b strings.Builder
+	b.Grow(len(s))
 	i := 0
 	for i < len(s) {
 		if s[i] != '*' {
+			b.WriteByte(s[i])
 			i++
 			continue
 		}
-		if i+1 < len(s) && s[i+1] == '*' {
-			closeRel := strings.Index(s[i+2:], "**")
-			if closeRel <= 0 {
-				return true
+		if strings.HasPrefix(s[i:], "***") {
+			return "", false
+		}
+		if strings.HasPrefix(s[i:], "**") {
+			inner, next, ok := readPairedBoldAsteriskSpan(s, i+2)
+			if !ok {
+				return "", false
 			}
-			i = i + 2 + closeRel + 2
+			b.WriteString(inner)
+			i = next
 			continue
 		}
-		closed := false
-		for j := i + 1; j < len(s); j++ {
-			if s[j] == '*' {
-				if j+1 < len(s) && s[j+1] == '*' {
-					return true
-				}
-				if j == i+1 {
-					return true
-				}
-				i = j + 1
-				closed = true
-				break
-			}
+		inner, next, ok := readPairedSingleAsteriskSpan(s, i+1)
+		if !ok {
+			return "", false
 		}
-		if !closed {
-			return true
-		}
+		b.WriteString(inner)
+		i = next
 	}
-	return false
+	return b.String(), true
+}
+
+func readPairedBoldAsteriskSpan(s string, start int) (string, int, bool) {
+	closeRel := strings.Index(s[start:], "**")
+	if closeRel <= 0 {
+		return "", 0, false
+	}
+	innerRaw := s[start : start+closeRel]
+	if strings.TrimSpace(innerRaw) == "" {
+		return "", 0, false
+	}
+	inner, ok := stripActionAsterisks(innerRaw)
+	if !ok {
+		return "", 0, false
+	}
+	return inner, start + closeRel + 2, true
+}
+
+func readPairedSingleAsteriskSpan(s string, start int) (string, int, bool) {
+	j := start
+	for j < len(s) {
+		if s[j] != '*' {
+			j++
+			continue
+		}
+		if strings.HasPrefix(s[j:], "***") {
+			return "", 0, false
+		}
+		if strings.HasPrefix(s[j:], "**") {
+			_, next, ok := readPairedBoldAsteriskSpan(s, j+2)
+			if !ok {
+				return "", 0, false
+			}
+			j = next
+			continue
+		}
+		innerRaw := s[start:j]
+		if strings.TrimSpace(innerRaw) == "" {
+			return "", 0, false
+		}
+		inner, ok := stripActionAsterisks(innerRaw)
+		if !ok {
+			return "", 0, false
+		}
+		return inner, j + 1, true
+	}
+	return "", 0, false
 }
 
 func isStandaloneImageLine(line string) bool {

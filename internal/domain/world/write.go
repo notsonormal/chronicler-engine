@@ -78,10 +78,16 @@ func newWrite(before, after Contents, had, history History) (Write, error) {
 		if ch.ID == "" {
 			return Write{}, errtext.Wrap(errtext.ErrInvalidInput, "character needs an id")
 		}
+		if _, err := ParseCardColour(ch.Colour); err != nil {
+			return Write{}, errtext.Wrap(errtext.ErrInvalidInput, err.Error())
+		}
 	}
 	for _, p := range w.Change.SavedPersonas {
 		if p.Key == "" {
 			return Write{}, errtext.Wrap(errtext.ErrInvalidInput, "persona key is empty")
+		}
+		if _, err := ParseCardColour(p.Colour); err != nil {
+			return Write{}, errtext.Wrap(errtext.ErrInvalidInput, err.Error())
 		}
 	}
 	var err error

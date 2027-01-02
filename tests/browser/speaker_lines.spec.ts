@@ -30,7 +30,7 @@ function prepareSpeakerWorld(dir: string): void {
   writeFileSync(elizabethPath, JSON.stringify(elizabeth));
 }
 
-async function assertLayout2InContainer(page: Page, container: Locator): Promise<void> {
+async function assertSpeakerRunsInContainer(page: Page, container: Locator): Promise<void> {
   const firstRun = container.locator(".speaker-line").nth(0);
   const continuation = container.locator(".speaker-line.is-continuation").first();
   const portraitless = container.locator(".speaker-line.no-avatar").first();
@@ -76,7 +76,7 @@ async function assertLayout2InContainer(page: Page, container: Locator): Promise
 
 // [docs/specs/browser_speaker_lines.md] SCENARIO: 1
 test(
-  "Story log and Story history render Layout 2 speaker runs, headerless thoughts, raw edit text, and no overflow",
+  "Story log and Story history render consecutive speaker runs with first-line portraits, headerless thoughts, raw edit text, and no overflow",
   needsLayout,
   async ({ page, launch }) => {
 
@@ -96,7 +96,7 @@ test(
 
   const storyLog = page.locator("#story-log");
   await expect(storyLog.locator(".log-entry.narration").first()).toBeVisible();
-  await assertLayout2InContainer(page, storyLog.locator(".log-entry.narration").first());
+  await assertSpeakerRunsInContainer(page, storyLog.locator(".log-entry.narration").first());
 
   // Edit mode still opens with the exact raw text.
   await storyLog.locator(".log-entry.narration").first().locator(".edit-btn").click();
@@ -139,7 +139,7 @@ test(
   await expect(page.locator("#story-history-tab")).toHaveClass(/active/);
   const historyPanel = page.locator('[data-part="story-history"]');
   await expect(historyPanel.locator(".story-history-msg.is-narration").first()).toBeVisible();
-  await assertLayout2InContainer(page, historyPanel.locator(".story-history-msg.is-narration").first());
+  await assertSpeakerRunsInContainer(page, historyPanel.locator(".story-history-msg.is-narration").first());
 
   for (const vp of [
     { width: 1280, height: 800 },
